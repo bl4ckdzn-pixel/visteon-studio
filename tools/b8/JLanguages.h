@@ -139,6 +139,7 @@ static const char *jText(const char*text){
 {"Idioma","Language","Idioma"},
 {"Idiomas","Languages","Idiomas"},
 {"Menu","Menu","Menú"},
+{"Nome do perfil","Profile name","Nombre de perfil"},
 {"BEM-VINDO DE VOLTA, GABRIEL!","WELCOME BACK, GABRIEL!","¡BIENVENIDO, GABRIEL!"},
 
  };

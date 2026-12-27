@@ -251,7 +251,8 @@ static void jControls(void){
    int warn=(alerts12>>inspection)&1;
    grad(267,346,525,46,0x161920,0x040608);
    if(inspection==0)vt(279,350,"EA888 Gen 3",1,0xe1e2e6);
-   vc(inspection==0?667:530,350,warn?(inspection==5?"Atenção   850 km":"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
+   if(inspection==1)vt(279,350,"DSG 6 DQ250",1,0xe1e2e6);
+   vc(inspection<=1?667:530,350,warn?(inspection==5?"Atenção   850 km":"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
  }
  bFooter();
 }
@@ -313,7 +314,11 @@ static void bDraw(void){
    vt(578,123,c,2,0xffffff);vt(690,133,"km/l",1,0xffffff);
    vt(578,168,"Instantâneo",0,0xd4d5d9);vt(699,166,b,1,0xffffff);
    grad(0,355,800,30,0x303238,0x5c5e66);
-   sprite(b8_side,36,212,-1);
+   for(int x=-185;x<=185;x++)for(int y=-8;y<=8;y++){
+     int shade=215-x*x/160-y*y*3;
+     if(shade>0)alpha_px(232+x,358+y,0,shade);
+   }
+   sprite(b8_side,36,219,-1);
    bButton(544,278,223,57,"Zerar viagem",0);
  }else if(bpage==3){
    for(int i=0;i<3;i++)bDial(i,dialset[i]);

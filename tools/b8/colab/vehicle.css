@@ -70,3 +70,88 @@ body:not(.singleVW) #glass.carVW{--hue:#e6ad3f}
 .roseVW{transform:rotate(calc(-1 * var(--bearing)))}
 .roseVW b{transform-origin:center}
 #glass .appleBox svg{height:26px;width:26px}
+
+/* Jetta MK7. Tire contact, dark night surfaces and Home. */
+#glass .roadVW{bottom:12%;border:0;padding-bottom:15px}
+#glass .roadVW:before{height:42px;border:0;background:linear-gradient(#6a6c74 0 2px,#34363c 2px,#17181b 70%,#000)}
+#glass .roadVW:after{content:"";position:absolute;top:calc(100% - 1px);left:13%;width:392px;height:14px;background:radial-gradient(ellipse,#000 30%,#000b 53%,transparent 72%);transition:width .23s}
+#glass .sideVW{bottom:-14px;z-index:1;filter:none;transition:width .23s}
+.at-rest #glass .roadVW:after{width:440px}
+#glass.carVW,#glass:is([data-view="sound"],[data-view="balance"],[data-view="volume"],[data-view="app"],[data-view="overview"]){background:radial-gradient(ellipse at 50% 76%,#191a20,#050506 65%,#000 89%)}
+#glass .home12{grid-template-columns:57% 1fr;gap:3px;padding:4px;background:black;grid-template-rows:repeat(2,minmax(0,1fr))}
+#glass .slot12{min-width:0;border:1px solid #44454a;background:radial-gradient(ellipse at center bottom,#25262b,#060607 80%)}
+#glass .tileTop,#glass .tileBottom{background:linear-gradient(#15161af2,#030304db);height:37px;display:flex;justify-content:space-between;padding:0 16px;border-bottom:1px solid #414247}
+#glass .tileBottom{height:34px;font-size:17px}
+#glass .homeData{display:flex;gap:17px;align-items:center;text-align:left;margin-top:34px;font-size:25px;max-width:290px}
+#glass .homeData>span{min-width:0}
+#glass .homeData>span>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#glass .homeData small{display:block;color:#bbbcc0;font-size:19px;margin-top:6px}
+#glass .homeData svg{width:55px;height:55px;stroke-width:1.1}
+#glass .slot12:first-child .homeData{flex-direction:column;font-size:32px;text-align:center}
+#glass .slot12:first-child .homeData svg{width:90px;height:90px}
+#glass .mapTile svg.city15{height:100%;width:100%;fill:none;stroke-linejoin:round}
+#glass .tripMap .text,#glass .inset{background:#070708e8;border:1px solid #5b5c61}
+#glass .tripMap .text{border-left:4px solid var(--hue)}
+#glass .bands12{padding:10px 12px;gap:10px;background:radial-gradient(ellipse at center bottom,#222327,transparent 77%)}
+#glass .eq12{padding:5px;background:linear-gradient(#16171a80,#060607b0);border:1px solid #38393c}
+#glass .tone12,#glass .tone12 output{color:white}
+#glass .tone12 output{font-size:25px;color:var(--hue)}
+#glass .tone12 button{background:linear-gradient(#333438,#101012);border:1px solid #54555b;box-shadow:inset 0 1px #77787c}
+#glass .tone12 button:active{background:var(--hue)}
+#glass .ruler12 input{width:90px}
+#glass .ruler12 input::-webkit-slider-thumb{width:83px;height:30px}
+#glass .profile15{display:grid;justify-items:center;gap:25px;margin:48px auto;font-size:28px}
+#glass .profile15 input{width:470px;border:1px solid #626366;border-bottom:3px solid var(--hue);background:#101113;color:white;font:inherit;padding:12px;text-align:center;user-select:text}
+#glass .profile15 small{font-size:21px;color:#cacacd}
+@media(prefers-reduced-motion:no-preference){
+ #glass .slot12,#glass .partners button,#glass .eq12{animation:enter15 .22s ease-out backwards}
+ #glass :is(.slot12,.eq12,.partners button):nth-child(2){animation-delay:35ms}
+ #glass :is(.slot12,.eq12,.partners button):nth-child(3){animation-delay:70ms}
+ #glass .driveVW,#glass .dial{animation:enter15 .19s ease-out}
+ #glass #gMap{transition:transform .18s ease-out}
+ @keyframes enter15{from{opacity:.4;scale:.97}to{opacity:1;scale:1}}
+}
+@media(prefers-reduced-motion:reduce){#glass *,#glass *:after{transition:none!important;animation:none!important}}
+
+#glass .appWelcome{font-size:29px;line-height:1.36;padding:5px 0 0}
+#glass .partners{margin:47px 0 0;width:748px}
+#glass .partners button{font-size:25px;height:65px;gap:9px;padding:0 9px}
+#glass .partners button:first-child{font:400 24px Arial,sans-serif;letter-spacing:-.9px}
+#glass .partners button:last-child{font-size:25px;letter-spacing:-.7px}
+#glass .partners svg{width:33px;height:33px;stroke-width:1.7}
+#glass .partners .appleBox{width:33px;height:33px;border-radius:7px}
+#glass .partners button:active{background:linear-gradient(#0000,#ffffff22);box-shadow:inset 0 -2px var(--hue)}
+#glass .appWelcome>div:nth-child(2){font-size:26px}
+
+#glass .slot12 .tileAction{position:absolute;inset:0;width:100%;height:100%;display:grid;place-items:center;padding:0}
+#glass .slot12 .tune15{position:absolute;top:calc(50% - 12px);width:47px;height:58px;padding:0;background:linear-gradient(#24252999,#02020499);border:1px solid #48494a}
+#glass .slot12 .tune15[data-do=prevFM]{left:6px}
+#glass .slot12 .tune15[data-do=nextFM]{right:6px}
+#glass .slot12 .tune15:active{background:var(--hue)}
+#glass .slot12 .tune15 svg{width:25px}
+#glass .slot12:not(:first-child) .homeData svg{width:43px;height:43px}
+#glass .slot12:not(:first-child) .homeData{gap:12px;font-size:23px}
+#glass .slot12 [data-do=fm] .homeData{max-width:216px}
+#glass .slot12 .mapTile{overflow:hidden}
+
+/* Travel readings stay on a fixed grid as the bottom toolbar retracts. */
+#glass .driveVW{display:grid;grid-template-columns:424px 1fr}
+#glass .tripScene{position:relative;min-width:0;background:radial-gradient(ellipse at 48% 88%,#292c32,transparent 74%)}
+#glass .tripRows{display:grid;grid-template-rows:repeat(5,1fr);border-left:1px solid #53555b;background:linear-gradient(105deg,#16171a88,#0009)}
+#glass .tripRows>div,#glass .metricsVW{display:grid;grid-template-columns:30px 1fr auto;align-items:center;padding:0 16px;gap:9px;text-align:left;font-size:20px;color:#d0d1d5}
+#glass .tripRows>div+div{border-top:1px solid #36373c}
+#glass .tripRows svg,#glass .metricsVW svg{width:25px;height:25px;color:#d6d7dc}
+#glass .tripRows [data-reading],#glass .metricsVW [data-reading]{font-size:26px;color:white;white-space:nowrap}
+#glass .tripRows>div:last-child svg{color:var(--hue)}
+#glass .metricsVW{height:66px;margin:0 14px;border-bottom:1px solid #393a40;font-size:22px;line-height:1.2}
+#glass .metricsVW [data-reading]{font-size:32px}
+#glass .roadVW{position:absolute;bottom:14%;height:0;padding:0}
+#glass .roadVW:before{height:52px}
+#glass .tripCar{position:absolute;left:0;bottom:-13px;width:100%;height:170px;display:grid;place-items:end center;padding:0;z-index:1}
+#glass .tripCar:active{background:none}
+#glass .tripCar .sideVW{width:392px;position:relative;bottom:auto;left:auto}
+#glass .roadVW:after,.at-rest #glass .roadVW:after{left:6%;width:88%;height:14px}
+#glass .tripCar img{position:absolute;width:100%;height:auto;left:0;bottom:-3px;pointer-events:none}
+#glass .tripCar.playing .sideVW{visibility:hidden}
+#glass .face12{transform:none}
+#glass.carVW .face12{transition-timing-function:cubic-bezier(.21,.77,.26,1)}

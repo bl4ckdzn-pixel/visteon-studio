@@ -12,6 +12,9 @@ Aplicativo para macOS (Apple Silicon) que analisa firmware, projeta interfaces e
 
 Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.html) no navegador para usar o simulador local. O [guia BR7](docs/MIB2-JETTA-BR7.md) descreve a versão anterior.
 
+- Em **Home → Personalizar**, toque em cada posição para alternar os conteúdos. **Trocar disposição** gira os três painéis. As setas do rádio mudam a estação sem sair da Home. A rota da Home acompanha a navegação simulada.
+- Em **Ajustes → Inicialização → Nome do perfil**, digite até 18 caracteres e salve. O sistema seleciona a saudação personalizada. Use **Visualizar** para conferir.
+- Em **Dados da viagem**, deslize para os lados ou use as setas. Em **Som**, arraste os controles de graves, médios e agudos ou use os botões + e −.
 - Em **Ajustes → Cores da tela → Tema do menu**, mantenha o padrão colorido ou escolha uma cor entre 24 tons.
 - Em **Veículo**, toque no Jetta ou em **Detalhes** para inspecionar motor, câmbio, rodas, freios, bateria e óleo. Toque no carro na tela de componentes para alternar o aviso da peça selecionada. A lupa amplia a região.
 - Em **Veículo → Seleção**, escolha Offroad, Dados da viagem, Treino Think Blue, Estado do veículo, Monitor de desempenho ou ParkPilot. Os setores do ParkPilot alternam entre livre, amarelo e vermelho. **Limpar** reinicia todos.

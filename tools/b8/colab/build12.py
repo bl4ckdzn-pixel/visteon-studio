@@ -27,5 +27,8 @@ for k,v in assets.items():
  assert s.count(k)==1,k
  s=s.replace(k,base64.b64encode(v).decode())
 target=work/'MIB2-Jetta.html'
+if (here/'Jetta-3D.zip').exists():
+ from assemble_preview import render
+ s=render(s,here/'Jetta-3D.zip')
 target.write_text(s)
 print('WebKit',list(map(len,blobs)),hashlib.sha256(target.read_bytes()).hexdigest())

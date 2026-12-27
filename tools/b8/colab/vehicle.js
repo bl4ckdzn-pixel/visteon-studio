@@ -64,9 +64,12 @@ function updateJourney(){
 function journeyVW(){
  const data=journeyReadings(),field=i=>'<span data-reading="'+i+'">'+data[i]+'</span>';
  const name=['Desde a partida','Desde abastecimento','Modo autoescola'][journeyPage];
+ const rows=[['Distância',0,'mode'],['Tempo',1,'timer'],[journeyPage===2?'Velocidade média':'Consumo médio',2,journeyPage===2?'sport':'fuel'],[journeyPage===2?'Consumo médio':'Instantâneo',3,'fuel'],['Autonomia',5,'fuel']];
+ const summary=rows.map(([label,id,ic])=>'<div>'+icon(ic)+'<span>'+t(label)+'</span>'+field(id)+'</div>').join('');
  return topMenu12()+title(name,'journeyPrev',btn('journeyNext','','next','','Avançar'))+
- '<div class="driveVW"><div class="metricsVW"><div>'+field(0)+field(1)+'</div><div>'+(journeyPage===2?'⇦　'+field(4)+'　⇨':field(4))+'</div><div>'+field(2)+field(3)+'</div></div>'+
- '<div class="roadVW"><span class="sideVW"></span>'+field(5)+icon('fuel')+'</div></div>'+carBar([['go:2','Mais dados','list']]);
+  '<div class="driveVW"><div class="tripScene"><div class="metricsVW">'+icon('sport')+'<span>'+t('Velocidade')+'</span>'+field(4)+'</div>'+
+  '<div class="roadVW">'+(jettaFrames16.length?btn('replayCar','<span class="sideVW"></span>','','tripCar','Jetta 3D'):'<div class="tripCar"><span class="sideVW"></span></div>')+'</div></div>'+
+  '<div class="tripRows">'+summary+'</div></div>'+carBar([['go:2','Mais dados','list']]);
 }
 function ecoVW(){
  const v=engine.stat(0),l=engine.stat(1),score=Math.max(0,Math.round(100-l*.68-Math.max(0,v-90)*.45));
@@ -127,3 +130,68 @@ function vehicleAction(a,key){
  else return false;
  renderView();return true;
 }
+
+// The compact and full maps share the same path, heading and remaining distance.
+function city15(){
+ const r=route10, line=coords10().map(v=>v.join(',')).join(' ');
+ const avenues='M-10 287H226V170H830M378 -10V390M-20 73Q176 163 226 170T495 283L692 388M-10 382L274 -20M-20 219Q65 201 165 118L321 -12M380 352Q440 180 576 122L823 12';
+ const streets='M0 118H226M165 0V287M226 0V170M226 234H378M304 -10V390M557 0V390M706 0V269H810M378 70H800M378 225H706M0 331H395M32 0V375M80 118V370M118 151V390M454 0V280M646 0V380M757 0V400M0 30H820M0 54H226M232 108H378M0 255H226M450 310H800M0 203H226M226 266H378M378 134H521M557 114H800M694 170V351M490 225V310M0 7L238 119M195 370L0 280M595 351L800 214M410 0L589 80M92 0L0 141';
+ const roads=(d,w,c)=>'<path d="'+d+'" stroke="#101216" stroke-width="'+(w+3)+'"/><path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'"/>';
+ const labels=[[64,101,24,'R. das Flores'],[281,306,0,'Jardins'],[463,61,0,'Rua Paraná'],[610,161,0,'Av. Paulista'],[438,214,-39,'Av. Central'],[367,207,-90,'Rua Augusta'],[581,270,0,'Bela Vista'],[114,279,0,'Rua Brasil']];
+ return '<svg class="city15" viewBox="0 0 800 351" preserveAspectRatio="xMidYMid slice"><g id="gMap">'+
+ '<rect width="800" height="351" fill="#282932"/><path fill="#304a3d" d="M33 55H160V115H33ZM459 75H552L459 132ZM312 237H373V328H312ZM565 230H641V302H565Z"/><path stroke="#274969" stroke-width="29" d="M210 -18Q349 54 468 87T600 188Q640 293 825 322"/>'+
+ roads(streets,4,'#50515a')+roads(avenues,9,'#8e8c89')+
+ labels.map(([x,y,angle,name])=>'<text transform="translate('+x+' '+y+') rotate('+angle+')" text-anchor="middle" font-size="15" fill="#e4e3df" stroke="#202128" stroke-width="3" paint-order="stroke">'+name+'</text>').join('')+
+ (r.block?'<path d="M226 170H378" stroke="#ec8427" stroke-width="13" stroke-dasharray="5 8"/>':'')+
+ '<polyline points="'+line+'" stroke="#111931" stroke-width="14"/><polyline id="road10" points="'+line+'" stroke="#48adfa" stroke-width="8"/>'+
+ points10.map(([x,y],i)=>i===r.stop?'<g transform="translate('+x+' '+y+')"><path d="M0 0V-34" stroke="#fff" stroke-width="3"/><path d="M1 -34H24V-17H1Z" fill="#fff" stroke="#111"/><path d="M1 -34h11v8H1ZM12 -26h12v9H12Z" fill="#141414"/></g>':'<circle cx="'+x+'" cy="'+y+'" r="4" stroke="#fff" fill="#3984c3"/>').join('')+
+ '<g id="self10"><circle r="21" fill="#3094fc33" stroke="#90c7ff" stroke-width="1"/><path d="M-16 -14L22 0L-16 14L-9 0Z" fill="#fcfcff" stroke="#12151d" stroke-width="3"/></g></g></svg>';
+}
+const homeOptions={map:'Navegação',fm:'Rádio',phone:'Telefone',journeyVW:'Dados da viagem',media:'Mídias',stateVW:'Veículo',gli:'Monitor de desempenho'};
+function homeEdit(){
+ const rows=prefs8.homeSlots.map((k,i)=>btn('homePick:'+i,'<span>'+['Principal','Superior','Inferior'][(i-Number(sticky[5])+3)%3]+'</span><span>'+t(homeOptions[k])+'   ›</span>')).join('');
+ return topBar()+title('Tela Home','go:16')+'<div class="stack">'+rows+'</div>'+bar([home,['go:16','Concluído','check']])
+}
+function tile15(key){
+ const values={
+  fm:['radio',mhz(prefs8.freq)+' MHz','FM'],
+  phone:['receiver',callActive?'Chamada em curso':'Conectar telefone',callActive?'Simulação':'Bluetooth'],
+  media:['note',track||'Selecionar fonte','Mídias'],
+  stateVW:['car',attention12<0?'Nenhum registro.':components12[attention12][0],attention12<0?'OK':'Atenção'],
+  journeyVW:['journey',fmt(engine.tripDistance())+' km',engine.stat(0)+' km/h'],
+  gli:['oil',fmt(measures12()[0],0)+' °C','Óleo']
+ };
+ if(key==='map')return '<span class="mapTile">'+city15()+'</span><span class="tileBottom"><span>'+t(stops10[route10.stop])+'</span><span id="remaining10"></span></span>';
+ const [ic,name,detail]=values[key];
+ return '<span class="homeData">'+icon(ic==='journey'?'car':ic)+'<span><span data-user>'+esc(key==='media'&&track?name:t(name))+'</span><small>'+t(detail)+'</small></span></span>';
+}
+
+// Optional pre-rendered Blender sequence. The dashboard never starts a 3D renderer.
+const jettaFrames16=/* COLAB_FRAMES */[];
+let film16,playToken16=0;
+async function playJetta16(replay=false){
+ const button=glass.querySelector('.tripCar');
+ if(!button||!jettaFrames16.length||(!replay&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;
+ const token=++playToken16;
+ if(!film16)film16=Promise.all(jettaFrames16.map(async bytes=>{
+   const im=new Image();im.src='data:image/webp;base64,'+bytes;im.alt='';await im.decode();return im;
+ }));
+ let frames;
+ try{frames=await film16}catch{return}
+ if(!button.isConnected||token!==playToken16)return;
+ const start=performance.now();
+ const step=now=>{
+   if(token!==playToken16||!button.isConnected)return;
+   const index=Math.floor((now-start)*.03);
+   const old=button.querySelector('img');
+   if(index>=frames.length){button.classList.remove('playing');old?.remove();return}
+   const frame=frames[Math.max(0,index)];
+   if(old!==frame){
+     if(old)old.replaceWith(frame);else button.append(frame);
+     button.classList.add('playing');
+   }
+   requestAnimationFrame(step)
+ };
+ requestAnimationFrame(step)
+}
+Object.assign(dict,{'Velocidade média':['Average speed','Velocidad media'],'Instantâneo':['Instantaneous','Instantáneo'],'Consumo médio':['Average consumption','Consumo medio'],'Autonomia':['Range','Autonomía'],'Distância':['Distance','Distancia'],'Tempo':['Time','Tiempo']});

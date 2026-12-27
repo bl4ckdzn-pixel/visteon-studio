@@ -16,7 +16,7 @@ A [matriz](MATRIZ_COMPATIBILIDADE.md) registra Visteon 6RF035187C, HW 557, SW **
 
 - Base local de 223.362.048 bytes, `std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar`, SHA-256 `7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f`.
 - Variante local `5532-passat-b8-UI14-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `5ae7fa6233321eb027daffbea7f5941e48ddc8b3e1a0e391bff7ca6e8b3c7bda`.
-- Prévia `dist/MIB2-Jetta.html`, SHA-256 `193b2b52aa752fd9337a94c2ceb11c7ccf04c933a32a3cbf28f4184f5fc90d3b`.
+- Prévia `dist/MIB2-Jetta.html`, SHA-256 `213ec3b87e35ab3409d2248d0dee5b6cfc5d389dbecd5e3ddbdae18951aa22ea`.
 
 Esses valores identificam os arquivos lidos. Não comprovam compatibilidade com a unidade. Os arquivos TAR permanecem fora do Git. Consulte também [hardware](HARDWARE.md) e [análise da atualização](UPDATE-5532-187C.md).
 

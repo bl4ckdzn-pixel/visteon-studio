@@ -12,6 +12,7 @@ API("atlas") uint8_t* getArt(void){return tiles_data;}
 API("font") uint8_t* getFont(void){return font;}
 API("frame") uint8_t* frame(void){return fb;}
 API("setMenuTone") void setMenuTone(int n){menuTone=n>=0&&n<24?n:-1;bDraw();}
+API("personalStart") void personalStart(void){splash=6;bShow(14);}
 API("menuTone") int getMenuTone(void){return menuTone;}
 API("toneRGB") int toneRGB(void){return menuTone<0?0:tones[menuTone];}
 API("choosingTone") int getChoosingTone(void){return choosingTone;}

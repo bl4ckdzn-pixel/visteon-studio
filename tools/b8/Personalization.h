@@ -62,7 +62,12 @@ static void startDraw(void){
  bButton(464,190,68,57,"",0);bArrow(498,218,-1);
  bButton(693,190,68,57,"",0);bArrow(727,218,1);
  char val[32];snprintf(val,32,"%d / 7",splash+1);vc(611,201,val,1,0xffffff);
+#ifdef STUDIO_HD
+ bButton(463,264,299,51,"Visualizar",0);
+ bButton(463,324,299,51,"Nome do perfil",0);
+#else
  bButton(463,280,299,64,"Visualizar",0);
+#endif
 }
 static void tileDraw(void){
  // Configurable Discover Pro layout. The same three destinations can change position.

@@ -11,12 +11,12 @@ async function verify(){
  const bad=[];go(0);page(0);
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  async function untilBar(el,h) {
-    const end=performance.now()+2700;
+    const end=performance.now()+idleDelay+2800;
     while(heightOf(el)!==h&&performance.now()<end)await pause(50);
     await pause(340)
  }
  const heightOf=e=>Math.round(e.getBoundingClientRect().height*480/screenBox.getBoundingClientRect().height);
- test(canvas.width===1600 && canvas.height===960 && overlay.width===canvas.width && overlay.height===canvas.height,'density');
+ test(canvas.width===2400 && canvas.height===1440 && overlay.width===canvas.width && overlay.height===canvas.height,'density');
  for(const p of [0,1,2,3,4,5,6,8,9,10,11,12,13,14,15,16,17]){
    go(p);const bounds=canvas.getBoundingClientRect();
    test(Math.abs(bounds.width*3/5-bounds.height)<1 && Math.abs((view?glass:overlay).getBoundingClientRect().width-bounds.width)<1,'native scale '+p)
@@ -24,7 +24,7 @@ async function verify(){
  go(2);const rail=$('#rail');
  test(heightOf(rail)===87,'full bar');
  await pause(idleDelay);await untilBar(rail,52);
- test(heightOf(rail)===52,'auto compact '+heightOf(rail));
+ test(Math.abs(canvas.getBoundingClientRect().height-screenBox.getBoundingClientRect().height)<1,'no stretch');test(heightOf(rail)===52,'auto compact '+heightOf(rail));
  canvas.dispatchEvent(new MouseEvent('pointermove',{bubbles:true}));
  await untilBar(rail,87);test(heightOf(rail)===87,'mouse wake');
  restRail();await untilBar(rail,52);
@@ -43,7 +43,7 @@ async function verify(){
  go(0);wakeRail();await pause(290);
 
  test(prefs8.lang===0,'boot language');
- test(engine.inkLength()>=16&&overlay.width===1600&&!overlay.hidden,'HD menu');
+ test(engine.inkLength()>=16&&overlay.width===2400&&!overlay.hidden,'HD menu');
  test(document.fonts.check('26px VWStudio'),'font');
  test(cutout.complete&&cutout.naturalWidth>=900,'car');
  test(new Set(glyphs).size===20,'glyphs');
@@ -61,7 +61,7 @@ async function verify(){
  const profile=$('.sideVW').getBoundingClientRect();
  test(profile.width/screenBox.getBoundingClientRect().width>.47,'large trip profile');
  test(profile.top>$('.metricsVW').getBoundingClientRect().bottom-8&&profile.right<$('[data-reading="5"]').getBoundingClientRect().left,'profile clearance');
- click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
+ test(glass.querySelectorAll('.tripRows>div').length===5,'trip rows');click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
  click('journeyNext');test(journeyPage===0,'trip wrap');
  click('carMenu');click('parkVW');click('sector:0');test(sensors[0]===1&&$('.roofVW'),'parking');
  click('sector:0');click('sector:0');test(sensors[0]===0,'reset sector');
@@ -104,7 +104,12 @@ async function verify(){
  tap(685,242);test(sticky[1]==='0','display manual');tap(482,244);
  go(4);for(const [i,k] of [0,9,4,1,7].entries()){tap(90+147*i,150);test(engine.stat(3)===k,'automatic '+i)}
  go(14);for(let i=0;i<7;i++){tap(723,215);test(engine.stat(5)===i,'opening '+i);tap(615,312);page(17);tap(250,280);page(14)}
+ go(14);tap(592,349);test(view==='profileName','profile editor');$('#profileInput').value='João';click('saveProfile');page(14);
+ test(engine.stat(5)===6&&prefs8.profileName==='João','custom name');tap(615,304);page(17);tap(250,280);
+ go(16);click('homeEdit');click('homePick:2');test(new Set(prefs8.homeSlots).size===3&&prefs8.homeSlots[2]==='journeyVW','home custom');
+ prefs8.homeSlots=fresh().homeSlots;save8();
  go(16);test(view==='overview'&&glass.querySelectorAll('.slot12').length===3,'overview');
+ const priorFreq=prefs8.freq;click('nextFM');test(view==='overview'&&prefs8.freq!==priorFreq,'home tuning');click('prevFM');prefs8.freq=priorFreq;save8();
  const prevLayout=sticky[5];click('arrange');test(sticky[5]!==prevLayout,'switch home');click('arrange');click('arrange');test(sticky[5]===prevLayout,'cycle home');click('menu');page(0);
  test(!$('#addPage')&&!$('#langs')&&!targets.includes('ac')&&!targets.includes(14),'home clean');
  show('app');click('guide:1');test(view==='guide'&&glass.textContent.includes('iPhone'),'carplay help');click('app');click('appSet');click('guide:2');test(view==='guide','guide');click('menu');
@@ -147,7 +152,7 @@ async function verify(){
  tracks=[file,file];audio.muted=true;show('media');await loadTrack(0);await done;test(track==='Jetta Test.wav'&&audio.duration>.9,'metadata');audio.pause();playing=false;
  click('future');test(song===1,'next song');audio.pause();loadSerial++;tracks=[];audio.removeAttribute('src');audio.load();URL.revokeObjectURL(audioURL);audioURL='';track='';playing=false;audio.muted=false;
  go(8);tap(709,145);tap(710,223);test(engine.stat(0)===75&&engine.stat(1)===45,'data');
- tap(557,439);test(view==='gli','performance');test(glass.querySelectorAll('.gauge').length===3&&$('.dialRead strong').textContent!=='—','readings');
+ tap(557,439);test(view==='gli','performance');test([...glass.querySelectorAll('.dialRead strong')].every(e=>!/^0[0-9]/.test(e.textContent)),'leading zero');test(glass.querySelectorAll('.gauge').length===3&&$('.dialRead strong').textContent!=='—','readings');
  for(let i=0;i<3;i++){const k=prefs8.dials[i];click('upDial:'+i);test(prefs8.dials[i]!==k,'next gauge');click('downDial:'+i);test(prefs8.dials[i]===k,'previous gauge')}
  click('go:15');page(15);tap(409,126);test(engine.stat(6)===1,'chrono');engine.update(3.5);tap(510,210);tap(409,126);test(engine.stat(6)===0,'pause');
  go(2);await new Promise(r=>setTimeout(r,450));resetMeter();const start=performance.now(),frames=renderCount;
