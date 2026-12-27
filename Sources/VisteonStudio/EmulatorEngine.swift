@@ -1,0 +1,857 @@
+import SwiftUI
+import StudioCore
+import Darwin
+#if canImport(AppKit)
+import AppKit
+#endif
+
+/// Drives the REAL firmware emulator (dmaniaa/rcd330-fw QEMU fork) from the app.
+/// It launches `tools/run_rcd330.sh` headless with a QMP socket, grabs the live
+/// 800×480 framebuffer and injects touch, faceplate buttons and the TUNE knob —
+/// all over QMP (touch) and the RH850 VIP control port (buttons/knob). This runs
+/// the actual firmware binaries; it is emulation, not the SwiftUI simulation. It
+/// performs no anti-theft/SAFE bypass: it shows whatever screen the firmware
+/// renders.
+@MainActor @Observable
+final class EmulatorEngine {
+    // MARK: Paths (Arquivos) — durable copies bundled under the project's emulator/.
+    var forkDir = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/emulator/rcd330-fw"
+    var firmwareTar = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/emulator/firmware/std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar"
+    /// Optional VIP (RH850) firmware override; empty = the firmware's own vipImage.bin.
+    var vipImage = ""
+    /// Optional original guest root filesystem; supplied by the owner.
+    var baseRootfs = ""
+    /// Optional disk images. The guest receives private copies, never host disks.
+    var usbImage = ""
+    var sdImage = ""
+    /// Optional external coding JSON; empty = build one from the Coding fields below.
+    var codingFileOverride = ""
+    var daemon = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/tools/emu_daemon.py"
+    var brewPath = "/opt/homebrew/bin"
+
+    // MARK: Coding
+    var platform = "PQ"            // PQ | MQB
+    var brand = "VW"               // VW | Skoda | SEAT | Audi
+    var canSpeed = "HS"            // HS | LS
+    var codingHex = "0E000440040013"  // 7 bytes, VW370 (Golf/Jetta)
+
+    // MARK: Vídeo
+    var refreshSeconds = StudioEdition.startsInMIB ? 0.55 : 1.2       // live-frame interval (lower = more fps)
+    var fillScreen = false         // false = fit (letterbox), true = fill
+
+    // MARK: Antifurto (SÓ emulador)
+    /// Factory "not armed" SAFE state in the emulator — the VIP's built-in
+    /// SAFECODE 0 (assembly-line unlock). Emulator only; no firmware patch, no
+    /// physical unit touched. Lets you test the menus without a SAFE code.
+    var skipSafe = true
+    private var safeTicks = 0
+
+    // MARK: Controles — faceplate buttons the VIP accepts
+    static let buttons = ["RADIO", "MEDIA", "PHONE", "APP", "SETUP", "VOICE", "MUTE", "EJECT", "TUNE_OK", "POWER"]
+
+    private var ppmOut = ""
+    private(set) var logFile: URL?
+    private var refreshing = false
+    private var stopping = false
+    // The legacy B8 application can be left open on 4444. Never send it MIB2 keys.
+    var vipPort = StudioEdition.name == "Visteon Studio MIB2" ? 4479 : 4444
+
+    private(set) var running = false
+    private(set) var frame: CGImage?
+    private(set) var guestUIVisible = false
+    private(set) var currentPage: Int?
+    private(set) var bootStarted: Date?
+    private(set) var bootStage = "Preparando o ambiente…"
+    private(set) var vehiclePanelOpen = false
+    private(set) var b8Page: Int?
+    nonisolated static func validVisual(_ s:String) -> Bool {
+        s.utf8.count == 6 && s.range(of: #"^[0-9][01][0-9][0-6][01][0-2]$"#,options:.regularExpression) != nil
+    }
+    private var hmiBegan: Date?
+    private var audioBootPending = 0
+    private var lastRadioTry: Date?
+    private var b8MenuPending = false
+    private var b8SoundRequested: Date?
+    private var b8IsRadio = false
+    // BR10 presents the FM screen briefly during a native transition. Wait
+    // for a stable badge and keep the request alive until the guest confirms.
+    struct MenuReturn {
+        enum Action { case tapBadge, radio, cancel }
+        private var visibleSince: TimeInterval?
+        private var sentAt: TimeInterval?
+        private var attempts = 0
+        mutating func observe(_ now: TimeInterval, badge: Bool, page: Int?) -> Action? {
+            if !badge { visibleSince = nil }
+            if let sentAt {
+                guard now - sentAt >= 3.6 else { return nil }
+                if attempts >= 2 { return .cancel }
+                if !badge && page == 250 {
+                    self.sentAt = nil
+                    return .radio
+                }
+                guard badge else { return .cancel }
+                self.sentAt = nil
+                visibleSince = now
+            }
+            guard badge else { return nil }
+            guard let visibleSince else { self.visibleSince = now; return nil }
+            guard now - visibleSince >= 1.15 else { return nil }
+            self.sentAt = now
+            attempts += 1
+            return .tapBadge
+        }
+    }
+    // The guest reports PAGE 0 before drawing the splash. While the radio
+    // is idle it may never swap buffers again. Only the BR10 first launch
+    // may request a redraw, and only until the first real home grid arrives.
+    struct WelcomeTransition {
+        enum Action: Equatable { case wait, redrawHome, ready, manual }
+        private var deadline: TimeInterval
+        private var retries = 0
+        init(now: TimeInterval) { deadline = now + 2.8 }
+        mutating func observe(now: TimeInterval, grid: Bool) -> Action {
+            if grid { return .ready }
+            guard now >= deadline else { return .wait }
+            guard retries < 2 else { return .manual }
+            retries += 1
+            deadline = now + 2
+            return .redrawHome
+        }
+    }
+    private var welcome: WelcomeTransition?
+    private var menuReturn = MenuReturn()
+    private var br10: Bool { firmwareTar.hasSuffix("-BR10-QEMU-APENAS.tar") }
+    var b8Selected: Bool { URL(fileURLWithPath: firmwareTar).lastPathComponent.hasPrefix("5532-passat-b8-") }
+
+    private var supportsVisualOptions: Bool {
+        ["BR6","BR7","BR8","BR9","BR10"].contains { firmwareTar.hasSuffix("-\($0)-QEMU-APENAS.tar") }
+    }
+
+    func showB8Menu() {
+        guard b8Selected, running, guestUIVisible else { return }
+        b8SoundRequested = nil
+        if vehiclePanelOpen {
+            if b8Page != 0 { tap(x: 62, y: 432) }
+        } else if br10 {
+            menuReturn = MenuReturn()
+            b8MenuPending = true
+            if !b8IsRadio { button("RADIO") }
+        } else if b8IsRadio {
+            tap(x: 512, y: 443)
+        } else {
+            b8MenuPending = true
+            button("RADIO")
+        }
+    }
+    private(set) var languageProgress = false
+    // This shortcut is only valid on the known 5532 guest and the home grid.
+    // Stop if the guest changes pages, the user stops it, or a new run begins.
+    @discardableResult
+    func selectBrazilianPortuguese() async -> Bool {
+        guard b8Selected, b8Page == 0, running, !languageProgress, let session = logFile else { return false }
+        languageProgress = true
+        defer { languageProgress = false }
+        func valid() -> Bool { running && !Task.isCancelled && session == logFile }
+        func settled(_ target:Int, home:Bool = false) async -> Bool {
+            let limit = Date().addingTimeInterval(18)
+            func ready() -> Bool {
+                if home { return b8Page == 0 && vehiclePanelOpen }
+                return currentPage == target && !vehiclePanelOpen
+            }
+            while valid() && Date() < limit {
+                if ready() {
+                    try? await Task.sleep(nanoseconds: 1_800_000_000)
+                    if valid() && ready() { return true }
+                }
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+            return false
+        }
+        if firmwareTar.hasSuffix("BR5-QEMU-APENAS.tar") || supportsVisualOptions {
+            tap(x:746,y:451)
+            let deadline=Date().addingTimeInterval(9)
+            while valid() && b8Page != 9 && Date() < deadline {
+                try? await Task.sleep(nanoseconds: 180_000_000)
+            }
+            guard valid(), b8Page == 9 else { return false }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard valid(), b8Page == 9 else { return false }
+        }
+        tap(x:701,y:322)
+        guard await settled(238) else { return false }
+        tap(x:330,y:235)
+        guard await settled(237) else { return false }
+        tap(x:330,y:302)
+        try? await Task.sleep(nanoseconds: 4_500_000_000)
+        guard valid() else { return false }
+        showB8Menu()
+        // With a busy RH850 the language service may hold the faceplate
+        // key lock longer than the first RADIO press. Retry only the pending
+        // transition from the two known language pages, never a blind touch.
+        for _ in 0..<2 {
+            for _ in 0..<36 {
+                guard valid() else { return false }
+                if vehiclePanelOpen && b8Page == 0 { return await settled(0,home:true) }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+            }
+            guard valid() else { return false }
+            if b8MenuPending && !vehiclePanelOpen && (currentPage == 237 || currentPage == 238) {
+                button("RADIO")
+            }
+        }
+        return await settled(0,home:true)
+    }
+    private var pageLogOffset: UInt64 = 0
+    private var pageLogRemainder = Data()
+    private(set) var log = "Parado."
+    private(set) var inputWarning: String?
+    private var proc: Process?
+    private var pollTask: Task<Void, Never>?
+    private var bridge: EmuBridge?
+    // macOS can suspend the runner at the Documents permission dialog.
+    // Don't start the command timeout until QEMU creates its private socket.
+    private struct PendingBridge {
+        let socket: String
+        let connect: () throws -> EmuBridge
+    }
+    private var pendingBridge: PendingBridge?
+
+    private func env() -> [String: String] {
+        var e = ProcessInfo.processInfo.environment
+        e["PATH"] = brewPath + ":" + (e["PATH"] ?? "/usr/bin:/bin")
+        e["QEMU_VIP_PORT"] = String(vipPort)
+        if supportsVisualOptions {
+            let saved = UserDefaults.standard.string(forKey:"mib2.visual") ?? "008600"
+            let value = e["VS_B8"] == "1" ? "008600" : saved
+            e["VST_LANG"] = String(min(2,max(0,UserDefaults.standard.integer(forKey:"mib2.language"))))
+            e["VST_VISUAL"] = Self.validVisual(value) ? value : "008600"
+        }
+        return e
+    }
+
+    /// Writes the Coding fields to a temp JSON and returns its path (or the override).
+    private func resolveCodingFile() throws -> String {
+        if !codingFileOverride.isEmpty { return codingFileOverride }
+        let path = NSTemporaryDirectory() + "vs_emu_coding.json"
+        let json = """
+        {"platform":"\(platform)","brand":"\(brand)","can_speed":"\(canSpeed)","coding_hex":"\(codingHex)"}
+        """
+        if (try? String(contentsOfFile: path, encoding: .utf8)) != json {
+            try json.write(toFile: path, atomically: true, encoding: .utf8)
+        }
+        return path
+    }
+
+    /// Launch QEMU with a dedicated short socket path and a real on-disk log.
+    /// Never give a verbose VM a pipe whose reader is not actively draining it.
+    func start() { startSession(isRecovery: false) }
+
+    private var bootRetried = false
+    private var restartOnExit = false
+    private var darkSince: Date?
+    private var wakeAttempted = false
+    private var lastVisitToDarkScreen: Date?
+    private var seenReady = false
+
+    // Only the virtual BR10 runner can be retried. Never restart an interactive
+    // session or send a key to a page with visible content.
+    nonisolated static func startupAction(darkSeconds: Double, page: Int?, ready: Bool,
+                                         woke: Bool, retried: Bool, sinceStart: Double) -> String? {
+        if page == 38 && ready && !woke && darkSeconds >= 10 { return "wake" }
+        if !retried && sinceStart >= 120 && darkSeconds >= 40 { return "restart" }
+        return nil
+    }
+
+    private func startSession(isRecovery: Bool) {
+        guard !running, proc == nil else { return }
+        bootRetried = isRecovery
+        restartOnExit = false
+        darkSince = nil
+        wakeAttempted = false
+        seenReady = false
+        lastVisitToDarkScreen = nil
+        frame = nil
+        guestUIVisible = false
+        bootStarted = Date()
+        bootStage = "Preparando os arquivos da emulação…"
+        vehiclePanelOpen = false
+        currentPage = nil
+        welcome = nil
+        b8Page = nil
+        hmiBegan = nil
+        audioBootPending = 0
+        lastRadioTry = nil
+        menuReturn = MenuReturn()
+        b8MenuPending = b8Selected
+        b8IsRadio = false
+        b8SoundRequested = nil
+        pageLogOffset = 0
+        pageLogRemainder = Data()
+        inputWarning = nil
+        stopping = false
+        refreshing = false
+        do {
+            let fm = FileManager.default
+            let runner = URL(fileURLWithPath: forkDir).appendingPathComponent("tools/run_rcd330.sh").path
+            for path in [runner, firmwareTar, daemon] + (vipImage.isEmpty ? [] : [vipImage]) {
+                guard fm.isReadableFile(atPath: path) else {
+                    throw NSError(domain: "VisteonEmulator", code: 1, userInfo: [NSLocalizedDescriptionKey: "Arquivo indisponível: \(path)"])
+                }
+            }
+            if !baseRootfs.isEmpty {
+                let qt = URL(fileURLWithPath: baseRootfs).appendingPathComponent("usr/local/qte4.7.4/lib/libQtCore.so.4.7.4").path
+                guard fm.isReadableFile(atPath: qt) else {
+                    throw NSError(domain: "VisteonEmulator", code: 4, userInfo: [NSLocalizedDescriptionKey: "Rootfs original incompleto: libQtCore.so.4.7.4 não encontrada."])
+                }
+            }
+            let coding = try resolveCodingFile()
+            guard fm.isReadableFile(atPath: coding) else {
+                throw NSError(domain: "VisteonEmulator", code: 2, userInfo: [NSLocalizedDescriptionKey: "Coding indisponível: \(coding)"])
+            }
+            // macOS AF_UNIX paths are limited to 104 bytes.
+            let session = URL(fileURLWithPath: "/tmp/vs-emu-\(UUID().uuidString)", isDirectory: true)
+            try fm.createDirectory(at: session, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+            let qmpSock = session.appendingPathComponent("qmp.sock").path
+            ppmOut = session.appendingPathComponent("frame.ppm").path
+            let destination = session.appendingPathComponent("boot.log")
+            let daemonLog = session.appendingPathComponent("bridge.log")
+            guard fm.createFile(atPath: destination.path, contents: nil),
+                  fm.createFile(atPath: daemonLog.path, contents: nil) else {
+                throw NSError(domain: "VisteonEmulator", code: 3, userInfo: [NSLocalizedDescriptionKey: "Não foi possível criar os logs."])
+            }
+            logFile = destination
+            var args = [runner, "--fw", firmwareTar, "--coding-file", coding, "--headless", "--qmp", qmpSock]
+            if !vipImage.isEmpty { args += ["--vip-image", vipImage] }
+            if !baseRootfs.isEmpty { args += ["--base-rootfs", baseRootfs] }
+            for (flag, source, name) in [("--usb", usbImage, "usb.img"), ("--sd", sdImage, "sd.img")] where !source.isEmpty {
+                let src = URL(fileURLWithPath: source)
+                let values = try src.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+                guard values.isRegularFile == true, let size = values.fileSize, size >= 512 else {
+                    throw NSError(domain: "VisteonEmulator", code: 5, userInfo: [NSLocalizedDescriptionKey: "Imagem virtual inválida: \(source)"])
+                }
+                let copy = session.appendingPathComponent(name)
+                try fm.copyItem(at: src, to: copy)
+                args += [flag, copy.path]
+            }
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.currentDirectoryURL = URL(fileURLWithPath: forkDir)
+            p.environment = env()
+            p.arguments = args
+            p.standardInput = FileHandle.nullDevice
+            let output = try FileHandle(forWritingTo: destination)
+            defer { try? output.close() }
+            p.standardOutput = output
+            p.standardError = output
+            p.terminationHandler = { [weak self] finished in
+                let status = finished.terminationStatus
+                Task { @MainActor [weak self] in
+                    guard let self, self.proc === finished else { return }
+                    let wasStopping = self.stopping
+                    let retry = self.restartOnExit && !wasStopping
+                    self.restartOnExit = false
+                    self.finishSession()
+                    self.proc = nil
+                    self.stopping = false
+                    if retry {
+                        self.startSession(isRecovery: true)
+                        if self.running { self.bootStage = "Reiniciando a central virtual (2 de 2)…" }
+                        return
+                    }
+                    self.log = wasStopping ? "Parado." : "QEMU encerrou (código \(status)). Consulte o log."
+                }
+            }
+            try p.run()
+            proc = p
+            running = true
+            safeTicks = 0
+            log = "Subindo QEMU; acompanhe o log durante o boot."
+            let environment = env(), script = daemon, port = vipPort
+            pendingBridge = PendingBridge(socket:qmpSock) {
+                try EmuBridge(python: "/usr/bin/env", env: environment,
+                              daemon: script, qmpSock: qmpSock,
+                              vipTarget: "127.0.0.1:\(port)", logURL: daemonLog)
+            }
+            startPolling()
+        } catch {
+            if let proc, proc.isRunning { proc.terminate() }
+            finishSession()
+            log = "Falha ao iniciar: \(error.localizedDescription)"
+        }
+    }
+
+    private func finishSession() {
+        pollTask?.cancel()
+        pollTask = nil
+        pendingBridge = nil
+        let b = bridge
+        bridge = nil
+        Task.detached { await b?.stop() }
+        running = false
+        vehiclePanelOpen = false
+        welcome = nil
+        b8Page = nil
+        bootStarted = nil
+        refreshing = false
+    }
+
+    func stop() {
+        restartOnExit = false
+        guard running || proc != nil else { return }
+        stopping = true
+        finishSession()
+        // The runner's EXIT trap terminates its own ARM and RH850 children.
+        // Never use pkill to stop unrelated emulators.
+        if let proc, proc.isRunning { proc.terminate() }
+        frame = nil
+        guestUIVisible = false
+        currentPage = nil
+        log = "Encerrando QEMU…"
+    }
+
+    private func startPolling() {
+        pollTask?.cancel()
+        pollTask = Task { [weak self] in
+            while let self, self.running, !Task.isCancelled {
+                await self.refresh()
+                if Task.isCancelled { break }
+                // Avoid unnecessary frame transfers until the 5532 HMI is ready.
+                let s = !self.guestUIVisible && self.currentPage == nil ? max(1.25,self.refreshSeconds) : self.refreshSeconds
+                try? await Task.sleep(nanoseconds: UInt64(max(0.3, s) * 1_000_000_000))
+            }
+        }
+    }
+
+    /// Grab a frame via the daemon; no concurrent grabs or stale session updates.
+    func refresh() async {
+        guard running, !restartOnExit, !refreshing else { return }
+        if let pending = pendingBridge {
+            guard FileManager.default.fileExists(atPath: pending.socket) else {
+                if let start = bootStarted, Date().timeIntervalSince(start) >= 8 {
+                    bootStage = "Aguardando o QEMU. Se o Mac pedir acesso a Documentos, confira o aviso."
+                    log = bootStage
+                }
+                return
+            }
+            pendingBridge = nil
+            do {
+                bridge = try pending.connect()
+                bootStage = "Inicializando o QEMU…"
+            } catch {
+                stop()
+                log = "Falha ao iniciar a ponte do emulador: \(error.localizedDescription)"
+                return
+            }
+        }
+        guard let active = bridge else { return }
+        refreshing = true
+        defer { if bridge === active { refreshing = false } }
+        let path = ppmOut
+        if skipSafe, safeTicks < 60 {
+            safeTicks += 1
+            _ = await active.command("safe 0")
+            guard running, bridge === active, !Task.isCancelled else { return }
+        }
+        let reply = await active.command("shot \(path)")
+        guard running, bridge === active, !Task.isCancelled else { return }
+        let previousPage = currentPage
+        updatePageFromLog()
+        if b8Selected && b8MenuPending && (currentPage == nil || (wakeAttempted && currentPage == 38 && !guestUIVisible)) && !vehiclePanelOpen,
+           let began = hmiBegan, audioBootPending < 2 {
+            let now = Date()
+            let delay = now.timeIntervalSince(began)
+            if delay > 14 && (lastRadioTry.map { now.timeIntervalSince($0) > 18 } ?? true) {
+                audioBootPending += 1
+                lastRadioTry = now
+                bootStage = "Retomando o rádio virtual…"
+                button("RADIO")
+            }
+        }
+        if reply == "OK", let raw = FileManager.default.contents(atPath: path),
+           let img = Self.decodePPM(raw) {
+            frame = img
+            if !guestUIVisible && Self.hasLitPixels(raw) { guestUIVisible = true }
+            if !guestUIVisible, b8MenuPending, !vehiclePanelOpen,
+               firmwareTar.hasSuffix("-BR10-QEMU-APENAS.tar"), let start = bootStarted {
+                let now = Date()
+                if darkSince == nil { darkSince = now }
+                if currentPage == 38 {
+                    if lastVisitToDarkScreen == nil { lastVisitToDarkScreen = now }
+                } else { lastVisitToDarkScreen = nil }
+                let age = now.timeIntervalSince(start)
+                let interval = now.timeIntervalSince(lastVisitToDarkScreen ?? darkSince ?? now)
+                switch Self.startupAction(darkSeconds: interval, page: currentPage, ready: seenReady,
+                                           woke: wakeAttempted, retried: bootRetried, sinceStart: age) {
+                case "wake":
+                    wakeAttempted = true
+                    audioBootPending = 0
+                    lastRadioTry = now
+                    bootStage = "Ligando o visor virtual…"
+                    button("POWER")
+                case "restart":
+                    if let proc, proc.isRunning {
+                        restartOnExit = true
+                        bootStage = "O visor não abriu. Reiniciando apenas o QEMU…"
+                        proc.terminate()
+                        return
+                    }
+                default:
+                    if bootRetried && age > 120 { bootStage = "Sem imagem. Abra o MIB2 Studio ou pare o QEMU para ver o log." }
+                }
+            }
+            // The FM settings back action restores the radio without ShowPage.
+            // Ignore the first transitional frame and require the guest's own button.
+            if previousPage == 250, currentPage == 250, !vehiclePanelOpen,
+               firmwareTar.contains("performance-nativa"), Self.hasRadioBadge(raw) {
+                currentPage = 249
+            }
+            if b8Selected {
+                if br10 && vehiclePanelOpen && welcome != nil {
+                    let action = welcome?.observe(now: ProcessInfo.processInfo.systemUptime,
+                                                  grid: Self.hasHomeGrid(raw))
+                    switch action {
+                    case .ready:
+                        welcome = nil
+                        b8Page = 0
+                    case .redrawHome:
+                        redrawWelcome()
+                    case .manual:
+                        inputWarning = "A abertura demorou. Pressione MENU para tentar novamente."
+                    default: break
+                    }
+                }
+                // ShowPage can arrive one frame before the pixels. A stale FM
+                // badge must not overwrite a newly announced native page.
+                let radioCandidate = b8MenuPending || currentPage == 249 || currentPage == 232 || currentPage == nil ||
+                    (currentPage == 250 && previousPage == 250)
+                b8IsRadio = !vehiclePanelOpen && radioCandidate && Self.hasRadioBadge(raw)
+                if br10 && b8MenuPending && !vehiclePanelOpen {
+                    switch menuReturn.observe(ProcessInfo.processInfo.systemUptime, badge:b8IsRadio, page:currentPage) {
+                    case .tapBadge:
+                        currentPage = 249
+                        forwardInput("tap 512 443")
+                    case .radio:
+                        forwardInput("btn RADIO")
+                    case .cancel:
+                        b8MenuPending = false
+                        inputWarning = "O menu não abriu. Tente Menu novamente."
+                    case nil: break
+                    }
+                } else if b8IsRadio {
+                    currentPage = 249
+                    if b8MenuPending {
+                        b8MenuPending = false
+                        tap(x: 512, y: 443)
+                    }
+                }
+                if let requested = b8SoundRequested {
+                    let elapsed = Date().timeIntervalSince(requested)
+                    if elapsed > 10 { b8SoundRequested = nil }
+                    else if currentPage == 238 && elapsed > 1.75 && !b8IsRadio {
+                        b8SoundRequested = nil
+                        tap(x: 323, y: 101)
+                    }
+                }
+            }
+            log = guestUIVisible ? "Emulação em execução" : bootStage
+        } else if let reply {
+            log = "Aguardando frame — \(reply == "OK" ? "imagem inválida" : reply)"
+        } else {
+            log = "Ponte do emulador encerrou. Pare e reinicie; consulte o log."
+        }
+    }
+
+    /// Track actual ShowPage events, reading only appended log bytes. Unknown
+    /// pages are never fragmented by the executive presentation.
+    private func updatePageFromLog() {
+        guard let url = logFile, let handle = try? FileHandle(forReadingFrom: url) else { return }
+        defer { try? handle.close() }
+        do {
+            try handle.seek(toOffset: pageLogOffset)
+            guard let data = try handle.read(upToCount: 262144), !data.isEmpty else { return }
+            pageLogOffset += UInt64(data.count)
+            pageLogRemainder.append(data)
+            guard let end = pageLogRemainder.lastIndex(of: 10) else {
+                if pageLogRemainder.count > 262144 { pageLogRemainder.removeAll() }
+                return
+            }
+            let text = String(decoding: pageLogRemainder[...end], as: UTF8.self)
+            pageLogRemainder.removeSubrange(...end)
+            if text.contains("VST-B8: READY") { seenReady = true }
+            if !guestUIVisible {
+                if text.contains("Starting headless") { bootStage = "Inicializando o QEMU…" }
+                if text.contains("Linux version") { bootStage = "Carregando o sistema da central…" }
+                if text.contains("HMI main start") { bootStage = "Iniciando a interface da central…" }
+                if text.contains("VPageManager::ShowPage") { bootStage = "Aguardando a primeira imagem…" }
+            }
+            let lines = text.components(separatedBy: .newlines)
+            // The RH850 can stall before sending audio mode. Marker once per
+            // virtual boot, independent of how many log lines are received.
+            if hmiBegan == nil && text.contains("[HMI_START]HMI main start") {
+                hmiBegan = Date()
+            }
+            for line in lines {
+                if line.contains("VST-GUEST: native menu OPEN") {
+                    vehiclePanelOpen = true
+                    b8MenuPending = false
+                    menuReturn = MenuReturn()
+                }
+                if line.contains("VST-GUEST: native menu CLOSE") {
+                    vehiclePanelOpen = false
+                    b8Page = nil
+                    welcome = nil
+                }
+                if br10 && b8Selected && vehiclePanelOpen && line.contains("VST-B8: SPLASH ") {
+                    welcome = WelcomeTransition(now: ProcessInfo.processInfo.systemUptime)
+                    b8Page = nil
+                }
+                guard b8Selected else { continue }
+                if ProcessInfo.processInfo.environment["VS_B8"] != "1", let r = line.range(of: "VST-B8: LANG "), let language = Int(line[r.upperBound...].prefix(1)), (0...2).contains(language) {
+                    UserDefaults.standard.set(language,forKey:"mib2.language")
+                }
+                if let r = line.range(of: "VST-B8: PAGE "), let page = Int(line[r.upperBound...].prefix(while: { $0.isNumber })), (0...23).contains(page) {
+                    if page != 0 { welcome = nil }
+                    if welcome == nil { b8Page = page }
+                }
+                if let r = line.range(of: "VST-B8: VISUAL "),
+                   supportsVisualOptions,
+                   ProcessInfo.processInfo.environment["VS_B8"] != "1" {
+                    let current = String(line[r.upperBound...]).trimmingCharacters(in:.whitespacesAndNewlines)
+                    if Self.validVisual(current) { UserDefaults.standard.set(current,forKey:"mib2.visual") }
+                }
+                if let r = line.range(of: "VST-B8: KEY ") {
+                    let name = String(line[r.upperBound...]).trimmingCharacters(in: .whitespaces)
+                    switch name {
+                    case "MEDIA", "PHONE", "SETUP", "APP": button(name)
+                    case "SOUND": b8SoundRequested = Date(); button("SETUP")
+                    default: break // The radio was already visible underneath the guest menu.
+                    }
+                }
+            }
+            for line in lines.reversed() {
+                guard let marker = line.range(of: "VPageManager::ShowPage ") else { continue }
+                if let id = Int(line[marker.upperBound...].prefix(while: { $0.isNumber })) {
+                    currentPage = id
+                    break
+                }
+            }
+        } catch { /* Keep the previous observed page; the native frame still works. */ }
+    }
+
+    /// Report delivery errors instead of silently losing touch or faceplate input.
+    private var tapSerial = 0
+    private func forwardInput(_ command: String) {
+        tapSerial &+= 1
+        guard running, let active = bridge else { return }
+        Task { [weak self] in
+            let response = await active.command(command)
+            guard let self, self.running, self.bridge === active else { return }
+            self.inputWarning = response == "OK" ? nil : "Controle: \(response ?? "ponte desconectada")"
+        }
+    }
+
+    // Dashboard.h bTouch: on the opening page x < 65, y >= 420
+    // selects page zero, outside the language and page editor targets.
+    // This is an idempotent command sent only to the local virtual display.
+    private func redrawWelcome() {
+        guard running, br10, b8Selected, vehiclePanelOpen, welcome != nil else { return }
+        forwardInput("tap 28 444")
+    }
+
+    /// Inject a touch at display coordinate (0..799, 0..479).
+    func tap(x: Int, y: Int) {
+        guard (0..<800).contains(x), (0..<480).contains(y) else { return }
+        // A tap on the welcome image skips it without selecting a hidden tile.
+        if welcome != nil { redrawWelcome(); return }
+        if br10 && guestUIVisible && b8MenuPending { b8MenuPending = false }
+        forwardInput("tap \(x) \(y)")
+        // This arrow always selects page 2, even if the first touch just arrived.
+        // Only repeat this idempotent home action, never a toggle or an edit.
+        if firmwareTar.hasSuffix("-BR10-QEMU-APENAS.tar"), vehiclePanelOpen, b8Page == 0,
+           x >= 690, y >= 420, let session = logFile {
+            let marker = tapSerial
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 3_500_000_000)
+                guard let self, self.running, self.logFile == session, self.tapSerial == marker,
+                      self.vehiclePanelOpen, self.b8Page == 0 else { return }
+                self.forwardInput("tap \(x) \(y)")
+            }
+        }
+    }
+
+    /// Press a faceplate button over the VIP control port.
+    func button(_ name: String) {
+        guard Self.buttons.contains(name) else { return }
+        if br10 && name != "RADIO" && guestUIVisible { b8MenuPending = false }
+        forwardInput("btn \(name)")
+    }
+
+    /// Rotate the TUNE knob (+clockwise / −counter-clockwise) over the VIP port.
+    func knob(_ steps: Int) {
+        forwardInput("knob \(steps)")
+    }
+
+    // BR10 bHome: detect the two rows of four top edges, not the badge,
+    // accent, text, or icons. Languages and theme colors can vary.
+    nonisolated static func hasHomeGrid(_ frame: Data) -> Bool {
+        let header = "P6\n800 480\n255\n".utf8
+        guard frame.count == header.count + 800 * 480 * 3, frame.starts(with: header) else { return false }
+        return frame.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Bool in
+            for y in [51, 245] {
+                for x in [109, 303, 497, 691] {
+                    let i = header.count + 3 * (800 * y + x)
+                    guard bytes[i] == 0x78, bytes[i+1] == 0x79, bytes[i+2] == 0x7e,
+                          bytes[i-2400] < 32, bytes[i+2400] < 64 else { return false }
+                }
+            }
+            return true
+        }
+    }
+
+    static func hasLitPixels(_ frame: Data) -> Bool {
+        frame.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Bool in
+            guard bytes.count > 18, let p = bytes.baseAddress else { return false }
+            let pixels = p.advanced(by: 15).assumingMemoryBound(to: UInt8.self)
+            let size = bytes.count - 15
+            // Black startup frames are often a repeated dark RGB triplet.
+            // Use a single vectorized comparison instead of scanning 1.15 MB in Swift.
+            if pixels[0] <= 180 && pixels[1] <= 180 && pixels[2] <= 180,
+               memcmp(pixels, pixels.advanced(by:3), size-3) == 0 { return false }
+            var n = 0, i = 0
+            while i < size {
+                if pixels[i] > 180 {
+                    n += 1
+                    if n > 3000 { return true }
+                }
+                i += 1
+            }
+            return false
+        }
+    }
+
+    /// QEMU P6 and the exact fill/underline of vehicle.c badge(), independent of radio language.
+    static func hasRadioBadge(_ frame: Data) -> Bool {
+        let header = "P6\n800 480\n255\n".utf8
+        guard frame.count == header.count + 800 * 480 * 3, frame.starts(with: header) else { return false }
+        return frame.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Bool in
+            func matches(_ x: Int, _ y: Int, _ color: Int) -> Bool {
+                let i = header.count + (800 * y + x) * 3
+                return (Int(bytes[i]) << 16 | Int(bytes[i+1]) << 8 | Int(bytes[i+2])) == color
+            }
+            for x in [450, 589] {
+                guard matches(x,423,0x2b4b59), matches(x,459,0x2b4b59),
+                      matches(x,465,0x65b9da) else { return false }
+            }
+            return matches(515,465,0x65b9da)
+        }
+    }
+
+    static func loadPPM(_ path: String) -> CGImage? {
+        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        return decodePPM(data)
+    }
+
+    /// Minimal P6 (binary RGB) PPM decoder → CGImage.
+    static func decodePPM(_ data: Data) -> CGImage? {
+        guard data.count > 15 else { return nil }
+        var i = 0
+        func token() -> String {
+            while i < data.count, data[i] == 0x20 || data[i] == 0x0a || data[i] == 0x0d || data[i] == 0x09 { i += 1 }
+            var s = [UInt8]()
+            while i < data.count, !(data[i] == 0x20 || data[i] == 0x0a || data[i] == 0x0d || data[i] == 0x09) { s.append(data[i]); i += 1 }
+            return String(decoding: s, as: UTF8.self)
+        }
+        guard token() == "P6" else { return nil }
+        guard let w = Int(token()), let h = Int(token()), let maxv = Int(token()), maxv == 255 else { return nil }
+        i += 1 // single whitespace after maxval
+        guard (1...8192).contains(w), (1...8192).contains(h) else { return nil }
+        let need = w * h * 3
+        guard data.count - i >= need else { return nil }
+        var rgba = [UInt8](repeating: 255, count: w * h * 4)
+        data.withUnsafeBytes { raw in
+            let src = raw.baseAddress!.advanced(by: i).assumingMemoryBound(to: UInt8.self)
+            for px in 0..<(w * h) {
+                rgba[px*4+0] = src[px*3+0]
+                rgba[px*4+1] = src[px*3+1]
+                rgba[px*4+2] = src[px*3+2]
+            }
+        }
+        let cs = CGColorSpaceCreateDeviceRGB()
+        let info = CGImageAlphaInfo.noneSkipLast.rawValue
+        guard let ctx = CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8,
+                                  bytesPerRow: w*4, space: cs, bitmapInfo: info) else { return nil }
+        return ctx.makeImage()
+    }
+
+    #if canImport(AppKit)
+    /// NSOpenPanel helper for the Arquivos pickers.
+    func pickPath(directory: Bool, into set: @escaping (String) -> Void) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = !directory
+        panel.canChooseDirectories = directory
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url { set(url.path) }
+    }
+    #endif
+}
+
+/// Owns the persistent emu_daemon.py process and serializes every command
+/// (frame grab, touch, button, knob) over one QMP + one VIP connection. Being
+/// an actor, its blocking pipe I/O runs off the main actor, so the UI never
+/// freezes and QMP is never hit by two clients at once.
+actor EmuBridge {
+    private let proc = Process()
+    private let inPipe = Pipe()
+    private let outPipe = Pipe()
+    private var buf = Data()
+
+    init(python: String, env: [String: String], daemon: String, qmpSock: String, vipTarget: String, logURL: URL) throws {
+        proc.executableURL = URL(fileURLWithPath: python)
+        proc.environment = env
+        proc.arguments = ["python3", daemon, qmpSock, vipTarget]
+        proc.standardInput = inPipe
+        proc.standardOutput = outPipe
+        let output = try FileHandle(forWritingTo: logURL)
+        defer { try? output.close() }
+        proc.standardError = output
+        try proc.run()
+    }
+
+    /// Send one command line, return its single reply line (nil if the daemon closed).
+    func command(_ line: String) -> String? {
+        guard proc.isRunning else { return nil }
+        guard let data = (line + "\n").data(using: .utf8) else { return nil }
+        do { try inPipe.fileHandleForWriting.write(contentsOf: data) }
+        catch { return nil }
+        let fd = outPipe.fileHandleForReading.fileDescriptor
+        let until = DispatchTime.now().uptimeNanoseconds + 12_000_000_000
+        while !buf.contains(0x0a) {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard now < until, buf.count < 65_536 else {
+                if proc.isRunning { proc.terminate() }
+                return "ERR timeout da ponte"
+            }
+            var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+            let ms = Int32(max(1, (until - now) / 1_000_000))
+            let result = Darwin.poll(&descriptor, 1, ms)
+            if result < 0 && errno == EINTR { continue }
+            guard result > 0 else {
+                if proc.isRunning { proc.terminate() }
+                return "ERR timeout da ponte"
+            }
+            var chunk = [UInt8](repeating: 0, count: 4096)
+            let count = chunk.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else { return nil }
+            buf.append(contentsOf: chunk.prefix(count))
+        }
+        guard let nl = buf.firstIndex(of: 0x0a) else { return nil }
+        let lineData = buf[buf.startIndex..<nl]
+        buf.removeSubrange(buf.startIndex...nl)
+        return String(decoding: lineData, as: UTF8.self)
+    }
+
+    func stop() {
+        if proc.isRunning { proc.terminate() }
+    }
+}

@@ -1,0 +1,31 @@
+.build/
+/dist/*
+!/dist/MIB2-Jetta.html
+*.tar
+*.bin
+.DS_Store
+
+# Firmware extraído e resultados locais de engenharia reversa (não publicar)
+emulator/redux-lab/
+
+# Recursos locais do tema nativo de laboratório
+emulator/native-executive-lab/
+
+# Dependências locais, imagens de firmware e saídas do emulador
+/third_party/
+/emulator/*
+!/emulator/rcd330-fw/
+/emulator/rcd330-fw/build/
+/emulator/rcd330-fw/qemu/build/
+/docs/*
+!/docs/*.md
+__pycache__/
+*.pyc
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+/emulator/rcd330-fw/tools/prebuilt/*
+!/emulator/rcd330-fw/tools/prebuilt/README.md

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Visteon Studio · Jetta MIB2</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;--hue:#369dfa}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1a212a,#080b0f 75%);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;color:#eff3fa;display:grid;align-content:center;justify-items:center}
+main{width:min(956px,calc(100vw - 40px),max(770px,(100svh - 202px) * 1.6667));padding:20px 0}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:16px}.brand{font-weight:640;letter-spacing:-.04em;font-size:22px}header i{display:inline-block;width:7px;height:7px;background:var(--hue);border-radius:50%;margin-right:8px}small,.caption{font-size:13px;color:#a7b4c3;letter-spacing:.015em}small strong{color:#f2f6fa;font-weight:550}.divider{width:1px;height:19px;background:#47515a}
+section{position:relative;width:100%;background:black;box-shadow:0 0 0 1px #333942,0 12px 54px #0007;overflow:hidden;aspect-ratio:5/3}
+canvas,#snapshot,#cover{display:block;width:100%;height:100%;object-fit:contain;touch-action:manipulation;cursor:pointer}#snapshot,#cover{position:absolute;inset:0}#cover{background:#000}#cover span{display:block;margin:28% auto;text-align:center}button{font:inherit;cursor:pointer;color:inherit;border:none;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:7px;min-height:42px}button:hover,button:focus-visible{background:#ffffff12}button:active{background:#ffffff26}button[aria-pressed=true]{color:#fff;background:#212933;box-shadow:inset 0 -2px var(--hue)}nav{margin-top:14px;gap:0;position:relative;color:#bbc6d2;flex-wrap:wrap}svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+footer{flex-wrap:wrap;font-size:13px;color:#9ea9b9;border-top:1px solid #ffffff1c;margin-top:13px;padding-top:13px}
+#note{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);text-align:center;padding:9px 15px;background:#191e28f5;border-radius:4px;max-width:94%;pointer-events:none;font-size:14px}
+[hidden]{display:none!important}#exit{position:absolute;top:0;right:0;padding:8px 15px;background:#171e29de}#kind{font-weight:550}#desc{font-variant-numeric:tabular-nums}
+body.full main{padding:0;width:min(100vw,166.6667svh)}body.full header,body.full footer,body.full nav{display:none}#exit{display:none}body.full:hover #exit,body.full:focus-within #exit{display:flex;opacity:.5}
+@media(max-width:790px){body{align-content:start}main{width:min(100vw,710px)}header,footer,nav{margin-left:12px;margin-right:12px}.brand{font-size:19px}header .divider,header small strong{display:none}nav{display:grid;grid-template-columns:repeat(4,1fr);row-gap:6px}nav button{font-size:13px;flex-direction:column;padding:9px 0;gap:6px}footer{gap:6px}small,.caption,footer{font-size:12px}#note{font-size:12px;width:90%}}
+@media(max-height:530px) and (orientation:landscape){body{align-content:center}main{width:calc(100vw - 110px);max-width:166.66667svh;padding:0;position:relative;right:52px}header,footer{display:none}nav{display:flex;position:absolute;top:0;right:-110px;width:100px;margin:0;flex-direction:column;gap:0;height:100%}nav button{font-size:12px;min-height:0;flex:1;flex-direction:row;padding:4px;gap:5px;width:100%}svg{width:16px;height:16px}body.full main{right:0}}
+</style>
+<main>
+<header><div class="row"><span class="brand">Visteon Studio</span><span class="divider"></span><small><strong>Jetta TSI &nbsp; / &nbsp; MIB2</strong></small></div><small id="kind"><i></i><span id="mode">Simulação local</span></small></header>
+<section><canvas width="800" height="480" aria-label="Tela de toque MIB2"></canvas><img id="snapshot" alt="Captura do emulador" hidden><div id="cover"><span>Abrindo o painel…</span></div><div id="note" hidden role="status"></div><button id="exit">Sair</button></section>
+<nav aria-label="Atalhos do simulador"></nav>
+<footer><span class="caption" id="desc">Dados simulados</span><span id="tip">Toque na tela para navegar</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),ctx=canvas.getContext('2d',{alpha:false}),img=$('#snapshot');
+const labels=['Menu','Veículo','Sport','Modos','Cores','Abertura','Simular','Ampliar'],targets=[0,1,3,4,13,14,8,-1];
+const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 17v-5l2-2 2-5h10l2 5 2 2v5z M5 17v3 M19 17v3 M5 10h14 M6 14h2 M16 14h2','M3 19a10 10 0 1 1 18 0H3z M12 15l6-7 M5 13h1 M12 6v1','M3 20L9 4 M21 20L15 4 M12 5v2 M12 11v3 M12 18v2','M11 21A9 9 0 1 1 21 12Q21 16 17 16H14Q12 16 13 19Q14 21 11 21z M6 12h1 M9 7h1 M14 6h1 M17 10h1','M12 3v8 M7 6a8 8 0 1 0 10 0','M3 7h4m4 0h10 M3 17h10m4 0h4 M7 5h4v4H7z M13 15h4v4h-4z','M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6'];
+const palette=['#2389ec','#f33f25','#32c986','#ee932b','#e3e7fc','#00cec1','#9954fa','#ef56aa','#f6bb1f','#69cfff'];
+const names=['Eco','Comfort','Normal','Sport','Individual'];
+let engine,ram,native=0,prev=0,timer,booting=false,last=performance.now(),sticky='',lastPage=-1;
+const shots=__SHOTS__;
+const bytes='__BIN__';
+const frame=ctx.createImageData(800,480),screen=frame.data;screen.fill(255);
+function notice(t){clearTimeout(timer);$('#note').textContent=t;$('#note').hidden=false;timer=setTimeout(()=>$('#note').hidden=true,2700)}
+function draw(force=false){
+  if(native||!engine)return;
+  const p=engine.page(),j=engine.frame();
+  $('#desc').textContent=names[engine.stat(2)]+'   ·   '+engine.stat(0)+' km/h   ·   Carga '+engine.stat(1)+'%'+(engine.stat(4)?'   ·   Pausa':'');
+  if(force||p!==lastPage){
+    const bits=String.fromCharCode(...ram.subarray(engine.preferences(),engine.preferences()+6));
+    try{if(bits!==sticky)localStorage.setItem('visteon.sim.v7',bits)}catch(e){}
+    sticky=bits;
+    document.documentElement.style.setProperty('--hue',palette[engine.stat(3)]);
+    document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',targets[i]==p||p===9&&i===0||p===5&&i===3||p===15&&i===2||p===17&&i===5));
+    $('#tip').textContent=({0:'Toque em Veículo ou abra a segunda página',1:'Escolha o modo de condução',2:'Consumo e distância simulados',3:'Toque em cada instrumento para trocá-lo',4:'Escolha um dos cinco modos',5:'Toque nas linhas para ajustar o perfil',6:'Toque em Veículo para mudar a cor do carro',8:'Ajuste os valores e confira em Sport',9:'Toque em Home para reorganizar os painéis',13:'A cor automática acompanha o modo de condução',14:'Use as setas e toque em Visualizar',15:'Marque voltas ou pause o cronômetro',16:'Toque em Trocar disposição',17:'Toque na tela para sair da abertura'})[p]||'Toque em Menu para voltar';
+    $('#mode').textContent='Simulação local';
+  }
+  if(!force&&lastPage==p&&![2,3,15,16].includes(p))return;
+  lastPage=p;
+  for(let k=0,m=j;k<screen.length;k+=4,m+=3){screen[k]=ram[m];screen[k+1]=ram[m+1];screen[k+2]=ram[m+2]}
+  ctx.putImageData(frame,0,0);
+}
+function go(p){
+ if(!engine)return;
+ if(p===-1){document.body.classList.toggle('full');return}
+ native=0;img.hidden=true;booting=false;$('#note').hidden=true;engine.change(p);draw(true)
+}
+function shot(id){
+ if(!shots[id]){notice('Use o QEMU no Mac para operar este controle.');return}
+ native=id;img.src=shots[id];img.hidden=false;
+ $('#mode').textContent='Captura do QEMU';$('#desc').textContent='Firmware 5532 · Tela de referência';$('#tip').textContent='Use Menu para voltar';
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',false))
+}
+function pick(id,x,y){
+ if(y<65&&x>679)return [30,31,32].includes(id)?shot(28):id===33?shot(29):id===35?shot(34):id===34?shot(26):id===36?shot(27):go(prev);
+ if(id===28&&y>64&&y<269)return shot(30+Math.floor((y-64)/68));
+ if(id===26&&y>391&&x>630)return shot(34);
+ if(id===34&&y>132&&y<200)return shot(35);
+ if(id===27&&y>388&&x<180)return shot(36);
+ if(id===24&&y>390&&x>381&&x<640)return go(0);
+ if(id===29&&y>=65&&y<200)return shot(y<133?28:33);
+ notice('Captura de referência. Use o QEMU no Mac para operar este controle.')
+}
+function press(e){
+ const r=canvas.getBoundingClientRect(),x=Math.floor(800*(e.clientX-r.left)/r.width),y=Math.floor(480*(e.clientY-r.top)/r.height);
+ if(!engine)return;
+ if(booting)return go(0);
+ if(native)return pick(native,x,y);
+ prev=engine.page();const next=engine.press(x,y);draw(true);
+ if(next)shot(({1:24,2:25,4:27,5:26,9:28,16:29})[next]);
+}
+canvas.onclick=press;img.onclick=press;$('#exit').onclick=()=>go(-1);
+function animate(){
+ if(document.hidden)return;
+ const now=performance.now(),dt=(now-last)/1000;
+ if(dt<(engine.page()===15&&engine.stat(6)?0.08:0.5))return;
+ last=now;engine.update(dt);draw()
+}
+document.addEventListener('visibilitychange',()=>last=performance.now());
+document.addEventListener('keydown',e=>{if(e.key==='Escape')go(document.body.classList.contains('full')?-1:0);if(e.key.toLowerCase()==='m')go(0)});
+async function start(){
+ const gz=Uint8Array.from(atob(bytes),x=>x.charCodeAt(0));
+ const raw=new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ const [moduleBytes,atlasBytes,fontBytes]=new Uint32Array(raw.buffer,0,3);
+ if(12+moduleBytes+atlasBytes+fontBytes!==raw.length||atlasBytes!==14728464||fontBytes!==3670912)throw Error('Pacote incompleto');
+ const wasi={fd_write:(fd,ptr,count,out)=>{const v=new DataView(engine.memory.buffer);let total=0;for(let i=0;i<count;i++)total+=v.getUint32(ptr+i*8+4,true);v.setUint32(out,total,true);return 0},fd_close:()=>8,fd_seek:()=>8};
+ const api=await WebAssembly.instantiate(raw.subarray(12,12+moduleBytes),{wasi_snapshot_preview1:wasi});
+ engine=api.instance.exports;engine._initialize();ram=new Uint8Array(engine.memory.buffer);
+ ram.set(raw.subarray(12+moduleBytes,12+moduleBytes+atlasBytes),engine.atlas());
+ ram.set(raw.subarray(12+moduleBytes+atlasBytes),engine.font());
+ let prefs='008610';try{prefs=localStorage.getItem('visteon.sim.v7')||prefs}catch(e){}
+ engine.init(/^[0-9][01][0-9][0-6][01][0-2]$/.test(prefs)?Number(prefs):8610);
+ labels.forEach((name,i)=>{const b=document.createElement('button');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'+name;b.onclick=()=>go(targets[i]);$('nav').appendChild(b)});
+ $('#cover').hidden=true;go(17);booting=true;
+ setTimeout(()=>{if(booting)go(0)},2100);last=performance.now();setInterval(animate,85)
+}
+start().catch(e=>{console.error(e);$('#cover span').textContent='Abra o arquivo salvo no Safari ou Chrome atualizado para iniciar a simulação.'});
+</script></html>

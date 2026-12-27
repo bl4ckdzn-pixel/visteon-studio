@@ -1,0 +1,1214 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Visteon Studio · Jetta MIB2</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;--hue:#369dfa}body{margin:0;background:radial-gradient(ellipse at 50% -10%,#1a212a,#080b0f 75%);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;color:#eff3fa;display:grid;align-content:center;justify-items:center}
+main{width:min(956px,calc(100vw - 40px),max(770px,(100svh - 202px) * 1.6667));padding:20px 0}header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:16px}.brand{font-weight:640;letter-spacing:-.04em;font-size:22px}header i{display:inline-block;width:7px;height:7px;background:var(--hue);border-radius:50%;margin-right:8px}small,.caption{font-size:13px;color:#a7b4c3;letter-spacing:.015em}small strong{color:#f2f6fa;font-weight:550}.divider{width:1px;height:19px;background:#47515a}
+section{position:relative;width:100%;background:black;box-shadow:0 0 0 1px #333942,0 12px 54px #0007;overflow:hidden;aspect-ratio:5/3}
+canvas,#snapshot,#cover{display:block;width:100%;height:100%;object-fit:contain;touch-action:manipulation;cursor:pointer}#snapshot,#cover{position:absolute;inset:0}#cover{background:#000}#cover span{display:block;margin:28% auto;text-align:center}button{font:inherit;cursor:pointer;color:inherit;border:none;background:transparent;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border-radius:7px;min-height:42px}button:hover,button:focus-visible{background:#ffffff12}button:active{background:#ffffff26}button[aria-pressed=true]{color:#fff;background:#212933;box-shadow:inset 0 -2px var(--hue)}nav{margin-top:14px;gap:0;position:relative;color:#bbc6d2;flex-wrap:wrap}svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+footer{flex-wrap:wrap;font-size:13px;color:#9ea9b9;border-top:1px solid #ffffff1c;margin-top:13px;padding-top:13px}
+#note{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);text-align:center;padding:9px 15px;background:#191e28f5;border-radius:4px;max-width:94%;pointer-events:none;font-size:14px}
+[hidden]{display:none!important}#exit{position:absolute;top:0;right:0;padding:8px 15px;background:#171e29de}#kind{font-weight:550}#desc{font-variant-numeric:tabular-nums}
+body.full main{padding:0;width:min(100vw,166.6667svh)}body.full header,body.full footer,body.full nav{display:none}#exit{display:none}body.full:hover #exit,body.full:focus-within #exit{display:flex;opacity:.5}
+@media(max-width:790px){body{align-content:start}main{width:min(100vw,710px)}header,footer,nav{margin-left:12px;margin-right:12px}.brand{font-size:19px}header .divider,header small strong{display:none}nav{display:grid;grid-template-columns:repeat(4,1fr);row-gap:6px}nav button{font-size:13px;flex-direction:column;padding:9px 0;gap:6px}footer{gap:6px}small,.caption,footer{font-size:12px}#note{font-size:12px;width:90%}}
+@media(max-height:530px) and (orientation:landscape){body{align-content:center}main{width:calc(100vw - 110px);max-width:166.66667svh;padding:0;position:relative;right:52px}header,footer{display:none}nav{display:flex;position:absolute;top:0;right:-110px;width:100px;margin:0;flex-direction:column;gap:0;height:100%}nav button{font-size:12px;min-height:0;flex:1;flex-direction:row;padding:4px;gap:5px;width:100%}svg{width:16px;height:16px}body.full main{right:0}}
+/* The glass is always 800 × 480 logical pixels, even when zoomed. */
+main{width:min(940px,calc(100vw - 28px),max(580px,(100svh - 155px)*1.66667));padding:10px 0}
+header{margin:0 0 9px;gap:8px}.brand{font-size:19px}footer{margin-top:8px;padding-top:9px}nav{margin-top:8px}
+#editBar{display:flex;align-items:center;gap:8px}#editBar button{background:#202831;min-height:36px;padding:6px 12px;font-weight:500;font-size:14px}
+#editBar #addPage{background:#eef4fc;color:#0c1521;font-weight:600}
+#editBar button:hover{filter:brightness(1.13)}#rate{min-width:55px;color:#b4c1d1;font-size:13px;font-variant-numeric:tabular-nums}
+#glass{position:absolute;left:0;top:0;transform-origin:0 0;width:800px;height:480px;font:23px 'Arial Narrow','DIN Alternate',-apple-system,sans-serif;line-height:1.15;letter-spacing:-.4px;font-weight:450;font-variant-numeric:tabular-nums;color:#fafafa;background:linear-gradient(#14151a,#020307);isolation:isolate;user-select:none;touch-action:manipulation}
+#glass button{border-radius:0;min-height:38px;font:inherit;color:inherit;position:relative;line-height:1.1;padding:5px 10px}
+#glass button:active{background:#fff3}#glass svg{height:33px;width:33px;stroke-width:1.45;flex-shrink:0}
+#glass .top{display:grid;grid-template-columns:1fr auto 1fr;border-bottom:1px solid #47484b;align-items:center;height:42px;padding:0 20px;background:linear-gradient(#202127,#030409);font-size:21px}#glass .top span{display:flex;align-items:center;gap:9px}#glass .top span:last-child{justify-self:end}#glass .top svg{width:24px;height:24px}
+#glass .title{display:flex;justify-content:space-between;align-items:center;height:62px;border-bottom:1px solid #4c4c50;font-size:29px;padding:3px 15px}
+#glass .title button{border:1px solid #54555a;font-size:21px;height:46px;min-width:60px;background:linear-gradient(#24262b,#040507)}
+#glass .bar{position:absolute;bottom:0;left:0;right:0;height:87px;display:flex;background:linear-gradient(#111218,#000);border-top:2px solid var(--hue);box-shadow:0 -5px 18px color-mix(in srgb,var(--hue) 13%,transparent)}
+#glass .bar button{flex:1;font-size:19px;flex-direction:column-reverse;gap:5px}
+#glass .bar button+button:before{content:'';width:1px;position:absolute;left:0;height:54px;background:linear-gradient(#ffffff17,#ffffff60,#ffffff17)}
+#glass .metal,#glass .opt,#glass .mode{border:1px solid #66696f;background:linear-gradient(#303138,#08090d);box-shadow:inset 0 1px 0 #ffffff0c}
+#glass .selected,#glass .metal:active{background:linear-gradient(#f1f3f8,#abb0b9);color:#101114;border-color:#fff}
+#glass .on{box-shadow:inset 0 -4px var(--hue),inset 0 -16px 25px color-mix(in srgb,var(--hue) 25%,transparent)}
+#glass .tuner{display:flex;align-items:center;justify-content:space-between;height:82px;font-size:35px}
+#glass .tuner button{width:98px;height:78px}
+#glass .sub{font-size:21px;text-align:center;color:#d7d8dd;min-height:38px}
+#glass .presets{display:grid;grid-template-columns:repeat(5,1fr);padding:7px 18px;gap:4px;height:161px}
+#glass .preset{display:flex;flex-direction:column;justify-content:space-between;font-size:30px;padding:0;gap:0;background:linear-gradient(#11121800,#191b2266);border:1px solid #ffffff13}
+#glass .preset b{display:flex;align-items:center;justify-content:center;width:100%;height:103px;font-weight:400}#glass .preset span{width:100%;font-size:20px;line-height:41px;background:linear-gradient(#363840,#1a1b22);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#glass .preset.on span{background:linear-gradient(#fff,#c7cad4);color:#111}
+#glass .banks{display:flex;gap:7px;height:75px;align-items:center;justify-content:center}
+#glass .banks button{width:146px;height:48px;padding:0}#glass .banks button:after{content:'';background:#46484f;height:3px;width:100%}
+#glass .banks button.live:after{background:var(--hue);box-shadow:0 0 10px var(--hue)}
+#glass .scale{margin:38px auto 20px;width:707px;position:relative;background:repeating-linear-gradient(90deg,#a2a7ae 0px 1px,transparent 1px 8px) top left/100% 26px no-repeat;display:flex;justify-content:space-between;padding-top:40px}
+#glass .scale input{position:absolute;left:0;top:-20px;cursor:pointer;width:100%;margin:0;height:52px;appearance:none;background:transparent}#glass .scale input::-webkit-slider-thumb{appearance:none;width:5px;height:52px;background:var(--hue);box-shadow:0 0 8px var(--hue)}
+#glass .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-content:center;padding:0 19px;height:284px}
+#glass .grid>button{height:82px;font-size:22px}#glass .grid>button svg{width:32px}#glass .opts{grid-template-columns:repeat(4,1fr);gap:8px;padding:0 15px;height:233px}
+#glass .opts>button{font-size:21px;height:67px}#glass input[type=text]{height:48px;background:#06070a;color:#fff;font:inherit;border:1px solid #757983;padding:4px 12px;min-width:90px;user-select:text}
+#glass .line{display:flex;gap:10px;align-items:center;margin:10px 16px;justify-content:center}#glass .line input{flex:1}#glass .caption{font-size:18px;color:#c0c4d0}
+#glass .tiles{height:296px;display:grid;grid-template-columns:repeat(2,1fr);grid-auto-rows:1fr;gap:6px;padding:5px 12px}
+#glass .tiles.n1{grid-template-columns:1fr}#glass .tiles.n3{grid-template-columns:57% 1fr}#glass .tiles.n3>button:first-child{grid-row:1 / span 2}
+#glass .tiles button{background:linear-gradient(#25272c,#05060a);border:1px solid #64666a;overflow:hidden}
+#glass .tiles button:after{content:'';position:absolute;bottom:-1px;left:22%;width:56%;height:2px;background:linear-gradient(90deg,transparent,var(--hue),transparent)}
+#glass .tileTitle{position:absolute;left:15px;top:9px;font-size:19px;color:#d6d9df}#glass .reading{font-size:42px;font-weight:400;padding-top:14px}#glass .reading small{font-size:23px;color:#fff}#glass .reading svg{height:33px;width:33px;margin-right:10px}
+#glass .miniCar{width:205px;aspect-ratio:2.06;background:var(--bodywork) center/contain no-repeat;margin-top:15px}
+#glass .clima{display:grid;grid-template-columns:110px 1fr 110px;height:280px;border-bottom:1px solid #444}
+#glass .seat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#08090b}
+#glass .seat button{width:80px;height:58px;font-size:41px;border:1px solid #47494e}
+#glass .seat strong{font-weight:460;font-size:32px}
+
+
+
+#glass .fans{height:70px;display:flex;gap:12px;justify-content:center;align-items:center}
+#glass .fans button{width:72px;height:45px;font-size:27px}
+.fans i{display:inline-block;height:24px;width:26px;background:#35363c}.fans i.lit{background:var(--hue);box-shadow:inset 0 5px 7px #ffffff40}
+#glass .split{display:flex;justify-content:space-between;align-items:center;height:66px;padding:0 15px;border-bottom:1px solid #55595d;font-size:26px}
+#glass .split button{font-size:21px;min-width:60px;height:45px}
+#glass .stack{margin:8px 18px;max-height:280px;overflow:auto;overscroll-behavior:contain}
+#glass .stack>button{border-bottom:1px solid #474a4e;justify-content:space-between;width:100%;padding:8px 16px;min-height:55px}#glass .stack>button span{color:#babec4}
+#glass .stamp{font-size:18px;display:block;position:absolute;top:8px;left:12px;color:#fafafa}
+#glass .nameSlot{max-width:400px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#exit{top:auto;bottom:0;right:0;min-height:24px;font-size:12px;padding:2px 8px}#note{z-index:5}
+@media(max-width:790px){main{width:min(100vw,730px)}header{flex-wrap:wrap}.brand{font-size:15px}#kind{display:none}#editBar{gap:5px}#editBar button{font-size:13px;padding:4px 9px}#rate{font-size:11px;min-width:40px}footer{padding-top:6px}nav{grid-template-columns:repeat(5,1fr);row-gap:1px}nav button{gap:4px;min-height:38px}}
+@media(max-height:530px) and (orientation:landscape){main{width:min(166.6667svh,calc(100vw - 110px));padding:0}}
+@media(prefers-reduced-motion:reduce){#glass .streams{animation:none}}
+#glass .eq{display:grid;grid-template-columns:160px 1fr 68px;align-items:center;height:57px;font-size:21px}
+.eq input{width:100%;accent-color:var(--hue)}.eq output{text-align:center}
+.eco{height:207px;width:207px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(from 225deg,#167cea,var(--hue) var(--score),#292d35 var(--score))}
+.eco b{height:184px;width:184px;display:grid;place-content:center;text-align:center;border-radius:50%;background:#101218;font-size:58px;font-weight:460}
+
+#langs{padding:6px 7px;background:#171c24;border:1px solid #404852;color:#eee;border-radius:5px;height:34px}
+#kind{display:none}#glass .eq input{height:43px}
+@media(max-width:705px){#rate{display:none}header{justify-content:center}.brand{display:none}#editBar{flex-wrap:wrap;justify-content:center}}
+/* Reserve all 87 pixels of the lower key rail. */
+#glass .clima{height:262px}
+#glass .fans{height:65px}
+
+#glass .opts{height:221px;gap:7px}
+#glass .opts>button{height:64px}
+#glass .eq{height:54px}
+#glass .tiles{height:289px}
+#glass .stack{max-height:271px}
+#glass .preset b{height:99px}
+#glass .banks{height:69px}
+#glass .grid .metal{line-height:1.05}
+#glass .line .caption{max-width:51%}
+#glass .stack > button > span[data-user]{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:inherit;max-width:74%}
+#glass .line{overflow-wrap:anywhere}
+#glass .title .nameSlot{max-width:425px}
+#glass .bar button{min-width:0;line-height:1.02;padding:3px 4px;font-size:19px}
+#glass .tuner button{touch-action:manipulation}
+#glass .miniCar{height:89px;width:auto;max-width:95%}
+#glass .reading{white-space:nowrap;max-width:100%}
+#glass .bar svg{height:32px}
+nav{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:1px}
+nav button{min-width:0;padding:6px 0;font-size:13px;gap:6px;flex-direction:column}
+nav button svg{height:19px;width:19px}
+#glass .tripMap{position:relative;overflow:hidden;width:100%;height:351px;background:#262e38}
+#glass .tripMap svg{width:800px;height:351px;stroke:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#glass .tripMap .text,#glass .inset{position:absolute;top:12px;left:12px;background:#0d111bea;box-shadow:0 3px 8px #0007;padding:12px 18px;line-height:1.25;border:1px solid #7e8187}
+#glass .tripMap .text{min-width:168px;max-width:360px}
+#glass .inset{left:auto;top:auto;bottom:12px;right:12px;font-size:18px;color:#ebebef;padding:6px 12px}
+#glass .mapKey{position:absolute;right:13px;top:10px;display:grid;gap:6px}
+#glass .mapKey button{font-size:29px;height:53px;width:58px}
+#clock{position:absolute;top:0;left:42%;width:16%;height:8.23%;display:grid;place-items:center;font:500 3.3cqw/1 -apple-system,BlinkMacSystemFont,sans-serif;background:linear-gradient(#101115,#040508);color:#f8f8fa;pointer-events:none;font-variant-numeric:tabular-nums}
+section{container-type:inline-size}
+#netflag{font-size:18px;color:#e0e1e4}
+@media(max-width:700px) and (orientation:portrait){nav{grid-template-columns:repeat(5,1fr)}nav button{font-size:13px;padding:7px 0}header{margin:7px 3px 9px}#editBar button{min-height:36px}header .row{display:none}footer{margin:6px 10px}#desc{font-size:12px}}
+@media(max-height:530px) and (orientation:landscape){nav{display:flex}nav button{flex-direction:row;padding:1px 3px}nav button svg{height:15px;width:15px}#exit{opacity:.78}}
+@media(hover:none){body.full #exit{display:flex;opacity:.6}}
+#glass .media10{display:grid;grid-template-columns:1fr 220px;align-items:center;gap:25px;margin:0 42px;height:262px;text-align:center}
+#glass .media10>div{overflow:hidden}
+#glass .media10 .square10{width:208px;height:208px;box-shadow:inset 0 1px 1px #ffffff55;display:grid;place-items:center;border:1px solid #757983;background:radial-gradient(ellipse at 90% 0%,color-mix(in srgb,var(--hue) 27%,#14171d),#030408 76%)}
+#glass .media10 .square10 svg{width:107px;height:107px;stroke:var(--hue);stroke-width:1.1;filter:drop-shadow(2px 3px 4px #000)}
+#glass .media10 .hang svg{stroke:#ff624d;transform:rotate(136deg)}
+#glass .phone10{height:348px;text-align:left}
+#glass .phone10 .track10{margin-bottom:36px}
+#glass .media10 .metal{min-width:175px;font-size:20px;padding:6px 18px}
+#glass .media10:not(.phone10) .metal{margin:auto}
+#glass .media10 .source10{font-size:21px;color:#c8cad1}
+#glass .track10{margin:16px 0 26px;display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;font-size:30px;line-height:1.18}
+#glass .time10{display:flex;gap:12px;align-items:center;width:100%;height:89px;padding:0 24px;font-size:19px}
+#glass .time10 button{border:1px solid #63666c}
+#glass .time10 span{min-width:55px;text-align:center}
+#glass .time10 input{flex:1;min-width:20px;height:50px;accent-color:var(--hue)}
+
+@font-face{font-family:VWStudio;src:url(data:font/ttf;base64,__VWFACE__) format("truetype");font-display:swap}
+#ink{position:absolute;inset:0;pointer-events:none}
+#glass{font-family:VWStudio,-apple-system,sans-serif;letter-spacing:0}
+#glass .cabin{place-self:center;position:relative;overflow:hidden;height:100%;aspect-ratio:1254/637;background:var(--sheet) center bottom/100% auto no-repeat}
+#glass .streams{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;fill:none;stroke:none}
+#glass .streams .jet{stroke-width:7;stroke-linecap:round;stroke-dasharray:32 25;animation:ventilate linear infinite}
+@keyframes ventilate{to{stroke-dashoffset:-114}}
+@media(prefers-reduced-motion:reduce){#glass .streams .jet{animation:none}}
+/* The moving edge clips only the labels. The button hit boxes do not move. */
+#rail{position:absolute;bottom:0;left:0;right:0;height:18.125%;pointer-events:none;overflow:hidden;transition:height .23s cubic-bezier(.21,.77,.26,1)}
+#dock{width:100%;height:auto;position:absolute;bottom:0;left:0}
+section[data-cut="420"] #rail{height:12.5%}
+section:has(#glass:not([hidden])) canvas{visibility:hidden}
+section[data-cut="480"] #rail,section:has(#glass:not([hidden])) #rail{display:none}
+.at-rest section[data-cut="393"] #rail{height:10.833333%;box-shadow:0 -1px 0 var(--hue),0 -5px 16px color-mix(in srgb,var(--hue) 12%,transparent)}
+.at-rest section[data-cut="420"] #rail{height:9.16667%;box-shadow:0 -1px 0 #45454d}
+section[data-cut="420"] #dock{transition:transform .23s ease}
+.at-rest section[data-cut="420"] #dock{transform:translateY(9.1954%)}
+#glass .bar{transition:height .23s cubic-bezier(.21,.77,.26,1)}
+#glass .bar button{position:relative;min-height:0;overflow:hidden}
+#glass .bar button>span{transition:opacity .14s, max-height .21s;max-height:38px}
+.at-rest #glass .bar{height:52px}
+.at-rest #glass .bar button:has(svg){gap:0}
+.at-rest #glass .bar button:has(svg)>span{opacity:0;max-height:0}
+.at-rest #glass .bar button+button:before{height:32px}
+nav button span{transition:opacity .19s}
+@media(min-height:531px){
+ nav{position:relative}
+ nav button{transition:transform .22s;transform-origin:50% 0}
+ .at-rest nav button:not(:focus-visible) span{opacity:0}
+ .at-rest nav button:not(:focus-visible){background:transparent;box-shadow:none}
+ .at-rest nav button[aria-pressed=true] svg{color:var(--hue)}
+}
+body.background #rail,body.background #dock,body.background #glass .bar,body.background #glass .bar button>span,body.background nav button span{transition:none!important}
+@media(prefers-reduced-motion:reduce){#rail,#dock,#glass .bar,#glass .bar button>span,nav button span{transition:none!important}}
+/* All Studio surfaces share the same 800x480 logical display. */
+section>canvas,.face12{transform-origin:50% 0;transition:transform .23s cubic-bezier(.21,.77,.26,1)}
+.at-rest section[data-cut="393"]>canvas{transform:scaleY(1.089059)}
+.at-rest section[data-cut="420"]>canvas{transform:scaleY(1.038096)}
+.face12{position:relative;height:393px;overflow:hidden}
+.at-rest .face12{transform:scaleY(1.089059)}
+#glass:is([data-view=ac],[data-view=gli],[data-view=overview],[data-view=health],[data-view=service],[data-view=app],[data-view=sound]) .face12{transform:none;height:393px;transition:height .23s cubic-bezier(.21,.77,.26,1)}
+.at-rest #glass:is([data-view=ac],[data-view=gli],[data-view=overview],[data-view=health],[data-view=service],[data-view=app],[data-view=sound]) .face12{height:428px}
+#glass .clima{height:calc(100% - 131px);grid-template-columns:105px 1fr 105px}
+#glass .cabin{max-height:100%;height:auto;width:auto;aspect-ratio:1254/637;align-self:stretch;justify-self:center}
+#glass .seat{gap:15px}
+#glass .seat strong{font-variant-numeric:tabular-nums}
+#glass .bar button:focus-visible{outline:2px solid var(--hue);outline-offset:-3px}
+#glass .bar{z-index:2}
+#glass .bar button[aria-pressed=true]{box-shadow:inset 0 -4px var(--hue)}
+#glass .split12{justify-content:flex-start}
+#glass .split12 button{max-width:156px}
+#glass .split12 button:last-child{margin-left:auto}
+#glass .split12 button:nth-last-child(1):first-child{margin-left:0}
+#glass .split12 button:nth-last-child(1):not(:nth-child(2)):before{display:none}
+#glass .top{height:42px;background:linear-gradient(#15161a,#030405);box-shadow:inset 0 -1px #000}
+#glass .top span:last-child{justify-content:end}
+#glass .top time:before{content:'';display:block;margin:-4px auto 1px;height:2px;background:#777;width:105px}
+#glass .top time{text-align:center}
+#glass .gaugeTitle{height:49px;display:flex;align-items:center;justify-content:center;font-size:29px;letter-spacing:.15px}
+#glass[data-view=gli],#glass[data-view=app],#glass[data-view=overview]{background:radial-gradient(ellipse at 50% 62%,#18191c,#040406 67%,#010204)}
+#glass .cluster{height:calc(100% - 91px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0 7px 3px}
+#glass .dial{display:grid;grid-template-rows:32px minmax(0,1fr) 32px;min-width:0;align-items:stretch}
+#glass .dial button{min-height:0;padding:0;justify-self:stretch;display:flex;justify-content:center}
+#glass .dial .step12 svg{width:27px;height:27px;transform:rotate(90deg);stroke:#f0f1f2;stroke-width:1.75}
+#glass .dial .gface{position:relative;display:grid;place-items:center;height:100%;max-width:100%;aspect-ratio:1;margin:auto}
+#glass svg.gauge{width:100%;height:100%;fill:none;stroke:none;display:block}
+#glass .dialRead{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-shadow:0 1px 4px #000}
+#glass .dialRead svg{height:30px;width:35px;margin-bottom:1px}
+#glass .dialRead strong{font:400 39px/1 VWStudio,-apple-system,sans-serif;letter-spacing:-1px}
+#glass .dialRead small{font-size:20px;line-height:1.15;color:#fff}
+#glass .needle12{transform-origin:120px 120px;transition:transform .28s ease-out}
+#glass .bar.split12 .on{background:linear-gradient(#3d3b39,#111111);box-shadow:inset 0 3px #eca436}
+#glass .appWelcome,#glass .help12{display:flex;height:calc(100% - 42px);flex-direction:column;align-items:center;justify-content:center;font-size:27px;line-height:1.25}
+#glass .partners{display:flex;align-items:center;justify-content:space-between;width:695px;margin:65px 0 0}
+#glass .partners button{gap:6px;font-size:23px;letter-spacing:-.4px}
+#glass .partners button:first-child{font:300 28px/1 Arial,sans-serif;letter-spacing:-1px}
+.appleBox{height:28px;width:28px;border-radius:6px;display:grid;place-items:center;color:#0d0e10;background:white;font:16px/1 Arial}
+#glass .partners sup{font-size:11px;transform:translateY(-6px);margin-left:-5px}
+#glass .help12{height:288px;text-align:center;font-size:23px;padding:0 60px}
+#glass .help12 svg{width:55px;height:55px}
+#glass .help12 div{color:#c5c5ca;font-size:19px}
+#glass .home12{display:grid;height:calc(100% - 42px);grid-template-columns:55% auto;grid-template-rows:1fr 1fr;gap:5px;padding:8px}
+#glass .slot12{display:grid;position:relative;place-items:center;border:1px solid #47484d;padding:0;overflow:hidden;background:radial-gradient(ellipse at 50% 68%,#373941,#0b0d12 80%)}
+#glass .slot12:first-child{grid-row:1/3}
+#glass .slot12:after{content:'';position:absolute;bottom:0;height:3px;inset-inline:0;background:linear-gradient(90deg,transparent,var(--hue),transparent)}
+#glass .tileTop,#glass .tileBottom{position:absolute;inset:0 0 auto;height:35px;background:#08090dc9;font-size:20px;display:grid;place-items:center}
+#glass .tileBottom{inset:auto 0 0;font-size:18px}
+#glass .radioTile{font-size:38px;display:flex;gap:10px;align-items:center;margin-top:20px}
+#glass .radioTile small{font-size:24px;color:white}
+#glass .mapTile{position:absolute;inset:0;display:grid;place-items:center;background:#242831}
+#glass .mapTile svg{width:100%;height:auto;stroke:none}
+.good,.ghost12,.bullet{color:#2cf47d}
+#glass .warn{color:#ffce16}
+#glass .ghost12{position:relative;display:block;overflow:clip;width:93%;aspect-ratio:940/448;isolation:isolate}
+#glass .car12,#glass .ghost12:after{content:'';position:absolute;inset:0;background:var(--bodywork) center/contain no-repeat;pointer-events:none}
+#glass .car12{opacity:.235;filter:brightness(1.95) saturate(0)}
+#glass .ghost12:after{opacity:.335;filter:contrast(1.4) grayscale(1);mix-blend-mode:screen}
+#glass .slot12 .ghost12{height:calc(100% - 62px);width:auto}
+#glass .health12,#glass .service12{display:grid;grid-template-columns:235px 1fr;height:calc(100% - 104px);background:#050609}
+#glass .service12{grid-template-columns:50% 1fr}
+#glass .parts12,#glass .schedule{display:grid;grid-template-rows:repeat(6,1fr);align-items:stretch;border-right:1px solid #56585a}
+#glass .schedule{grid-template-rows:repeat(4,1fr)}
+#glass .parts12 button,#glass .schedule button{justify-content:flex-start;font-size:21px;border-bottom:1px solid #38393c;gap:13px;padding:4px 18px}
+#glass .parts12 button.chosen{box-shadow:inset 4px 0 var(--hue);background:linear-gradient(#48484b,#222326)}
+#glass .parts12 svg{width:25px}
+#glass .bullet{height:10px;width:10px;border-radius:50%;background:currentColor;margin-left:auto}
+#glass .schedule button{display:grid;grid-template-columns:15px auto;text-align:left;gap:2px 10px;align-content:center}
+#glass .schedule .bullet{grid-row:1/3}
+#glass .schedule small{color:#cdced1;font-size:18px;grid-column:2}
+#glass .carStatus{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 61%,#3a3d40,#090b0e 74%,#030406)}
+#glass .carStatus>span:not(.ghost12){font-size:20px;margin-top:14px}
+#glass .ghostBtn{display:grid;place-items:center;width:100%;height:calc(100% - 48px);padding:0}
+#glass .ghostBtn .ghost12{height:100%;width:auto;max-width:96%}
+#glass .read12{display:flex;align-items:center;justify-content:space-between;gap:9px;width:100%;padding:0 25px;background:#020308cc;height:48px}
+#glass .read12>span{display:flex;gap:8px;align-items:center}
+#glass .read12 svg{width:26px}
+#glass .bands12{display:grid;height:calc(100% - 104px);grid-template-columns:repeat(3,1fr);padding:8px 14px 12px;gap:5px;background:#cbccd1}
+#glass .eq12{display:grid;grid-template-columns:59% 41%;height:100%;min-height:0;align-items:stretch}
+#glass .ruler12{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;color:#dddfe5;box-shadow:inset 0 0 8px 3px #000;background:linear-gradient(#16171b,#09090d);padding:12px 8px;font-size:16px}
+#glass .ruler12:before{content:'';position:absolute;inset:19px 10px;background:repeating-linear-gradient(180deg,#969aa3 0 1px,transparent 1px 5%) left center/66px 100% no-repeat,repeating-linear-gradient(180deg,#52545d 0 2px,transparent 2px 5%) right center/17px 100% no-repeat,linear-gradient(90deg,#030406,#202125,#010205) 69% 0/18px 100% no-repeat}
+#glass .ruler12 span{background:#111218;padding:0 4px;z-index:1}
+#glass .ruler12 input{appearance:none;writing-mode:vertical-lr;direction:rtl;margin:0;position:absolute;inset:1px 0 1px 39px;width:102px;height:calc(100% - 2px);background:transparent;cursor:ns-resize;accent-color:white;touch-action:none}
+#glass .ruler12 input::-webkit-slider-thumb{appearance:none;width:92px;height:36px;border-radius:2px;background:linear-gradient(#bdbfc4,#fbfbfe 48%,var(--hue) 48% 54%,#bebfc4 54%,#e3e5e7);box-shadow:0 1px 4px 2px #0007,inset 0 0 1px #fff}
+#glass .tone12{display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:#141518;padding:3px 0;text-align:center;font-size:22px}
+#glass .tone12 output{display:block;margin:6px 0;font-size:18px;color:#444750}
+#glass .tone12 button{height:54px;width:83px;border:1px solid #8e9095;box-shadow:inset 0 1px 0 white;background:linear-gradient(#e8e9ee,#c0c1c7);font-size:31px}
+#glass .tone12 button:active{background:#a6abb3}
+#glass .balance12{display:flex;height:280px;justify-content:center;gap:60px;align-items:center}
+#glass .pad12{width:248px;height:261px;touch-action:none;position:relative;border:1px solid #74767d;background:linear-gradient(90deg,transparent 49.8%,#9b9ca2 50%,transparent 50.4%),linear-gradient(transparent 49.8%,#9b9ca2 50%,transparent 50.4%),radial-gradient(#35383d,#101115)}
+#glass .pad12:after{content:'';position:absolute;inset:11px 33px;border:2px solid #74767a;border-radius:42% 42% 23% 23% / 15% 15% 8% 8%}
+#glass .cursor12{position:absolute;left:var(--x);top:var(--y);height:26px;width:26px;border-radius:50%;background:var(--hue);box-shadow:0 0 18px var(--hue);border:2px solid white;transform:translate(-50%,-50%);z-index:1}
+#glass .chair12{position:absolute;left:25%;top:22%;height:55px;width:43px;background:#5f626a;border-radius:12px;box-shadow:80px 0 #5f626a,80px 95px #5f626a,0 95px #5f626a}
+#glass .balanceTools label{display:block;width:285px;margin:28px 0}
+#glass .balanceTools output{float:right}
+#glass .balanceTools input{display:block;width:100%;margin-top:15px;accent-color:var(--hue)}
+@media(prefers-reduced-motion:reduce){.face12,section>canvas,#glass .needle12{transition:none!important}}
+#glass .cluster{grid-template-rows:minmax(0,1fr)}
+#glass .dial{min-height:0;height:100%}
+#glass .dial .selectGauge{min-width:0;min-height:0;height:100%;overflow:hidden;position:relative;align-items:center}
+#glass .dial .gface{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:232px;height:232px;transition:width .23s,height .23s}
+.at-rest #glass .dial .gface{width:257px;height:257px}
+#glass .dial .step12{height:32px;align-items:center}
+#glass .top .titleMenu{justify-self:start;display:flex;align-items:center;font:inherit;gap:8px;padding:0 7px;height:41px;min-height:0}
+#glass .top .titleMenu svg{width:26px;height:26px}
+@media(prefers-reduced-motion:reduce){#glass .dial .gface{transition:none}}
+
+#glass .carStatus{background:radial-gradient(ellipse at 50% 55%,#515359 0%,#282a30 43%,#101115 69%,#030407 91%)}
+#glass .ghostBtn .ghost12{max-width:96%;align-self:center}
+#glass .health12 .carStatus{min-width:0;min-height:0}
+#glass .ghostBtn{overflow:hidden;min-width:0;grid-template-columns:100%;grid-template-rows:100%}
+#glass .ghostBtn .ghost12{transform-origin:50% 50%;transition:transform .25s cubic-bezier(.22,.7,.28,1)}
+#glass .health12 .read12{padding:0 0 0 20px;flex-shrink:0;font-size:21px}
+#glass .read12 small{color:#e4e4e8;font-size:19px}
+#glass .read12 button.lens12{height:100%;width:63px;flex-shrink:0;display:grid;place-items:center;background:linear-gradient(#2f3136,#09090b);border-left:1px solid #45454b}
+#glass .read12 .lens12:active{background:#4b4e53}
+#glass .ghost12:after{opacity:.30}
+@media(prefers-reduced-motion:reduce){#glass .ghostBtn .ghost12{transition:none}}
+#glass .ghost12 .zone12,#glass .ghost12 .axles12{display:block;position:absolute;inset:0;pointer-events:none}
+#glass .ghost12 .axles12{opacity:.34;mix-blend-mode:screen}
+#glass .ghost12 canvas[data-cell]{visibility:visible;position:absolute;display:block;object-fit:fill;pointer-events:none}
+#glass .ghost12:after{opacity:.27;filter:grayscale(1) contrast(1.55)}
+#glass .ghost12 .zone12 canvas{filter:drop-shadow(0 3px 3px #0007)}
+#glass .ghost12:before{content:'';position:absolute;inset:78% 3% 6%;border-radius:50%;background:radial-gradient(closest-side,#0102059c,transparent);transform:rotate(-3deg)}
+
+</style>
+<main>
+<header><div class="row"><span class="brand">Visteon Studio</span><span class="divider"></span><small><strong>Jetta TSI &nbsp; / &nbsp; MIB2</strong></small></div><div id="editBar"><span id="rate" title="Taxa de ciclos da interface">— fps</span></div><small id="kind"><i></i><span id="mode">Simulação local</span></small></header>
+<input type="file" id="music" multiple accept="audio/*" hidden><section><canvas width="1600" height="960" aria-label="Tela de toque MIB2"></canvas><canvas id="ink" width="1600" height="960" aria-hidden="true"></canvas><div id="rail" aria-hidden="true"><canvas id="dock" width="1600" height="174"></canvas></div><img id="snapshot" alt="Captura do emulador" hidden><time id="clock" hidden></time><div id="glass" hidden></div><div id="cover"><span>Abrindo o painel…</span></div><div id="note" hidden role="status"></div><button id="exit">Sair</button></section>
+<nav aria-label="Atalhos do simulador"></nav>
+<footer><span class="caption" id="desc">Dados simulados</span><span id="tip">Toque na tela para navegar</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),img=$('#snapshot');
+// The display always uses the original 800 x 480 touch grid. The two
+// presentation layers share a Retina backing store, including in full screen.
+const source=document.createElement('canvas');
+source.width=800;source.height=480;
+const ctx=source.getContext('2d',{alpha:false}),display=canvas.getContext('2d',{alpha:false});
+const screenBox=$('section'), dock=$('#dock'),dockInk=dock.getContext('2d',{alpha:false});
+const idleDelay=3000;
+let idleTimer,pressed=false,downScreen=null;
+// Snapshot the actual inverted transform at contact, even mid-transition.
+function screenPoint(e){
+ const box=screenBox.getBoundingClientRect(),height=canvas.getBoundingClientRect().height;
+ const y=480*(e.clientY-box.top)/box.height;
+ const y0=Number(screenBox.dataset.cut)||480,edge=y0*height/box.height;
+ return [Math.floor(800*(e.clientX-box.left)/box.width),Math.floor(y<edge?y*box.height/height:Math.max(y,y0))];
+}
+function restRail(){
+ if(pressed||booting)return;
+ document.body.classList.add('at-rest')
+}
+function wakeRail(){
+ document.body.classList.remove('at-rest');
+ clearTimeout(idleTimer);
+ if(!pressed)idleTimer=setTimeout(restRail,idleDelay)
+}
+function railDown(e){downScreen=e.target===canvas?screenPoint(e):null;pressed=true;wakeRail()}
+function railUp(){pressed=false;wakeRail()}
+for(const type of ['pointermove','keydown','wheel','focusin','click'])document.addEventListener(type,wakeRail,{capture:true,passive:true});
+document.addEventListener('pointerdown',railDown,true);
+for(const type of ['pointerup','pointercancel','blur','focus'])window.addEventListener(type,railUp,true);
+function displayFocus(){document.body.classList.toggle('background',document.hidden);railUp()}
+document.addEventListener('visibilitychange',displayFocus);displayFocus();
+function displayFrame(p,force){
+ ctx.putImageData(frame,0,0);
+ const cut=p===17?480:p===0||p===9?420:393;
+ display.drawImage(source,0,0,800,cut,0,0,1600,cut*2);
+ if(force||screenBox.dataset.cut!==String(cut)){
+   screenBox.dataset.cut=String(cut);
+   if(cut<480){
+     display.fillStyle='#040508';display.fillRect(0,2*cut,1600,960-2*cut);
+     dockInk.setTransform(1,0,0,1,0,0);dockInk.fillStyle='#040508';dockInk.fillRect(0,0,1600,174);
+     dockInk.drawImage(source,0,cut,800,480-cut,0,2*(cut-393),1600,2*(480-cut))
+   }
+ }
+ overlay.hidden=false;
+ renderInk(cut,force)
+}
+
+const labels=['Menu','Home','Rádio','Veículo','Sport','Modos','App-Connect','Som','Ajustes','Ampliar'];
+const targets=[0,16,'fm',1,3,4,'app','sound','setup',-1];
+const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M3 17v-5l2-2 2-5h10l2 5 2 2v5z M5 17v3 M19 17v3 M5 10h14 M6 14h2 M16 14h2','M3 19a10 10 0 1 1 18 0H3z M12 15l6-7 M5 13h1 M12 6v1','M3 20L9 4 M21 20L15 4 M12 5v2 M12 11v3 M12 18v2','M11 21A9 9 0 1 1 21 12Q21 16 17 16H14Q12 16 13 19Q14 21 11 21z M6 12h1 M9 7h1 M14 6h1 M17 10h1','M12 3v8 M7 6a8 8 0 1 0 10 0','M3 7h4m4 0h10 M3 17h10m4 0h4 M7 5h4v4H7z M13 15h4v4h-4z','M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6'];
+const palette=['#00a6ff','#ff1837','#00ff68','#ff6700','#ffffff','#00ffe1','#a641ff','#ff159d','#ffd000','#00daff'];
+const names=['Eco','Comfort','Normal','Sport','Individual'];
+let engine,ram,native=0,prev=0,timer,booting=false,last=performance.now(),sticky='',lastPage=-1;
+
+const bytes='__BIN__';
+const frame=ctx.createImageData(800,480),screen=frame.data;screen.fill(255);
+function notice(t){clearTimeout(timer);$('#note').textContent=translateNote(t);$('#note').hidden=false;timer=setTimeout(()=>$('#note').hidden=true,2700)}
+function draw(force=false){
+  if(view||native||!engine)return;
+  const p=engine.page(),j=engine.frame();
+  if(force||p!==lastPage)$('#desc').textContent=names[engine.stat(2)]+'   ·   '+engine.stat(0)+' km/h   ·   '+t('Carga do motor')+' '+engine.stat(1)+'%'+(engine.stat(4)?'   ·   '+t('Pausa'):'');
+  if(force||p!==lastPage){
+    const bits=String.fromCharCode(...ram.subarray(engine.preferences(),engine.preferences()+6));
+    try{if(bits!==sticky)localStorage.setItem('visteon.sim.v7',bits)}catch(e){}
+    sticky=bits;if(prefs8.visual!==bits){prefs8.visual=bits;save8()}
+    const base=palette[engine.stat(3)].slice(1).match(/../g),power=(102+Number(bits[2])*17)/255;
+    document.documentElement.style.setProperty('--hue','rgb('+base.map(n=>Math.floor(parseInt(n,16)*power)).join(',')+')');
+    document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',targets[i]==p||p===9&&i===0||p===5&&targets[i]===4||p===15&&targets[i]===3||p===17&&targets[i]===14));
+    $('#tip').textContent=({0:'Deslize ou toque na seta para ver mais',1:'Escolha o modo de condução',2:'Consumo e distância simulados',3:'Toque em cada instrumento para trocá-lo',4:'Escolha um dos cinco modos',5:'Toque nas linhas para ajustar o perfil',6:'Abra Climatronic para ajustar as duas zonas',8:'Ajuste os valores e confira em Sport',9:'Toque em Home para ver os painéis',13:'A cor automática acompanha o modo de condução',14:'Use as setas e toque em Visualizar',15:'Marque voltas ou pause o cronômetro',16:'Toque em Trocar disposição',17:'Toque na tela para sair da abertura'})[p]||'Toque em Menu para voltar';
+    $('#mode').textContent=t('Simulação local');
+  }
+  if(!force&&lastPage==p&&![2,3,15,16].includes(p))return;
+  const redrawBar=force||p!==lastPage;lastPage=p;
+  for(let k=0,m=j;k<screen.length;k+=4,m+=3){screen[k]=ram[m];screen[k+1]=ram[m+1];screen[k+2]=ram[m+2]}
+  displayFrame(p,redrawBar);
+  if(force){$('#clock').hidden=![1,2,3,6,8,14,15,16].includes(p);$('#clock').textContent=time()}
+  if(force)translate($('footer'));
+}
+function go(p){
+ wakeRail();
+ if(!engine)return;
+ if(typeof p==='string')return show(p);
+ if(sheetPage[p])return show(sheetPage[p]);
+ if(p===-1){document.body.classList.toggle('full');return}
+ closeView();native=0;img.hidden=true;booting=false;$('#note').hidden=true;engine.change(p);draw(true);slide(canvas)
+}
+function press(e){
+ const [x,y]=downScreen||screenPoint(e);downScreen=null;
+ if(!engine)return;
+ if(booting)return go(0);
+
+ prev=engine.page();
+ if(prev===9&&x>=200&&x<400&&y>=227&&y<420)return show('service');
+ if(prev===9&&x<200&&y>=32&&y<227)return show('sound');
+ if(prev===0&&x>=600&&y>=32&&y<227)return show('app');
+ if(prev===0&&x>=400&&x<600&&y>=32&&y<227)return show('online');
+ if(prev===0&&x>=400&&y>=227&&y<420)return show(x>=600?'roads':'map');
+ if(prev===0&&x<200&&y>=32&&y<227)return show('fm');
+ if(prev===6&&y>=249&&y<316)return show('ac');
+ 
+
+ if(prev===13&&y<104&&x<92)return go(9);
+ if(prev===9&&x>=600&&y>=227&&y<420)return show('setup');
+ const next=engine.press(x,y);if(sheetPage[engine.page()])return show(sheetPage[engine.page()]);draw(true);if(prev!==engine.page())slide(canvas);
+ if(next)show(({1:'fm',2:'media',4:'app',5:'phone',9:'sound',16:'setup'})[next]||'app');
+}
+canvas.onclick=press;img.onclick=press;$('#exit').onclick=()=>go(-1);
+document.addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;if(e.key==='Escape')go(document.body.classList.contains('full')?-1:0);if(e.key.toLowerCase()==='m')go(0)});
+async function start(){
+ await Promise.all([sheet.decode(),cutout.decode(),catalog13.decode(),document.fonts.load('26px VWStudio').catch(()=>[])]);
+ paths.splice(0,paths.length,pict.home,pict.house,pict.radio,pict.car,pict.sport,pict.mode,pict.connect,pict.speaker,pict.gear,paths[7]);
+ const gz=Uint8Array.from(atob(bytes),x=>x.charCodeAt(0));
+ const raw=new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+ const [moduleBytes,atlasBytes,fontBytes]=new Uint32Array(raw.buffer,0,3);
+ if(12+moduleBytes+atlasBytes+fontBytes!==raw.length||atlasBytes!==18408640||fontBytes!==3670912)throw Error('Pacote incompleto');
+ const wasi={fd_write:(fd,ptr,count,out)=>{const v=new DataView(engine.memory.buffer);let total=0;for(let i=0;i<count;i++)total+=v.getUint32(ptr+i*8+4,true);v.setUint32(out,total,true);return 0},fd_close:()=>8,fd_seek:()=>8};
+ const api=await WebAssembly.instantiate(raw.subarray(12,12+moduleBytes),{wasi_snapshot_preview1:wasi});
+ engine=api.instance.exports;engine._initialize();ram=new Uint8Array(engine.memory.buffer);
+ ram.set(raw.subarray(12+moduleBytes,12+moduleBytes+atlasBytes),engine.atlas());
+ ram.set(raw.subarray(12+moduleBytes+atlasBytes),engine.font());
+ let prefs='008610';try{prefs=prefs8.visual||localStorage.getItem('visteon.sim.v7')||prefs}catch(e){}
+ engine.init(/^[0-9][01][0-9][0-6][01][0-2]$/.test(prefs)?Number(prefs):8610);
+ labels.forEach((name,i)=>{const b=document.createElement('button');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg><span>'+name+'</span>';b.onclick=()=>go(targets[i]);$('nav').appendChild(b)});
+ language(prefs8.lang);setSound();$('#cover').hidden=true;go(17);booting=true;
+ setTimeout(()=>{if(booting)go(0)},2100);resetMeter();requestAnimationFrame(animate)
+}
+// Browser-only surfaces operate on the same simulation state as the C instruments.
+const glass=$('#glass'),rate=$('#rate'),sheet=new Image();
+sheet.src='data:image/jpeg;base64,__JETTA__';
+glass.style.setProperty('--sheet','url('+sheet.src+')');
+const overlay=document.querySelector('#ink'), inkCtx=overlay.getContext('2d'), glyphs=Object.values({
+"radio":"M7 17Q7 14 11 14H59Q63 14 63 18V47Q63 50 59 50H11Q7 50 7 47Z M13 14L47 3M8 23H62 M34 36A8.5 8.5 0 1 1 17 36A8.5 8.5 0 1 1 34 36 M44 32H54M44 40H54",
+"media":"M58 28A23 23 0 1 1 12 28A23 23 0 1 1 58 28Z M29 16L47 28L29 40Z",
+"net":"M58 28A23 23 0 1 1 12 28A23 23 0 1 1 58 28 M12 28H58M16 15Q35 21 54 15M16 41Q35 35 54 41M35 5C20 15 20 41 35 51C50 41 50 15 35 5Z",
+"connect":"M34 39H9Q6 39 6 36V10Q6 7 9 7H50Q53 7 53 10V14 M41 22Q41 20 44 20H60Q63 20 63 23V49Q63 52 60 52H44Q41 52 41 49Z M49 46H55M15 24H33M27 18L33 24L27 30",
+"phone":"M12 9L21 5Q24 4 26 8L31 19Q32 21 29 23L24 27Q28 35 37 39L42 33Q44 31 47 32L57 37Q60 38 58 42L54 50Q52 53 45 51C26 46 12 31 10 14Q10 11 12 9Z",
+"auto":"M9 28L16 20L20 10Q21 7 26 7H44Q49 7 50 10L54 20L61 28V48H53V43H17V48H9Z M16 20H54 M10 27L20 30L23 34H10 M60 27L50 30L47 34H60 M28 34H42M8 18L15 20M62 18L55 20",
+"navigation":"M35 4L57 51L35 40L13 51Z M35 16V32",
+"traffic":"M29 6Q35 0 41 6L64 46Q66 51 60 51H10Q4 51 6 46Z M35 18V33M35 41V42",
+"sound":"M6 20H17L33 7V49L17 36H6Z M42 19Q51 28 42 37M49 12Q65 28 49 44M56 6Q77 28 56 50",
+"journey":"M7 8L25 14L45 7L63 13V49L45 43L25 50L7 44Z M25 14V50M45 7V43M13 36L21 29M30 31L39 23M51 24L57 20",
+"performance":"M14 46A25 25 0 1 1 56 46 M21 46H49 M35 37L49 19 M35 11V15M15 30H19M51 30H55M20 17L23 20 M39 37A4 4 0 1 1 31 37A4 4 0 1 1 39 37",
+"sport":"M13 52L21 6Q30 2 41 7Q52 12 63 6L58 34Q48 39 37 34Q26 29 16 34 M19 15Q29 11 40 16Q51 21 61 15 M18 24Q28 20 38 25Q49 30 60 24 M31 6L26 31M42 8L37 34M53 10L48 36",
+"lighting":"M19 46H12Q8 46 8 42V10Q8 6 12 6H58Q62 6 62 10V42Q62 46 58 46H51 M19 28H51 M19 20H51 M19 36H51 M27 46H43 M35 46V52",
+"welcome":"M11 43L32 22A16 16 0 0 1 53 5L42 16L47 24L54 25L64 14A17 17 0 0 1 42 33L21 53A7 7 0 0 1 11 43Z M17 47L18 46",
+"instruments":"M9 8H31V26H9Z M39 8H61V26H39Z M9 34H31V50H9Z M39 34H61V50H39Z",
+"setup":"M29 5H41L43 12L48 14L55 11L61 22L55 27V31L61 36L55 46L48 43L43 45L41 52H29L27 45L22 43L15 46L9 36L15 31V27L9 22L15 11L22 14L27 12Z M44 28.5A9 9 0 1 1 26 28.5A9 9 0 1 1 44 28.5",
+"eco":"M10 50L43 21 M19 41Q11 20 35 15Q51 11 57 5Q60 55 19 41 M29 31V23M29 31H40",
+"comfort":"M8 51C9 29 60 29 33 6 M59 51C45 33 69 23 44 6 M31 45L36 39 M45 29L48 24 M47 15L44 12",
+"normal":"M12 50L26 6 M58 50L44 6 M35 50V39M35 29V21M35 12V6",
+"individual":"M10 12H19M29 12H60M10 28H41M51 28H60M10 44H19M29 44H60M19 7H29V17H19ZM41 23H51V33H41ZM19 39H29V49H19Z"
+}
+).map(d=>new Path2D(d));
+const cutout=new Image(),utf8=new TextDecoder();
+cutout.src='data:image/webp;base64,__CAR__';
+glass.style.setProperty('--bodywork','url('+cutout.src+')');
+function renderInk(cut,footerChanged){
+ const n=engine.inkLength(),step=engine.inkStride(),start=engine.ink();
+ inkCtx.setTransform(2,0,0,2,0,0);inkCtx.clearRect(0,0,800,480);
+ dockInk.setTransform(2,0,0,2,0,-786);
+ for(const c of [inkCtx,dockInk]){c.lineCap='round';c.lineJoin='round';c.textBaseline='middle'}
+ const raw=new Int32Array(ram.buffer,start,n*step/4);
+ for(let i=0;i<n;i++){
+   const k=i*step/4,id=raw[k],x=raw[k+1],y=raw[k+2],w=raw[k+3],h=raw[k+4],color=raw[k+5];
+   if(y>=cut&&!footerChanged)continue;
+   const c=y>=cut?dockInk:inkCtx;
+   if(id===20){
+     const scale=Math.min(w/cutout.width,h/cutout.height),vw=cutout.width*scale,vh=cutout.height*scale;
+     c.drawImage(cutout,x+(w-vw)/2,y+(h-vh)/2,vw,vh);continue
+   }
+   const shade='#'+(color&0xffffff).toString(16).padStart(6,'0');
+   if(id<0){
+     const from=start+step*i+24,s=utf8.decode(ram.subarray(from,ram.indexOf(0,from)));
+     if(!s)continue;
+     c.font=[20,26,35,49][h]+'px VWStudio, sans-serif';
+     c.fillStyle=shade;c.textAlign='center';
+     c.fillText(s,x+w/2,y+[12,16,22,29][h],w+1)
+   }else{
+     const scale=Math.min(w/70,h/57);c.save();
+     c.translate(x+(w-70*scale)/2,y+(h-57*scale)/2);c.scale(scale,scale);
+     c.strokeStyle=shade;c.lineWidth=w<50?3.8:3.4;c.stroke(glyphs[id]);c.restore()
+   }
+ }
+}
+
+function resize(){
+ const r=screenBox.getBoundingClientRect();
+ glass.style.transform='scale('+(r.width/800)+','+(r.height/480)+')'
+}
+new ResizeObserver(resize).observe(canvas); resize();
+const translateNote=label=>t(label);
+const pict={home:paths[0],car:paths[1],sport:paths[2],mode:paths[3],tint:paths[4],power:paths[5],sim:paths[6],back:'M15 4l-8 8 8 8',next:'M9 4l8 8-8 8',plus:'M4 12h16M12 4v16',edit:'M4 20l1-5L17 3l4 4L9 19z M14 6l4 4',check:'M4 12l5 5L20 6',list:'M7 5h14M7 12h14M7 19h14M3 5h.4M3 12h.4M3 19h.4',radio:'M3 7h18v13H3zM3 7L16 2M13 11h5M13 15h4M10 14a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',clima:'M12 2v20M9 4l3 3 3-3M9 20l3-3 3 3M3 7l18 10M3 17L21 7M3 11l4-2-1-4M18 19l-1-4 4-2M3 13l4 2-1 4M18 5l-1 4 4 2',fan:'M12 12C-2 7 9-2 13 4L12 12C17-2 26 9 20 13L12 12C26 17 15 26 11 20L12 12C7 26-2 15 4 11Z',save:'M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8',oil:'M6 10h10v8H6zM6 10L2 8v5l4 3M11 9V6M8 6h6M16 11l5-2M21 12v2',fuel:'M3 21h12M5 21V3h8v18M5 10h8M13 13h3v4a2 2 0 0 0 4 0V8l-4-4',reset:'M4 11a8 8 0 1 1 2 7M4 5v6h6',flag:'M5 21V3l14 3-14 6M11 5v4',trash:'M3 6h18M6 6l1 15h10l1-15M9 3h6M10 10v7M14 10v7'};
+function icon(k){return k?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+pict[k]+'"/></svg>':''}
+function esc(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function btn(id,text,k='',cls='',label=''){return '<button type="button" data-do="'+id+'" class="'+cls+'"'+(label?' aria-label="'+esc(label)+'"':'')+'>'+icon(k)+text+'</button>'}
+const info={car:['Jetta','car',1],fm:['Rádio','radio','fm'],ac:['Clima','clima','ac'],mode:['Condução','mode',4],boost:['Turbo','sport',3],oil:['Óleo','oil',3],power:['Potência','flag',3],rpm:['Giro','sport',3],speed:['Velocidade','sport',8],fuel:['Consumo','fuel',2],cool:['Água','clima',3],g:['Força G','sim',3]};
+const favorites=[887,921,947,985,1017,1033,1051,1079,0,0,0,0,0,0,0];
+const fresh=()=>({lang:0,eq:[65,0,0,0,0],fader:0,dials:[0,1,2],pages:[],hz:60,bank:0,freq:947,stations:favorites.slice(),temp:[21,21],fan:3,ac:true,auto:true,sync:true,air:0,rec:false,visual:''});
+const bounded=(v,l,h,f)=>Number.isFinite(v)&&v>=l&&v<=h?v:f;
+const prefKey='visteon.studio.v8';
+function restore(data){
+ const a=fresh();
+ try{
+  const d=JSON.parse(data);
+  for(const k of ['ac','auto','sync','rec'])if(typeof d[k]==='boolean')a[k]=d[k];
+  for(const [k,l,h] of [['freq',875,1080],['fan',0,7],['air',0,2],['bank',0,2]])if(Number.isInteger(d[k]))a[k]=bounded(d[k],l,h,a[k]);
+  if([0,1,2].includes(d.lang))a.lang=d.lang;
+  if(Array.isArray(d.eq)&&d.eq.length===5)a.eq=d.eq.map((v,i)=>bounded(v,i?-10:0,i?10:100,a.eq[i]));
+  a.fader=bounded(d.fader,-10,10,0);
+  if(Array.isArray(d.dials)&&d.dials.length===3&&d.dials.every(v=>Number.isInteger(v)&&v>=0&&v<6))a.dials=d.dials.slice();
+  if(d.hz===30)a.hz=30;
+  if(typeof d.visual==='string'&&/^[0-9][01][0-9][0-6][01][0-2]$/.test(d.visual))a.visual=d.visual;
+  if(Array.isArray(d.temp)&&d.temp.length===2)a.temp=d.temp.map(v=>limitTemp(bounded(v,16,30,21)));
+  if(a.sync)a.temp[1]=a.temp[0];
+  if(Array.isArray(d.stations)&&d.stations.length===15)a.stations=d.stations.map(v=>Number.isInteger(v)?bounded(v,875,1080,0):0);
+  if(Array.isArray(d.pages))for(const p of d.pages.slice(0,30)){
+    if(typeof p?.title!=='string'||!Array.isArray(p.items))continue;
+    const items=[...new Set(p.items.filter(k=>typeof k==='string'&&Object.hasOwn(info,k)))].slice(0,4);
+    if(items.length)a.pages.push({title:p.title.trim().slice(0,24)||'Meu painel',items})
+  }
+ }catch{}
+ return a
+}
+function loadOptions(){
+ const encoded='STUDIO_OPTIONS_BASE64';
+ try{if(encoded.length>25)return restore(new TextDecoder().decode(Uint8Array.from(atob(encoded),v=>v.charCodeAt(0))))}catch{}
+ try{return restore(localStorage.getItem(prefKey))}catch{return fresh()}
+}
+let prefs8=loadOptions(),view='',draft=null,selected=0,fromView='',manual=false,storeStation=false,justSaved=false;
+function save8(){
+ const s=JSON.stringify(prefs8);
+ try{if(window.webkit?.messageHandlers?.studioSave){window.webkit.messageHandlers.studioSave.postMessage(s);return}localStorage.setItem(prefKey,s)}catch{notice('Neste navegador, os ajustes duram apenas até fechar.')}
+}
+function setActive(){
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(targets[i]===view||sheetPage[targets[i]]===view||targets[i]==='setup'&&['lang','ac','editor','prefs','pages','about'].includes(view)||targets[i]==='sound'&&['balance','volume'].includes(view))))
+}
+function topBar(){return '<div class="top"><span>'+icon('car')+names[engine.stat(2)]+'</span><time>'+time()+'</time><span>21,0 °C</span></div>'}
+function time(){return new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+function bar(rows){return '<div class="bar">'+rows.map(([id,title,...rest])=>btn(id,'<span>'+title+'</span>',...rest)).join('')+'</div>'}
+function title(s,back='menu',right=''){return '<div class="title">'+btn(back,'','back','','Voltar')+'<span class="nameSlot">'+esc(s)+'</span>'+(right||btn('menu','','home','','Menu'))+'</div>'}
+const home=['menu','Menu','home'],toClima=['ac','Clima','clima'],toFM=['fm','Rádio','radio'],create=['new','Adicionar página','plus'];
+function fmt(n,d=1){return n.toFixed(d).replace('.',',')}
+function mhz(n){return fmt(n/10)}
+function drawFM(){
+ const p=prefs8;
+ let s=topBar()+'<div class="tuner">'+btn('prevFM','','back','','Frequência anterior')+'<span>'+mhz(p.freq)+' MHz</span>'+btn('nextFM','','next','','Próxima frequência')+'</div><div class="sub">'+(manual?'Sintonia manual':storeStation?'Toque na posição que deseja gravar':'FM &nbsp; · &nbsp; Estéreo')+'</div>';
+ if(manual)s+='<div class="scale"><input id="dial" type="range" aria-label="Frequência FM" min="875" max="1080" value="'+p.freq+'"><span>87,5</span><span>93</span><span>98</span><span>103</span><span>108</span></div><div class="line">'+btn('yesFM','Confirmar','check','metal')+'</div>';
+ else{
+  s+='<div class="presets">';
+  for(let i=p.bank*5;i<p.bank*5+5;i++){
+   const f=p.stations[i];
+   s+=btn('station:'+i,'<b>'+ (i+1)+'</b><span>'+(f?mhz(f)+' FM':'Livre')+'</span>','','preset '+(f===p.freq?'on':''))}
+  s+='</div><div class="banks">'+[0,1,2].map(i=>btn('bank:'+i,'','',p.bank===i?'live':'','Grupo '+(i+1))).join('')+'</div>'
+ }
+ return s+bar([['menu','Menu','home'],['listFM','Emissoras','list'],['manual','Manual','sim',manual?'on':''],['storeFM',storeStation?'Cancelar':'Memorizar','save',storeStation?'on':''],['prefs','Ajustes','edit']])
+}
+function limitTemp(v){return Math.min(26.5,Math.max(16.5,Math.round(v*2)/2))}
+function temperature(v){return v<17?'LOW':v>26?'HIGH':fmt(v)+'°'}
+function airColor(t){
+ t=limitTemp(t);
+ const stops=[[16.5,0,122,255],[20,0,213,255],[22.5,255,222,112],[24.5,255,126,33],[26.5,255,32,46]];
+ const i=Math.max(1,stops.findIndex(r=>t<=r[0])),a=stops[i-1],b=stops[i],mix=(t-a[0])/(b[0]-a[0]);
+ return 'rgb('+[1,2,3].map(k=>Math.round(a[k]+mix*(b[k]-a[k]))).join(',')+')'
+}
+function airArt(){
+ const p=prefs8;if(!p.fan)return '';
+ // Coordinates in the original 1254 x 637 photograph, independent of viewport scale.
+ const vents=[[[232,281,-85,222,0],[583,275,-110,218,0],[697,275,109,218,1],[1007,281,82,222,1]],
+ [[482,489,-120,67,0],[777,489,116,67,1]],
+ [[390,207,-37,-151,0],[484,212,-19,-145,0],[579,212,-6,-83,0],
+  [686,212,6,-83,1],[782,212,17,-145,1],[874,209,31,-148,1]]][p.air];
+ return '<svg class="streams" viewBox="0 0 1254 637" aria-hidden="true">'+vents.map(([x,y,dx,dy,side],i)=>{
+  const hue=airColor(p.temp[side]),id='vent'+i,w=(p.air===0?30:22)+(p.air===0?4:2)*p.fan,up=dy<0;
+  let body='<defs><linearGradient id="'+id+'" x1="0" x2="0" y1="'+(up?1:0)+'" y2="'+(up?0:1)+'"><stop stop-color="'+hue+'" stop-opacity=".95"/><stop offset="1" stop-color="'+hue+'" stop-opacity="0"/></linearGradient></defs>';
+  body+='<path d="M-12 0 Q'+(dx-w)+' '+dy*.32+' '+(dx-w)+' '+dy+' h'+2*w+' Q'+(dx+w)+' '+dy*.32+' 12 0Z" fill="url(#'+id+')" stroke="none"/>';
+  for(const r of [-1,0,1])body+='<path class="jet" d="M'+10*r+' 0 Q'+(dx+w*.68*r)+' '+dy*.32+' '+(dx+w*.68*r)+' '+dy+'" stroke="url(#'+id+')" style="animation-duration:'+(1.52-p.fan*.16)+'s"/>';
+  return '<g transform="translate('+x+' '+y+')" data-zone="'+side+'">'+body+'</g>'
+ }).join('')+'</svg>'
+}
+function drawAC(){
+ const p=prefs8,seat=i=>'<div class="seat">'+btn('heat:'+i,'+','','metal','Aumentar temperatura '+(i?'direita':'esquerda'))+'<strong style="color:'+airColor(p.temp[i])+'">'+temperature(p.temp[i])+'</strong>'+btn('cold:'+i,'−','','metal','Diminuir temperatura '+(i?'direita':'esquerda'))+'</div>';
+ return '<div class="split">'+btn('setup','','back','metal','Ajustes')+'<span>Climatronic</span>'+btn('toggle',p.fan?'Ligado':'Desligado','power','metal '+(p.fan?'on':''))+'</div><div class="clima">'+seat(0)+'<div class="cabin">'+airArt()+'</div>'+seat(1)+'</div><div class="fans">'+btn('slower','−','','metal','Reduzir ventilador')+icon('fan')+Array.from({length:7},(_,i)=>'<i class="'+(i<p.fan?'lit':'')+'"></i>').join('')+btn('faster','+','','metal','Aumentar ventilador')+'</div>'+bar([home,['acOn','A/C','clima',p.ac&&p.fan?'on':''],['auto','AUTO','fan',p.auto&&p.fan?'on':''],['sync','SYNC','sim',p.sync?'on':''],['air',['Frente','Pés','Vidro'][p.air],'next'],['rec','Recircular','reset',p.rec&&p.fan?'on':'']])
+}
+function adjust(k){
+ const s=engine.stat(0),l=engine.stat(1),m=engine.stat(2),r=engine.factor();
+ const num=(v,u,d=0)=>fmt(v,d)+' <small>'+u+'</small>';
+ const readings={speed:num(s,'km/h'),oil:num(86+l*.23*r,'°C'),boost:num(l*.0165*r+s/360,'bar',2),cool:num(88+l*.08,'°C'),power:num(l*1.18*r,'kW'),rpm:num(800+s*(14+4*r)+l*25*r,'rpm'),fuel:num(s/(.8+s*(.045+l*.0008*r)),'km/l',1),g:num(Math.hypot((l-30)*.0075,(s-60)*.005),'g',2),mode:names[m],ac:prefs8.fan?temperature(prefs8.temp[0])+' · '+temperature(prefs8.temp[1]):'Desligado',fm:mhz(prefs8.freq)+' <small>FM</small>'};
+ return k==='car'?'<div class="miniCar"></div>':'<span class="reading">'+icon(info[k][1])+readings[k]+'</span>'
+}
+function custom(){
+ const p=prefs8.pages[selected];
+ return topBar()+title(p.title,'pages',btn('edit','Editar','edit'))+'<div class="tiles n'+p.items.length+'">'+p.items.map(k=>btn('widget:'+k,'<span class="tileTitle">'+info[k][0]+'</span>'+adjust(k))).join('')+'</div>'+bar([home,['prior','Anterior','back'],['pages',(selected+1)+' / '+prefs8.pages.length,'list'],['next','Próxima','next'],create])
+}
+function editor(){
+ const choices=Object.entries(info).map(([k,[t,i]])=>btn('pick:'+k,(draft.items.includes(k)?(draft.items.indexOf(k)+1)+' · ':'')+t,draft.items.includes(k)?'':i,'opt '+(draft.items.includes(k)?'selected':''))).join('');
+ return topBar()+title(draft.index<0?'Adicionar página':'Editar página','cancel',btn('savePage','Salvar','check'))+'<div class="line"><input id="pageName" aria-label="Nome da página" type="text" maxlength="24" value="'+esc(draft.title)+'" placeholder="Nome da página"><span class="caption">Escolha até 4 itens na ordem desejada</span></div><div class="grid opts">'+choices+'</div>'+bar([['cancel','Cancelar','back'],draft.index<0?['empty','Limpar','reset']:['remove','Excluir','trash'],['savePage','Salvar página','check','on']])
+}
+function renderView(){
+ if(!view)return;
+ const p=prefs8;
+ let markup=layers(),hint='Use Menu para voltar';
+ if(via10.includes(view))hint='Mapa de demonstração';
+ if(view==='ac'){markup=drawAC();hint='Clima simulado · Mude a saída de ar ao lado de SYNC'}
+ if(view==='fm'){markup=drawFM();hint='Rádio simulado · Sem áudio ao vivo'}
+ if(view==='listFM'){markup=topBar()+title('Emissoras FM','fm')+'<div class="stack">'+[...new Set(favorites.concat(p.stations))].filter(Boolean).sort((a,b)=>a-b).map(f=>btn('freq:'+f,mhz(f)+' MHz <span>'+(p.freq===f?'Sintonizada':'FM')+'</span>')).join('')+'</div>'+bar([home,toFM,['manual','Manual','sim']]);hint='Frequências de demonstração'}
+ if(view==='prefs'){
+  const opts=[['pages','Minhas páginas','list'],create,['go:13','Cores','tint'],['go:14','Inicialização','power'],['extra','Mais funções','list'],['go:8','Simular dados','sim'],toFM,toClima,['hz','Meta de '+p.hz+' fps','sport']];
+  markup=topBar()+title('Personalizar')+'<div class="grid">'+opts.map(v=>btn(...v,'metal')).join('')+'</div>'+bar([home,['go:1','Veículo','car'],['go:3','Sport','sport'],['go:4','Modos','mode']]);
+  hint='As mudanças são salvas neste dispositivo'
+ }
+ if(view==='pages'){
+  markup=topBar()+title('Minhas páginas','menu',btn(...create))+'<div class="stack">'+(p.pages.length?p.pages.map((q,i)=>btn('page:'+i,'<span data-user>'+esc(q.title)+'</span><span>'+q.items.length+(q.items.length===1?' item':' itens')+' &nbsp; ›</span>')).join(''):'<div style="text-align:center;margin:50px 0 25px">Combine de 1 a 4 itens na sua primeira página.</div><div class="line">'+btn(...create,'metal')+'</div>')+'</div>'+bar([home,toFM,toClima,['prefs','Personalizar','edit']]);
+  hint='Para mudar a ordem dos itens, abra a página e toque em Editar'
+ }
+ if(view==='editor'){markup=editor();hint='Toque de novo em um item para removê-lo'}
+ if(view==='custom'){markup=custom();hint='Toque em um painel para abrir sua tela'}
+ if(view==='confirm'){markup=topBar()+title('Excluir página','cancelRemove')+'<div class="line" style="height:180px">Excluir “'+esc(p.pages[selected].title)+'”?</div><div class="line">'+btn('cancelRemove','Cancelar','back','metal')+btn('delete','Excluir página','trash','metal')+'</div>'}
+ if(sheetHints[view])hint=sheetHints[view];
+ glass.dataset.view=view;glass.innerHTML=markup;
+ const footerBar=glass.querySelector(':scope > .bar');
+ if(footerBar){
+    const face=document.createElement('div');face.className='face12';
+    while(glass.firstChild!==footerBar)face.append(glass.firstChild);
+    glass.prepend(face)
+ }
+ glass.hidden=false;img.hidden=true;if(view==='map')sync10();if(view==='custom')glass.querySelector('.nameSlot').dataset.user='';translate(glass);if(view==='gli')updateGauges();paintAssembly13();if(view==='health')carZoom12();
+ $('#tip').textContent=t(hint);$('#mode').textContent=t('Simulação local');setActive();
+}
+function show(v){
+ if(view==='health'&&v!=='health')closeUp12=false;
+ wakeRail();
+ if(!engine)return;
+ if(v==='new'||v==='edit'){
+  if(v==='new'&&prefs8.pages.length>=30)return notice('Limite de 30 páginas. Edite uma das existentes.');
+  draft=v==='new'?{index:-1,title:'Painel '+(prefs8.pages.length+1),items:[]}:{index:selected,title:prefs8.pages[selected].title,items:prefs8.pages[selected].items.slice()};
+  v='editor'
+ }
+ if(v==='custom'&&!prefs8.pages.length)v='pages';
+ if(v==='fm'&&view!=='fm'){manual=false;storeStation=false}
+ $('#clock').hidden=true;
+ if(!view)prev=engine.page();
+ native=0;booting=false;$('#note').hidden=true;
+ if([1,2,3,15,16,22,23].includes(engine.page()))engine.change(0);
+ overlay.hidden=true;view=v;renderView();resize();slide(glass)
+}
+function slide(el){
+ // Fade one opaque surface. Never expose the previous page through its successor.
+ for(const a of screenBox.getAnimations())a.cancel();
+ if(!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const a=screenBox.animate([{opacity:.87},{opacity:1}],{duration:125,easing:'ease-out'});
+   setTimeout(()=>a.cancel(),185)
+ }
+}
+function closeView(){closeUp12=false;glass.hidden=true;glass.replaceChildren();view='';draft=null}
+function finish(v){save8();show(v)}
+function action(id){
+ let [a,key]=id.split(':'),n=Number(key),p=prefs8;
+ if(action12(a,key)||routeExtra(a,key))return;
+ if(a==='menu')return go(0);
+ if(a==='go')return go(n);
+ if(a==='page'){selected=n;return show('custom')}
+ if(a==='widget'){const dest=info[key][2];return typeof dest==='number'?go(dest):show(dest)}
+ if(a==='pick'){
+   const ix=draft.items.indexOf(key);
+   if(ix>=0)draft.items.splice(ix,1);else if(draft.items.length<4)draft.items.push(key);else return notice('Escolha no máximo quatro itens.');
+   return renderView()
+ }
+ if(a==='savePage'){
+   if(!draft.items.length)return notice('Escolha pelo menos um item.');
+   const title=draft.title.trim();if(!title){$('#pageName').focus();return notice('Dê um nome à página.')}
+   selected=draft.index<0?p.pages.length:draft.index;
+   p.pages[selected]={title,items:draft.items.slice()};draft=null;return finish('custom')
+ }
+ if(a==='cancel')return show(draft.index<0?'pages':'custom');
+ if(a==='empty'){draft.items=[];return renderView()}
+ if(a==='remove')return show('confirm');
+ if(a==='cancelRemove')return show('editor');
+ if(a==='delete'){p.pages.splice(selected,1);selected=0;draft=null;return finish('pages')}
+ if(a==='prior'||a==='next'){selected=(selected+p.pages.length+(a==='prior'?-1:1))%p.pages.length;return show('custom')}
+ if(['ac','fm','prefs','pages','edit','new','listFM'].includes(a))return show(a);
+ if(a==='hz'){p.hz=p.hz===60?30:60;resetMeter()}
+ if(a==='bank')p.bank=n;
+ if(a==='freq'){p.freq=n;return finish('fm')}
+ if(a==='manual'){if(view!=='fm')show('fm');manual=!manual;storeStation=false}
+ if(a==='yesFM')manual=false;
+ if(a==='storeFM'){manual=false;storeStation=!storeStation}
+ if(a==='station'){
+   if(storeStation||!p.stations[n]){p.stations[n]=p.freq;storeStation=false;notice('Frequência salva na posição '+(n+1))}
+   else p.freq=p.stations[n]
+ }
+ if(a==='prevFM'||a==='nextFM'){
+   const step=a==='nextFM'?1:-1;
+   if(manual)p.freq=875+(p.freq-875+step+206)%206;
+   else {const f=[...new Set(p.stations.concat(favorites))].filter(Boolean).sort((a,b)=>step*(a-b));p.freq=f.find(t=>step*(t-p.freq)>0)||f[0]}
+ }
+ if(a==='sync'){p.sync=!p.sync;if(p.sync)p.temp[1]=p.temp[0]}
+ if(a==='heat'||a==='cold'){
+  p.temp[n]=limitTemp(p.temp[n]+(a==='heat'?.5:-.5));
+  if(n===1)p.sync=false;
+  if(p.sync)p.temp[1]=p.temp[0]
+ }
+ if(a==='toggle')p.fan=p.fan?0:3;
+ if(a==='rec'||a==='acOn'){p.fan=p.fan||3;const k=a==='rec'?'rec':'ac';p[k]=!p[k]}
+ if(a==='auto'){p.auto=!p.auto||!p.fan;if(p.auto){p.fan=3;p.air=0;p.ac=true}}
+ if(a==='air'){p.air=(p.air+1)%3;p.auto=false;p.fan=p.fan||3}
+ if(a==='slower'||a==='faster'){p.fan=Math.min(7,Math.max(0,p.fan+(a==='faster'?1:-1)));p.auto=false}
+ save8();renderView()
+}
+glass.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b)action(b.dataset.do)});
+glass.addEventListener('input',e=>{
+ if(e.target.id==='pageName')draft.title=e.target.value.slice(0,24);
+ if(e.target.id==='dial'){prefs8.freq=+e.target.value;$('.tuner span').textContent=mhz(prefs8.freq)+' MHz';save8()}
+});
+let sw=0,swY=0;
+glass.addEventListener('touchstart',e=>{sw=e.touches[0].clientX;swY=e.touches[0].clientY},{passive:true});
+glass.addEventListener('touchend',e=>{
+ if(!['custom','fm'].includes(view)||view==='fm'&&manual)return;
+ const x=e.changedTouches[0].clientX-sw,y=e.changedTouches[0].clientY-swY;
+ if(Math.abs(x)<48||Math.abs(x)<Math.abs(y)*1.2)return;
+ if(e.cancelable)e.preventDefault();if(view==='custom')action(x<0?'next':'prior');else action('bank:'+((prefs8.bank+(x<0?1:2))%3))
+},{passive:false});
+let frameClock=0,meterStart=0,ticks=0,msTick=0,renderCount=0;
+function resetMeter(){meterStart=last=frameClock=performance.now();ticks=0;rate.textContent='— fps'}
+function animate(now){
+ requestAnimationFrame(animate);
+ if(document.hidden||now<frameClock-.8)return;
+ const interval=1000/prefs8.hz;
+ frameClock=now-frameClock>interval?now+interval:frameClock+interval;
+ ticks++;
+ if(now-meterStart>=1000){
+   rate.textContent=Math.round(ticks*1000/(now-meterStart))+' fps';meterStart=now;ticks=0;
+   const clock=glass.querySelector('time')||$('#clock');clock.textContent=time();microphoneTime();
+ }
+ const p=engine.page(),active=!view&&!native&&[2,3,15,16].includes(p);
+ if(!active&&now-last<(route10.run&&view==='map'?60:500))return;
+ const dt=Math.max(0,Math.min(1,(now-last)/1000));last=now;
+ engine.update(dt);move10(dt);if(view==="gli")updateGauges();
+ if(active){draw();renderCount++}
+}
+document.addEventListener('visibilitychange',resetMeter);
+let dragging=false,pointerX=0,pointerY=0,cancelNext=false;
+canvas.style.touchAction='none';
+canvas.onpointerdown=e=>{pointerX=e.clientX;pointerY=e.clientY;cancelNext=false;dragging=engine&&engine.page()===13&&(e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight>0.64&&((e.clientY-canvas.getBoundingClientRect().top)/canvas.clientHeight<.81)};
+canvas.onpointermove=e=>{
+ if(!dragging||!e.buttons)return;
+ const x=Math.floor((e.clientX-canvas.getBoundingClientRect().left)*800/canvas.clientWidth);
+ if(x>=88&&x<718){engine.press(x,346);draw(true);cancelNext=true}
+};
+canvas.onpointerup=e=>{
+ if(!dragging&&engine&&[0,9].includes(engine.page())&&Math.abs(e.clientX-pointerX)>46&&Math.abs(e.clientY-pointerY)<60){cancelNext=true;go(e.clientX<pointerX?9:0)}
+ dragging=false;
+};
+canvas.onpointercancel=()=>dragging=false;
+canvas.onclick=e=>{if(cancelNext){cancelNext=false;return}press(e)};
+
+const dict={"Abertura":["Startup","Inicio"],"Adicionar página":["Add page","Añadir página"],"+ Adicionar página":["+ Add page","+ Añadir página"],"Ajustar":["Adjust","Ajustar"],"Ajustar Individual":["Set Individual","Ajustar Individual"],"Ajuste cada sistema.":["Adjust each system.","Ajusta cada sistema."],"Ajustes":["Settings","Ajustes"],"Ajustes do veículo":["Vehicle settings","Ajustes del vehículo"],"Anterior":["Previous","Anterior"],"Arrefecimento":["Coolant","Refrigerante"],"Ativa":["Active","Activa"],"Automático":["Automatic","Automático"],"Azul":["Blue","Azul"],"Azul-claro":["Light blue","Azul claro"],"Branco":["White","Blanco"],"Cancelar":["Cancel","Cancelar"],"Carga do motor":["Engine load","Carga del motor"],"Clima":["Climate","Clima"],"Climatização":["Climate control","Climatización"],"Condução":["Driving","Conducción"],"Condução confortável":["Comfortable ride","Conducción cómoda"],"Condução equilibrada":["Balanced driving","Conducción equilibrada"],"Configuração":["Setup","Configuración"],"Consumo":["Economy","Consumo"],"Consumo instantâneo":["Current consumption","Consumo actual"],"Consumo médio":["Average consumption","Consumo medio"],"Cores":["Colors","Colores"],"DCC / Modo de condução":["DCC / Driving mode","DCC / Modo de conducción"],"Dados de viagem":["Driving data","Datos de viaje"],"Desligada":["Off","Apagada"],"Desligar":["Turn off","Apagar"],"Direção":["Steering","Dirección"],"Distância":["Distance","Distancia"],"Dourado":["Gold","Dorado"],"Editar":["Edit","Editar"],"Editar página":["Edit page","Editar página"],"Escolha uma posição":["Choose a slot","Elige una posición"],"FM   ·   Simulação":["FM   ·   Simulation","FM   ·   Simulación"],"Força G":["G-force","Fuerza G"],"Frente":["Face","Frente"],"Giro":["Rev counter","Revoluciones"],"Cores da tela":["Display colors","Colores de pantalla"],"Inicialização":["Startup","Inicio"],"Iniciar":["Start","Iniciar"],"Instrumentos":["Instruments","Instrumentos"],"Laranja":["Orange","Naranja"],"Ligar":["Turn on","Encender"],"Limpar":["Clear","Limpiar"],"Livre":["Empty","Vacío"],"Melhor":["Best","Mejor"],"Memorizar":["Save preset","Memorizar"],"Menor consumo":["Lower fuel use","Menor consumo"],"Modo de condução":["Driving mode","Modo de conducción"],"Modos":["Modes","Modos"],"Monitor de desempenho":["Performance monitor","Monitor de rendimiento"],"Mídia":["Media","Medios"],"Navegação":["Navigation","Navegación"],"Nenhum registro.":["No entries.","Sin registros."],"O motor reage mais rápido.":["Faster engine response.","Respuesta más rápida del motor."],"Parâmetros da simulação":["Simulation settings","Ajustes de simulación"],"Pausa":["Pause","Pausa"],"Pausada":["Paused","En pausa"],"Pausar":["Pause","Pausar"],"Perfil personalizado":["Custom profile","Perfil personalizado"],"Potência":["Power","Potencia"],"Pressão do turbo":["Boost pressure","Presión del turbo"],"Próxima":["Next","Siguiente"],"Páginas":["Pages","Páginas"],"Pés":["Feet","Pies"],"Resposta equilibrada do motor.":["Balanced engine response.","Respuesta equilibrada."],"Resposta esportiva":["Sport response","Respuesta deportiva"],"Resposta gradual para viagens.":["Gradual response on trips.","Respuesta gradual en viajes."],"Resposta mais suave do motor.":["Smoother engine response.","Respuesta más suave."],"Restaurar padrão":["Reset defaults","Restablecer"],"Restaurar parâmetros":["Reset values","Restablecer valores"],"Retomar":["Resume","Reanudar"],"Rosa":["Pink","Rosa"],"Rotação":["Engine speed","Revoluciones"],"Roxo":["Violet","Violeta"],"Rádio":["Radio","Radio"],"Rádio 5532":["5532 radio","Radio 5532"],"Rádio FM":["FM radio","Radio FM"],"Salvar página":["Save page","Guardar página"],"Selecionar cor":["Select color","Elegir color"],"Sem fonte de dados de trânsito na simulação.":["Traffic data unavailable in the simulation.","No hay datos de tráfico en la simulación."],"Sem mapas de navegação na unidade 187C.":["No maps installed on this 187C.","Sin mapas en la unidad 187C."],"Serviços online indisponíveis nesta simulação.":["Online services unavailable in this simulation.","Servicios en línea no disponibles."],"Simulador":["Simulator","Simulador"],"Simular":["Simulate","Simular"],"Som":["Sound","Sonido"],"Status do veículo":["Vehicle status","Estado del vehículo"],"Tela de inicialização":["Startup screen","Pantalla de inicio"],"Telefone":["Phone","Teléfono"],"Trocar disposição":["Change layout","Cambiar diseño"],"Trânsito":["Traffic","Tráfico"],"Turquesa":["Turquoise","Turquesa"],"Velocidade":["Speed","Velocidad"],"Vermelho":["Red","Rojo"],"Veículo":["Vehicle","Vehículo"],"Viagem":["Trip","Viaje"],"Vidro":["Windshield","Parabrisas"],"Visualizar":["Preview","Vista previa"],"Volta":["Lap","Vuelta"],"Zerar":["Reset","Reiniciar"],"Zerar viagem":["Reset trip","Reiniciar viaje"],"Água":["Coolant","Agua"],"Óleo":["Oil","Aceite"],"Minha página":["My page","Mi página"],"Idioma":["Language","Idioma"],"Idiomas":["Languages","Idiomas"],"Menu":["Menu","Menú"],"BEM-VINDO DE VOLTA, GABRIEL!":["WELCOME BACK, GABRIEL!","¡BIENVENIDO, GABRIEL!"],"Simulação local":["Local simulation","Simulación local"],"Personalizar":["Customize","Personalizar"],"＋ Adicionar página":["＋ Add page","＋ Añadir página"],"Ampliar":["Expand","Ampliar"],"Sair":["Exit","Salir"],"Voltar":["Back","Volver"],"Meu painel":["My dashboard","Mi panel"],"Minhas páginas":["My pages","Mis páginas"],"Ocupado":["Occupied","Ocupado"],"Salvar":["Save","Guardar"],"Painel":["Dashboard","Panel"],"Toque em um painel para abrir sua tela":["Tap a panel to open it","Toca un panel para abrirlo"],"Toque de novo em um item para removê-lo":["Tap again to remove a widget","Toca de nuevo para eliminar un elemento"],"Para mudar a ordem dos itens, abra a página e toque em Editar":["Open your page and choose Edit to change the order","Abre la página y pulsa Editar para cambiar el orden"],"Escolha até 4 itens na ordem desejada":["Choose up to 4 items in display order","Elige hasta 4 elementos en orden"],"Nome da página":["Page name","Nombre de página"],"Combine de 1 a 4 itens na sua primeira página.":["Combine 1 to 4 items on your first page.","Combina de 1 a 4 elementos en tu primera página."],"Excluir":["Delete","Eliminar"],"Excluir página":["Delete page","Eliminar página"],"As mudanças são salvas neste dispositivo":["Changes are saved on this device","Los cambios se guardan en este dispositivo"],"Simular dados":["Simulator","Simular datos"],"Tela Home":["Home screen","Pantalla inicial"],"Sintonia manual":["Manual tuning","Sintonía manual"],"Frequência FM":["FM frequency","Frecuencia FM"],"Confirmar":["Confirm","Confirmar"],"Toque na posição que deseja gravar":["Choose a preset to save","Selecciona dónde guardar"],"Emissoras":["Stations","Emisoras"],"Emissoras FM":["FM stations","Emisoras FM"],"Estéreo":["Stereo","Estéreo"],"Sintonizada":["Tuned","En uso"],"Frequências de demonstração":["Demo frequencies","Frecuencias de prueba"],"Rádio simulado · Sem áudio ao vivo":["FM simulator · No live audio","Radio simulada · Sin audio en vivo"],"Clima simulado · Mude a saída de ar ao lado de SYNC":["Climate simulator · Tap to change airflow","Clima simulado · Toca para cambiar el flujo"],"Ligado":["On","Encendido"],"Desligado":["Off","Apagado"],"Recircular":["Recirculate","Recircular"],"Simulação":["Simulation","Simulación"],"Dados simulados":["Simulated data","Datos simulados"],"Toque em Menu para voltar":["Tap Menu to go back","Toca Menú para volver"],"Deslize ou toque na seta para ver mais":["Open Pages or tap the arrow for more","Abre Páginas o toca la flecha"],"Escolha o modo de condução":["Choose a driving mode","Elige un modo de conducción"],"Consumo e distância simulados":["Simulated consumption and distance","Consumo y distancia simulados"],"Toque em cada instrumento para trocá-lo":["Tap a gauge to change it","Toca un indicador para cambiarlo"],"Escolha um dos cinco modos":["Choose one of five modes","Elige uno de los cinco modos"],"Toque nas linhas para ajustar o perfil":["Tap a row to adjust the profile","Toca para ajustar el perfil"],"Abra Climatronic para ajustar as duas zonas":["Open Climatronic to adjust both zones","Abre Climatronic para ajustar las zonas"],"Ajuste os valores e confira em Sport":["Change values and check Sport","Ajusta los valores y comprueba Sport"],"Toque em Home para ver os painéis":["Open Home to rearrange tiles","Abre Home para ordenar paneles"],"A cor automática acompanha o modo de condução":["Automatic color follows the driving mode","El color automático sigue el modo de conducción"],"Use as setas e toque em Visualizar":["Use the arrows and tap Preview","Usa las flechas y toca Vista previa"],"Marque voltas ou pause o cronômetro":["Record laps or pause the stopwatch","Registra vueltas o pausa el cronómetro"],"Toque em Trocar disposição":["Tap Change layout","Toca Cambiar diseño"],"Toque na tela para sair da abertura":["Tap to close the startup screen","Toca para salir de la pantalla inicial"],"Toque para escolher o idioma":["Tap to select a language","Toca para elegir el idioma"],"Grade":["Grid","Cuadrícula"],"Amostra de áudio":["Audio sample","Muestra de audio"],"Reproduzir":["Play","Reproducir"],"Faixa":["Track","Pista"],"Selecione um arquivo de áudio":["Select an audio file","Elige un archivo de audio"],"Abrir áudio":["Open audio","Abrir audio"],"Áudio local":["Local audio","Audio local"],"Sem arquivo":["No file","Sin archivo"],"Graves":["Bass","Graves"],"Médios":["Midrange","Medios"],"Agudos":["Treble","Agudos"],"Balanço":["Balance","Balance"],"Equalizador":["Equalizer","Ecualizador"],"Reiniciar":["Reset","Restablecer"],"Nenhum telefone conectado":["No phone connected","Sin teléfono conectado"],"Simular chamada":["Simulate call","Simular llamada"],"Encerrar":["End call","Finalizar"],"Chamada simulada":["Simulated call","Llamada simulada"],"Nenhum aparelho conectado":["No device connected","Sin dispositivo conectado"],"A projeção do telefone exige uma conexão real.":["Phone projection requires a real device.","La proyección necesita una conexión real."],"Sem conexão com o celular":["No phone connection","Sin conexión al móvil"],"Escolha pelo menos um item.":["Select at least one item.","Selecciona un elemento."],"Escolha no máximo quatro itens.":["Choose up to four items.","Elige hasta cuatro elementos."],"Dê um nome à página.":["Name the page.","Escribe un nombre."],"Mais funções":["More functions","Más funciones"],"Sistema":["System","Sistema"],"Ventilação":["Ventilation","Ventilación"],"Consumidores de conforto":["Convenience consumers","Consumidores de confort"],"Conforto":["Comfort","Confort"],"Cronômetro":["Lap timer","Cronómetro"],"Índice simulado":["Simulated score","Índice simulado"],"Formato de áudio indisponível.":["Audio format unavailable.","Formato de audio no disponible."],"Toque em um item para abrir":["Tap an item to open","Toca un elemento para abrir"],"Serviços de demonstração":["Demo services","Servicios de demostración"],"Destinos":["Destinations","Destinos"],"Trânsito simulado":["Simulated traffic","Tráfico simulado"],"Demonstração sem GPS":["Demo without GPS","Demostración sin GPS"],"Casa":["Home","Casa"],"Trabalho":["Work","Trabajo"],"Estacionamento":["Parking","Estacionamiento"],"Posto de combustível":["Filling station","Gasolinera"],"Centro":["City center","Centro"],"Rota":["Route","Ruta"],"Percurso concluído":["Destination reached","Has llegado"],"Trajeto livre":["Clear route","Ruta despejada"],"Desvio ativo":["Detour active","Desvío activo"],"Ignorar":["Ignore","Ignorar"],"Desviar":["Detour","Desviar"],"Obras na via":["Roadworks","Obras en la vía"],"Ver rota":["View route","Ver ruta"],"Recomeçar":["Restart","Reiniciar"],"Alterar cenário":["Change scenario","Cambiar escenario"],"Mapa":["Map","Mapa"],"Iniciar rota":["Start route","Iniciar ruta"],"Continuar":["Resume","Continuar"],"Ampliar mapa":["Zoom in","Acercar mapa"],"Reduzir mapa":["Zoom out","Alejar mapa"],"Mapa de demonstração":["Demo map","Mapa de demostración"],"Velocidade simulada":["Simulated speed","Velocidad simulada"],"Atraso":["Delay","Retraso"],"Ajustes da rota":["Route settings","Ajustes de ruta"],"Combustível":["Fuel","Combustible"],"Limite de 30 páginas. Edite uma das existentes.":["30 pages saved. Edit an existing page.","Tienes 30 páginas. Edita una de ellas."],"Neste navegador, os ajustes duram apenas até fechar.":["Settings last until this tab is closed.","Los ajustes solo se conservan mientras esta pestaña esté abierta."],"Frequência salva na posição":["Frequency saved in slot","Frecuencia guardada en la posición"],"Frequência anterior":["Previous frequency","Frecuencia anterior"],"Próxima frequência":["Next frequency","Siguiente frecuencia"],"Escolha entre 30 e 60 fps":["Choose 30 or 60 fps","Elige entre 30 y 60 fps"],"Taxa de ciclos da interface":["Interface refresh rate","Frecuencia de la interfaz"],"Atalhos do simulador":["Simulator shortcuts","Atajos del simulador"],"Tela de toque MIB2":["MIB2 touchscreen","Pantalla táctil MIB2"],"Reduzir ventilador":["Fan down","Bajar ventilador"],"Aumentar ventilador":["Fan up","Subir ventilador"],"Aumentar temperatura direita":["Raise right temperature","Subir temperatura derecha"],"Aumentar temperatura esquerda":["Raise left temperature","Subir temperatura izquierda"],"Diminuir temperatura direita":["Lower right temperature","Bajar temperatura derecha"],"Diminuir temperatura esquerda":["Lower left temperature","Bajar temperatura izquierda"],"Fonte":["Source","Fuente"],"Seleção":["Selection","Selección"],"Repetir faixa":["Repeat track","Repetir pista"],"Aleatório":["Shuffle","Aleatorio"],"Toque em Reproduzir.":["Tap Play.","Pulsa Reproducir."]};
+const languageNames=['Português (Brasil)','English','Español'];
+function t(label){
+ const lang=prefs8.lang;
+ if(!lang)return label;
+ if(label.startsWith('Frequência salva na posição '))return t('Frequência salva na posição')+' '+label.split(' ').pop();
+ if(label.startsWith('Grupo '))return (lang===1?'Bank ':'Grupo ')+label.split(' ').pop();
+ const phrase=dict[label];
+ if(phrase)return phrase[lang-1];
+ return label.replace(/^Meta de /,lang===1?'Target ':'Objetivo ').replace(/^Painel /,lang===1?'Panel ':'Panel ').replace(/ itens$/,' '+(lang===1?'items':'elementos')).replace(/^Excluir “/,lang===1?'Delete “':'Eliminar “').replace(/^(Auto|Manual|\d+ · )(.+)$/,(s,p,k)=>p+(dict[k]?.[lang-1]||k))
+}
+function translate(el){
+ if(!prefs8.lang)return;
+ const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+ let n;while(n=w.nextNode()){
+   if(n.parentElement.closest('[data-user]'))continue;
+   let v=n.nodeValue,txt=v.trim();
+   if(txt)n.nodeValue=v.replace(txt,t(txt))
+ }
+ for(const elem of el.querySelectorAll('[placeholder],[aria-label]'))for(const a of ['placeholder','aria-label'])if(elem.hasAttribute(a))elem.setAttribute(a,t(elem.getAttribute(a)));
+}
+function language(which){
+ prefs8.lang=which;engine.language(which);document.documentElement.lang=['pt-BR','en','es'][which];
+ $('#exit').textContent=t('Sair');$('#mode').textContent=t('Simulação local');
+ document.querySelectorAll('nav button').forEach((b,i)=>b.lastChild.textContent=t(labels[i]));
+ $('#rate').title=t('Taxa de ciclos da interface');
+ $('nav').ariaLabel=t('Atalhos do simulador');canvas.ariaLabel=t('Tela de toque MIB2');
+ if(view)renderView();else draw(true);save8()
+}
+function languageMenu(){return topBar()+title('Idioma','setup')+'<div class="stack">'+languageNames.map((n,i)=>btn('language:'+i,n,i===prefs8.lang?'check':'',i===prefs8.lang?'on':'')).join('')+'</div>'+bar([home,['prefs','Personalizar','edit']])}
+const audio=new Audio();
+let audioURL='',track='',context8,knobs=[],callActive=false,playing=false;
+function activateAudio(){
+ if(context8)return;
+ context8=new AudioContext();const src=context8.createMediaElementSource(audio);let node=src;
+ for(const freq of [95,950,8800]){
+  const f=context8.createBiquadFilter();f.frequency.value=freq;f.type=freq===95?'lowshelf':freq===950?'peaking':'highshelf';f.Q.value=.86;node.connect(f);node=f;knobs.push(f)
+ }
+ const pan=context8.createStereoPanner();node.connect(pan);pan.connect(context8.destination);knobs.push(pan);setSound()
+}
+function setSound(){
+ audio.volume=prefs8.eq[0]/100;
+ if(knobs.length!==4)return;
+ for(let i=0;i<3;i++)knobs[i].gain.value=prefs8.eq[i+1];knobs[3].pan.value=prefs8.eq[4]/10
+}
+Object.assign(pict,{
+ note:'M9 18V6l12-3v12M9 18a3 2 0 1 1-6 0 3 2 0 1 1 6 0M21 15a3 2 0 1 1-6 0 3 2 0 1 1 6 0M9 9l12-3',
+ play:'M7 4l12 8-12 8z',pause:'M8 5v14M16 5v14',skip:'M5 5l11 7-11 7zM19 5v14',prior:'M19 5L8 12l11 7zM5 5v14',
+ receiver:'M4 2h4l2 6-3 2q1 4 7 7l2-3 6 2v4c-1 4-9 1-14-4S0 3 4 2z', repeat:'M3 12V9a3 3 0 0 1 3-3h14l-3-3M20 6l-3 3M21 12v3a3 3 0 0 1-3 3H4l3 3M4 18l3-3', shuffle:'M2 6h4C11 6 13 18 18 18h4l-3-3M22 18l-3 3M2 18h4q2 0 4-3M14 9q2-3 4-3h4l-3-3M22 6l-3 3'
+});
+let tracks=[],song=0,repeatOne=false,shuffle=false,phoneTime=0,wasPlaying=false,loadSerial=0;
+const mmss=v=>Number.isFinite(v)&&v>=0?Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0'):'–:––';
+function durationUpdate(){
+ const cur=$('#spent'),end=$('#duration');
+ if(cur)cur.textContent=mmss(audio.currentTime);
+ if(end)end.textContent=mmss(audio.duration);
+ if($('#seek')&&audio.duration)$('#seek').value=1000*audio.currentTime/audio.duration;
+}
+function microphoneTime(){
+ const now=$('#callTime');
+ if(now)now.textContent=mmss(Math.floor((Date.now()-phoneTime)/1000))
+}
+function mediaLayout(){
+ const name=track?'<span data-user>'+esc(track.replace(/\.[^.]+$/,''))+'</span>':t('Selecione um arquivo de áudio');
+ const secondary=track?String(song+1)+' / '+tracks.length:t('Abrir áudio');
+ const current=audio.duration?audio.currentTime/audio.duration*1000:0;
+ return topBar()+'<div class="media10"><div><div class="source10">'+t('Áudio local')+'</div><div class="track10">'+name+'</div>'+btn(track?'queue':'music',secondary,'list','metal')+'</div>'+btn('play','',playing?'pause':'note','square10',playing?'Pausar':'Reproduzir')+'</div><div class="time10">'+btn('repeat','','repeat',repeatOne?'on':'metal','Repetir faixa')+btn('shuffle','','shuffle',shuffle?'on':'metal','Aleatório')+'<span id="spent">'+mmss(audio.currentTime)+'</span><input type="range" aria-label="Faixa" id="seek" max="1000" value="'+current+'"><span id="duration">'+mmss(audio.duration)+'</span></div>'+bar([home,['music','Fonte','radio'],['queue','Seleção','list'],['previous','Anterior','prior'],['play',playing?'Pausar':'Reproduzir',playing?'pause':'play'],['future','Próxima','skip'],['sound','Som','sim']])
+}
+function mediaQueue(){
+ const rows=tracks.map((e,i)=>btn('selectTrack:'+i,'<span data-user>'+esc(e.name)+'</span>',i===song?'check':'')).join('');
+ return topBar()+title('Seleção','media',btn('music','Abrir áudio','plus'))+'<div class="stack">'+(rows||btn('music','Selecione um arquivo de áudio','list'))+'</div>'+bar([home,['media','Mídia','note'],['sound','Som','sim']])
+}
+function phoneLayout(){
+ return topBar()+'<div class="media10 phone10"><div><div class="source10">'+t('Telefone')+' · '+t('Simulação')+'</div><div class="track10">'+(callActive?t('Chamada simulada')+' <span id="callTime">'+mmss((Date.now()-phoneTime)/1000)+'</span>':t('Nenhum telefone conectado'))+'</div>'+btn('call',callActive?'Encerrar':'Simular chamada','receiver','metal')+'</div>'+btn('call','','receiver','square10 '+(callActive?'hang':''),callActive?'Encerrar':'Simular chamada')+'</div>'+bar([home,['media','Mídia','note'],['app','App-Connect','list'],['setup','Ajustes','edit']])
+}
+function nextTrack(delta,auto=false){
+ if(!tracks.length){$('#music').click();return}
+ const n=tracks.length;
+ const step=shuffle&&n>1&&delta>0?1+Math.floor(Math.random()*(n-1)):delta;
+ return loadTrack(auto&&repeatOne?song:(song+n+step)%n)
+}
+async function loadTrack(index){
+ if(!tracks[index])return;
+ const old=audioURL;
+ audio.pause();song=index;audioURL=URL.createObjectURL(tracks[song]);track=tracks[song].name;
+ audio.src=audioURL;playing=false;
+ if(old)URL.revokeObjectURL(old);
+ if(!callActive)await playTrack();
+ else if(view==='media')renderView()
+}
+$('#music').onchange=event=>{
+ const files=Array.from(event.target.files||[]);event.target.value='';
+ if(!files.length)return;
+ tracks=files;show('media');loadTrack(0)
+};
+async function playTrack(){
+ if(!audioURL){$('#music').click();return}
+ if(callActive){show('phone');return}
+ const token=++loadSerial;
+ try{
+  if(audio.paused){activateAudio();await context8.resume();if(token!==loadSerial)return;await audio.play()}else audio.pause();
+ }catch(err){
+   if(token!==loadSerial)return;
+   notice(err.name==='NotAllowedError'?'Toque em Reproduzir.':'Formato de áudio indisponível.')
+ }
+ if(token===loadSerial){playing=!audio.paused;if(view==='media')renderView()}
+}
+audio.addEventListener('ended',()=>{playing=false;nextTrack(1,true)});
+audio.addEventListener('timeupdate',durationUpdate);
+audio.addEventListener('loadedmetadata',durationUpdate);
+audio.addEventListener('pause',()=>{if(audio.paused&&playing){playing=false;if(view==='media')renderView()}});
+function mediaAction(a,k){
+ if(a==='queue')show('queue');
+ else if(a==='selectTrack'){show('media');loadTrack(Number(k))}
+ else if(a==='previous'||a==='future')nextTrack(a==='future'?1:-1);
+ else if(a==='repeat'){repeatOne=!repeatOne;if(repeatOne)shuffle=false;renderView()}
+ else if(a==='shuffle'){shuffle=!shuffle;if(shuffle)repeatOne=false;renderView()}
+ else if(a==='call'){
+  callActive=!callActive;
+  if(callActive){phoneTime=Date.now();wasPlaying=!audio.paused;loadSerial++;audio.pause();playing=false}
+  else if(wasPlaying&&audioURL&&audio.paused){playTrack()}
+  renderView()
+ }
+ else return false;
+ return true
+}
+const setupMenu=[['lang','Idioma','list'],['go:13','Cores da tela','tint'],['go:14','Inicialização','power'],['ac','Climatronic','clima'],['sound','Som','speaker'],['go:6','Ajustes do veículo','car'],create,['pages','Minhas páginas','house'],['prefs','Personalizar','edit']];
+const extraMenu=[['eco','Think Blue.','fuel'],['comfort','Conforto','clima'],['go:15','Cronômetro','flag'],['go:16','Tela Home','home'],['go:2','Viagem','fuel'],['go:3','Sport','sport'],['ac','Clima','clima'],['pages','Páginas','list'],['setup','Ajustes','sim']];
+function optionsGrid(list){return '<div class="grid">'+list.map(a=>btn(...a,'metal')).join('')+'</div>'}
+function panel(msg,details='',action=''){return '<div style="text-align:center;margin:54px 15px 24px;font-size:29px">'+msg+'</div><div class="sub">'+details+'</div><div class="line">'+action+'</div>'}
+function layers(){
+ const p=prefs8;let s=topBar();
+
+ if(render12[view])return render12[view]();
+ if(via10.includes(view))return tripView10();
+ if(view==='lang')return languageMenu();
+ if(view==='setup'||view==='extra')return s+title(view==='setup'?'Ajustes':'Mais funções')+optionsGrid(view==='setup'?setupMenu:extraMenu)+bar([home,['extra','Mais funções','plus'],['go:8','Simular dados','sim'],['about','Sistema','gear']]);
+ if(view==='media')return mediaLayout();
+ if(view==='queue')return mediaQueue();
+ if(view==='phone')return phoneLayout();
+ if(view==='about')return s+title('Sistema','setup')+panel('Visteon 6RF035187C · HW 557','Studio 1600 × 960 · QEMU 800 × 480',btn('lang','Idioma','list','metal'))+bar([home,['setup','Ajustes','sim']]);
+ if(view==='eco'){
+    const v=engine.stat(0),l=engine.stat(1),score=Math.max(0,Math.round(100-l*.68-Math.max(0,v-90)*.45));
+    return s+title('Think Blue. Trainer.','extra')+'<div class="line" style="margin:31px auto;gap:68px"><div class="eco" style="--score:'+score+'%"><b>'+score+'<small>/100</small></b></div><div style="font-size:30px"><div>'+v+' km/h</div><div style="margin:12px 0 0">'+fmt(v/(.8+v*(.045+l*.0008*engine.factor())))+' km/l</div><div class="caption" style="margin-top:18px">Índice simulado</div></div></div>'+bar([home,['go:8','Simular','sim'],['go:2','Viagem','fuel'],['extra','Mais funções','list']])
+ }
+ if(view==='comfort')return s+title('Consumidores de conforto','extra')+'<div class="stack">'+[['ac','Climatronic',p.fan&&p.ac?'Ligado':'Desligado'],['ac','Ventilação',p.fan+' / 7'],['go:13','Cores da tela',(Number(sticky[2])+1)*10+'%']].map(a=>btn(a[0],t(a[1])+'<span>'+t(a[2])+' ›</span>')).join('')+'</div>'+bar([home,toClima,['go:13','Cores','tint'],['extra','Mais funções','list']]);
+ return ''
+}
+function routeExtra(a,key){
+ if(tripAction10(a,key)||mediaAction(a,key))return true;
+ if(['setup','extra','lang','media','sound','phone','app','eco','comfort','about'].includes(a)){show(a);return true}
+ if(a==='language'){language(+key);show('setup');return true}
+ if(a==='music'){$('#music').click();return true}
+ if(a==='play'){playTrack();return true}
+
+ if(a==='defaultEQ'){prefs8.eq=fresh().eq;prefs8.fader=0;setSound();finish(view);return true}
+ return false
+}
+glass.addEventListener('input',e=>{
+ const b=e.target;
+ if(b.hasAttribute('data-channel')){prefs8.eq[Number(b.dataset.channel)]=Number(b.value);adjustChannel(+b.dataset.channel,+b.value)}
+ if(b.id==='seek'&&isFinite(audio.duration))audio.currentTime=+b.value/1000*audio.duration
+});
+
+
+// Local demonstration. No live location, traffic service or navigation guidance.
+const stops10=['Casa','Trabalho','Estacionamento','Posto de combustível','Centro'];
+const points10=[[165,118],[706,70],[557,225],[378,51],[704,269]];
+const route10={stop:1,km:0,run:false,zoom:1,block:true,detour:false};
+const via10=['map','roads','places','online','plan'];
+function coords10(){
+ const r=route10,[x,y]=points10[r.stop];
+ return [[79,287],[226,287],...(r.block&&r.detour?[[226,234],[378,234],[378,170]]:[[226,170]]),[x,170],[x,y]]
+}
+function distance10(){return [2.8,5.9,4.2,3.4,6.4][route10.stop]+(route10.block&&route10.detour?.6:0)}
+function travel10(){
+ const len=distance10(), km=Math.max(0,len-route10.km);
+ const speed=engine.stat(0),delay=route10.block&&!route10.detour&&km?4:0;
+ return [fmt(km)+' km',km?(speed?Math.ceil(60*km/speed)+delay+' min':'— min'):t('Percurso concluído')]
+}
+function routePanel10(){
+ const r=route10,dst=stops10[r.stop];
+ const [km,min]=travel10(),route=coords10(),line=route.map(v=>v.join(',')).join(' ');
+ let streets='';for(const x of [36,79,165,226,304,378,464,557,625,706,776])streets+='M'+x+' 0V352';
+ for(const y of [24,51,70,118,170,203,234,269,287,336])streets+='M0 '+y+'H800';
+ const base='<path d="M-15 350L241 -20H307L51 350Z" fill="#394452"/><path d="M481 0H688L587 134H477Z" fill="#2e4c40"/><path d="M550 352L650 216L810 152" stroke="#274762" stroke-width="42"/><path d="'+streets+'" stroke="#171d25" stroke-width="9"/><path d="'+streets+'" stroke="#475363" stroke-width="5"/><path d="M-5 152L800 308M0 170H800M378 0V352" stroke="#77808b" stroke-width="9"/>';
+ const points=points10.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(r.stop===i?10:5)+'" stroke="white" fill="'+(r.stop===i?'#de593d':'#46617c')+'" stroke-width="2"/>').join('');
+ return topBar()+'<div class="tripMap"><svg viewBox="0 0 800 351"><g id="gMap">'+base+(r.block?'<path d="M226 170H378" stroke="#e87b34" stroke-width="15" stroke-dasharray="7 9"/>':'')+'<polyline points="'+line+'" stroke="#0f203e" stroke-width="15"/><polyline id="road10" points="'+line+'" stroke="#37a3f7" stroke-width="9"/>'+points+'<g id="self10"><circle r="16" stroke="#27426d" fill="white" stroke-width="3"/><path d="M-8 -8L12 0L-8 8L-4 0Z" fill="#1675d1"/></g></g></svg><div class="text"><b>'+t(dst)+'</b><br><span id="remaining10">'+km+' · '+min+'</span></div><div class="mapKey">'+btn('zoomIn','+','','metal','Ampliar mapa')+btn('zoomOut','−','','metal','Reduzir mapa')+'</div><div class="inset">Demonstração sem GPS</div></div>'+bar([home,['places','Destinos','list'],['navGo',r.run?'Pausar':r.km>=distance10()?'Recomeçar':r.km?'Continuar':'Iniciar rota','next',r.run?'on':''],['roads','Trânsito','car'],['plan','Rota','mode']])
+}
+function sync10(){
+ const p=$('#road10');if(!p)return;
+ const r=route10,l=p.getTotalLength(),d=l*Math.min(1,r.km/distance10()),pos=p.getPointAtLength(d);
+ const a=p.getPointAtLength(Math.max(0,d-.4)),b=p.getPointAtLength(Math.min(l,d+.4));
+ $('#self10').setAttribute('transform','translate('+pos.x+' '+pos.y+') rotate('+(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI)+')');
+ $('#gMap').setAttribute('transform','translate('+Math.max(800-800*r.zoom,Math.min(0,380-pos.x*r.zoom))+' '+Math.max(351-351*r.zoom,Math.min(0,194-pos.y*r.zoom))+') scale('+r.zoom+')');
+ $('#remaining10').textContent=travel10().join(' · ')
+}
+function move10(seconds){
+ const r=route10;if(!r.run||engine.stat(4))return;
+ r.km=Math.min(distance10(),r.km+engine.stat(0)*seconds/3600);
+ if(r.km>=distance10()){r.run=false;if(view==='map')renderView()}
+ if(view==='map')sync10()
+}
+function tripView10(){
+ const r=route10,s=topBar(),map=['map','Mapa','mode'],traffic=['roads','Trânsito','car'],stops=['places','Destinos','list'];
+ const row=(k,n,v)=>btn(k,t(n)+'<span>'+t(v)+' ›</span>');
+ if(view==='map')return routePanel10();
+ if(view==='online')return s+title('Car-Net')+'<div class="sub" style="margin-top:15px">Serviços de demonstração</div><div class="stack">'+row('roads','Trânsito',r.block?'Obras na via':'Trajeto livre')+row('poi:2','Estacionamento','P')+row('poi:3','Posto de combustível','Combustível')+'</div>'+bar([home,map,stops,traffic]);
+ if(view==='places')return s+title('Destinos','map')+'<div class="stack">'+stops10.map((n,i)=>row('poi:'+i,n,fmt([2.8,5.9,4.2,3.4,6.4][i])+' km')).join('')+'</div>'+bar([home,map,traffic]);
+ if(view==='roads')return s+title('Trânsito simulado','map')+'<div class="stack">'+row('toggleBlock',r.block?'Obras na via':'Trajeto livre','Alterar cenário')+(r.block?row('reroute',r.detour?'Desvio ativo':'Atraso',r.detour?'Ignorar':'Desviar'):'')+row('map','Ver rota',travel10().join(' · '))+'</div>'+bar([home,map,stops,['plan','Rota','mode']]);
+ if(view==='plan')return s+title('Ajustes da rota','map')+'<div class="stack">'+row('places',stops10[r.stop],travel10().join(' · '))+row('go:8','Velocidade simulada',engine.stat(0)+' km/h')+row('resetTrip','Recomeçar','0,0 km')+'</div>'+bar([home,map,stops,traffic])
+}
+function tripAction10(a,key){
+ const r=route10;
+ if(via10.includes(a)){show(a);return true}
+ if(a==='poi'){r.stop=Number(key);r.km=0;r.run=false;show('map');return true}
+ if(a==='resetTrip'){r.km=0;r.run=false;show('map');return true}
+ if(a==='toggleBlock'){r.block=!r.block;r.detour=false}
+ else if(a==='reroute')r.detour=!r.detour;
+ else if(a==='navGo'){if(r.km>=distance10())r.km=0;r.run=!r.run;if(r.run&&engine.stat(4))notice('Pausa')}
+ else if(a==='zoomIn'||a==='zoomOut'){r.zoom=Math.min(2.5,Math.max(1,r.zoom+(a==='zoomIn'?.5:-.5)));sync10();return true}
+ else return false;
+ r.km=Math.min(distance10(),r.km);renderView();return true
+}
+
+// Project each alpha-masked part into the reference Jetta camera. Values in 940 x 448.
+// [image cell, left, top, width, height, visibility]. Also used by the guest compiler.
+function assembly13(part){
+ const tires=[[2,30,204,145,201,.63],[2,551,191,112,173,.58],[2,366,216,170,218,1],[2,785,209,123,179,1]];
+ const discs=[[3,61,243,85,121,.69],[3,579,234,66,94,.67],[3,425,267,80,118,1],[3,827,251,60,96,1]];
+ const engine=[0,130,116,209,192,1],trans=[1,254,181,153,133,1],battery=[4,306,144,99,75,1];
+ if(part===6)return [...tires.slice(0,2),trans,engine,battery];
+ return [[engine],[trans],tires,discs,[battery],[[5,144,227,170,91,1]]][part]
+}
+const catalog13=new Image(), cache13=new Map();
+catalog13.src='data:image/webp;base64,__EA888__';
+// Material response retains dark belt grooves, texture and silver specular reflections.
+const tones13=[
+ [[5,19,16],[7,99,53],[32,185,90],[97,218,141],[179,244,204],[241,255,248]],
+ [[26,15,4],[147,85,2],[235,166,9],[255,208,49],[255,235,157],[255,251,228]]
+];
+function film13(cell,variant){
+ const key=cell+':'+variant;
+ if(cache13.has(key))return cache13.get(key);
+ const plate=document.createElement('canvas');plate.width=plate.height=512;
+ const pen=plate.getContext('2d',{willReadFrequently:true});
+ pen.drawImage(catalog13,cell%3*512,Math.floor(cell/3)*512,512,512,0,0,512,512);
+ if(variant!==2){
+   const stops=tones13[variant],lut=new Uint8ClampedArray(768);
+   for(let l=0;l<256;l++){
+     const d=l/51,k=Math.min(4,Math.floor(d)),f=d-k;
+     for(let j=0;j<3;j++)lut[3*l+j]=stops[k][j]*(1-f)+stops[k+1][j]*f
+   }
+   const rgba=pen.getImageData(0,0,512,512),a=rgba.data;
+   for(let j=0;j<a.length;j+=4){
+     const m=a[j]*3;a[j]=lut[m];a[j+1]=lut[m+1];a[j+2]=lut[m+2]
+   }
+   pen.putImageData(rgba,0,0)
+ }
+ cache13.set(key,plate);return plate
+}
+function partArt12(part,alert=false){
+ const variant=part===6?2:alert?1:0;
+ return '<span aria-hidden="true" class="'+(part===6?'axles12':'zone12')+'" data-film="'+variant+'">'+
+   assembly13(part).map(([cell,x,y,w,h,opacity])=>'<canvas width="512" height="512" data-cell="'+cell+'" style="left:'+x/9.4+'%;top:'+y/4.48+'%;width:'+w/9.4+'%;height:'+h/4.48+'%;opacity:'+opacity+'"></canvas>').join('')+'</span>'
+}
+function paintAssembly13(){
+ for(const layer of glass.querySelectorAll('canvas[data-cell]')){
+   const source=film13(+layer.dataset.cell,+layer.parentElement.dataset.film);
+   layer.getContext('2d').drawImage(source,0,0)
+ }
+}
+// Layouts for the Studio simulator. No device discovery, car access or diagnosis.
+const sheetPage={1:'health',3:'gli',16:'overview'};
+const sheetHints={gli:'Use as setas para trocar os instrumentos',app:'Prévia da conexão USB',health:'Simulação · Toque no carro para alternar o alerta',service:'Prazos simulados',overview:'Toque em um painel para abrir sua tela',balance:'Distribuição dianteira e traseira simulada',sound:'Som da mídia local'};
+Object.assign(pict,{
+ house:'M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9',
+ connect:'M4 16H2V4H17V7 M8 10H22V21H8Z M4 7Q10 7 10 13 M4 10Q7 10 7 13',
+ speaker:'M3 10H7L12 5V19L7 14H3ZM15 8Q19 12 15 16M18 5Q25 12 18 19',
+ gear:'M9 2H15L16 5L19 6L21 9L19 12L21 15L19 18L16 19L15 22H9L8 19L5 18L3 15L5 12L3 9L5 6L8 5ZM16 12A4 4 0 1 1 8 12A4 4 0 0 1 16 12',
+ thermo:'M10 4a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0ZM12 9v8M17 5h3M17 9h2M17 13h3',
+ boost:'M12 8a4 4 0 1 0 .1 8a4 4 0 0 0-.1-8M20 12A8 8 0 1 0 12 20h10v-6H13M12 8v3M8 12h3M12 16v-3M16 12h-3',
+ book:'M2 4Q10 3 12 6Q14 3 22 4V20Q14 19 12 21Q10 19 2 20ZM12 6V21',
+ timer:'M9 2H15M12 2V5M19 8L21 6M12 9V14L15 16M20 14A8 8 0 1 1 4 14A8 8 0 1 1 20 14',
+ service:'M21 4L17 8L14 5L18 1A6 6 0 0 0 10 9L2 17L6 21L14 13Q23 15 21 4Z',
+ phoneUSB:'M6 2H18V22H6ZM10 18H14M10 5H14',
+ wheel:'M22 12A10 10 0 1 1 2 12A10 10 0 0 1 22 12M6 12H18M12 6V18M18 12A6 6 0 1 1 6 12A6 6 0 1 1 18 12',
+ engine:'M4 10H7L9 7H16V10H19V16H17V19H10L7 16H4ZM1 9V17M1 13H4M10 4H16M13 4V7M20 12L23 10V18L20 16',
+ bolt:'M14 2L4 14H11L10 22L20 9H13Z'
+});
+function edge12(rows){return bar(rows).replace('class="bar"','class="bar split12"')}
+const setups=['setup','Ajustes','gear'],veh=['go:1','Veículo','car'],care=['service','Manutenção','service'];
+const metrics=[['Óleo','°C','oil',160,0],['Pressão do turbo','bar','boost',2.5,2],['Potência','kW','bolt',200,0],['Arrefecimento','°C','thermo',130,0],['Rotação','rpm','sport',8000,0],['Força G','g','sim',1.5,2]];
+function measures12(){
+ const l=engine.stat(1),s=engine.stat(0),r=engine.factor();
+ return [86+l*.23*r,l*.0165*r+s/360,l*1.18*r,88+l*.08,800+s*(14+4*r)+l*25*r,Math.hypot((l-30)*.0075,(s-60)*.005)]
+}
+function dial12(k,i){
+ const [name,unit,art]=metrics[k],id='rim'+i;
+ const ticks=Array.from({length:57},(_,n)=>{
+  const major=n%7===0;
+  return '<path d="M120 19v'+(major?15:7)+'" stroke="'+(n>=47?'#ff3c27':major?'#fafafa':'#c3c5ca')+'" stroke-width="'+(major?2.9:1.5)+'" transform="rotate('+(n*5-140)+' 120 120)"/>'
+ }).join('');
+ const svg='<svg class="gauge" viewBox="0 0 240 240"><defs><linearGradient id="'+id+'" x1="0" x2=".3" y1="0" y2="1"><stop stop-color="#f1f2f4"/><stop offset=".27" stop-color="#6c7078"/><stop offset=".6" stop-color="#35383c"/><stop offset="1" stop-color="#e4e4e8"/></linearGradient><radialGradient id="dial'+i+'"><stop stop-color="#101115"/><stop offset=".52" stop-color="#050507"/><stop offset=".57" stop-color="#292a2e"/><stop offset=".71" stop-color="#121215"/><stop offset=".98" stop-color="#050506"/></radialGradient></defs><circle cx="120" cy="120" r="116" stroke="url(#'+id+')" stroke-width="3.5" fill="url(#dial'+i+')"/><circle cx="120" cy="120" r="110" stroke="#505155"/>'+ticks+'<circle cx="120" cy="120" r="68" stroke="url(#'+id+')" stroke-width="1.25"/><g class="needle12" style="transform:rotate(-140deg)"><path d="M120 11L124 49L123 51H117L116 49Z" fill="#ff2330"/><path d="M120 14L120 49" stroke="#ffb59d" stroke-width="1.8"/></g></svg>';
+ return '<div class="dial">'+btn('downDial:'+i,'','back','step12','Anterior')+btn('upDial:'+i,'<div class="gface">'+svg+'<span class="dialRead">'+icon(art)+'<strong>—</strong><small>'+unit+'</small></span></div>','','selectGauge',name)+btn('upDial:'+i,'','next','step12','Próximo')+'</div>'
+}
+function updateGauges(){
+ const vals=measures12();
+ glass.querySelectorAll('.dial').forEach((d,i)=>{
+  const k=prefs8.dials[i],v=vals[k],m=metrics[k],s=fmt(v,m[4]).padStart(k===4?4:3,'0');
+  const out=d.querySelector('strong');if(out.textContent===s)return;
+  out.textContent=s;d.querySelector('.needle12').style.transform='rotate('+(-140+Math.min(1,v/m[3])*280)+'deg)';
+ })
+}
+function topMenu12(){
+ return topBar().replace('<span>','<button class="titleMenu" data-do="menu" aria-label="Menu">').replace('</span>','</button>')
+}
+function performance12(){
+ return topMenu12()+'<div class="gaugeTitle">Monitor de desempenho</div><div class="cluster">'+prefs8.dials.map(dial12).join('')+'</div>'+edge12([['extra','Seleção','car'],['go:15','Sport','timer','on'],['go:8','Ajustes','gear']])
+}
+function projection12(){
+ return topMenu12()+'<div class="appWelcome"><div>Bem-vindo ao App-Connect.</div><div>Conecte um dispositivo via USB.</div><div class="partners">'+btn('guide:0','<span>android<span style="color:#83a7bf">auto</span></span>')+btn('guide:1','<i class="appleBox">▶</i>Apple CarPlay')+btn('guide:2','MirrorLink<sup>®</sup>')+'</div></div>'+edge12([['guide:3','Ajuda','book'],['appSet','Ajustes','gear']])
+}
+let guide=3;
+const systems=['Android Auto','Apple CarPlay','MirrorLink','App-Connect'];
+function help12(){
+ const notes=['Conecte o telefone Android por USB e confira as permissões no aparelho.','Conecte o iPhone por USB e confirme o CarPlay no aparelho.','É necessário um telefone compatível com MirrorLink.','Use a porta USB de dados da central e um cabo compatível.'];
+ return topBar()+title(systems[guide],'app')+'<div class="help12">'+icon('phoneUSB')+'<p>'+notes[guide]+'</p><div>Esta prévia não projeta a tela do telefone.</div></div>'+bar([home,['app','App-Connect','connect'],['appSet','Ajustes','gear']])
+}
+function appSet12(){
+ return topBar()+title('App-Connect','app')+'<div class="stack">'+systems.map((n,i)=>btn('guide:'+i,n+'<span>›</span>')).join('')+'</div>'+bar([home,['app','App-Connect','connect'],setups])
+}
+// Example readings only. No values are obtained from the vehicle.
+const components12=[
+ ['Motor','engine'],['Câmbio','gear'],['Rodas','wheel'],['Freios','sport'],['Bateria','bolt'],['Óleo','oil']
+];
+let selected12=0,attention12=5;
+const notices12=new Set([5]);
+const underframe12=partArt12(6);
+const partFocus12=[[.25,.47,1.99],[.35,.56,2.25],[.481,.72,1.82],[.485,.72,2.35],[.38,.40,3.3],[.24,.6,2.2]];
+let closeUp12=false;
+Object.assign(pict,{inspectIn:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M6 10h8M10 6v8',inspectOut:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M6 10h8'});
+Object.assign(dict,{'Ver o Jetta inteiro':['Show full Jetta','Ver el Jetta completo'],'Ampliar peça':['Enlarge part','Ampliar pieza']});
+function magnifier12(){
+ return btn('closeUp','','inspect'+(closeUp12?'Out':'In'),'lens12',closeUp12?'Ver o Jetta inteiro':'Ampliar peça')
+}
+function carZoom12(){
+ const c=glass.querySelector('.ghostBtn .ghost12');
+ if(!c)return;
+ const [x,y,zoom]=partFocus12[selected12];
+ c.style.transform=closeUp12?'scale('+zoom+') translate('+(50-100*x)+'%,'+(50-100*y)+'%)':'none'
+}
+function ghost12(k){
+ const warn=notices12.has(k);
+ return '<span class="ghost12 '+(warn?'warn':'')+'" data-part="'+k+'" data-state="'+(warn?'attention':'ok')+'"><span class="car12"></span>'+underframe12+partArt12(k,warn)+'</span>'
+}
+function health12(){
+ const k=selected12,warn=notices12.has(k);
+ const side=components12.map(([n,ic],i)=>btn('part:'+i,'<span>'+n+'</span><i class="bullet '+(notices12.has(i)?'warn':'')+'"></i>',ic,i===k?'chosen':'')).join('');
+ const reading=[fmt(measures12()[1],2)+' bar',(engine.stat(0)>0?'D'+Math.min(6,Math.max(1,Math.ceil(engine.stat(0)/17))):'P'),'2,3 / 2,2 bar',t('Inspeção dos freios'),'12,6 V',fmt(measures12()[0],0)+' °C'][k];
+ return topBar()+title('Status do veículo','menu',btn('service','','next','','Manutenção'))+'<div class="health12"><div class="parts12">'+side+'</div><div class="carStatus">'+btn('demo',ghost12(k),'','ghostBtn','Alternar estado simulado')+'<div class="read12"><span class="'+(warn?'warn':'good')+'">'+icon(warn?'service':'check')+t(warn?'Atenção':'OK')+'</span>'+(k===0?'<small>EA888 Gen 3</small>':'')+'<span>'+reading+'</span>'+magnifier12()+'</div></div></div>'+bar([home,['go:4','Modos','mode'],care,['go:2','Viagem','fuel'],['go:3','Sport','sport'],['go:6','Ajustes','gear']])
+}
+function service12(){
+ const checks=[['Troca de óleo','850 km','28 dias',5],['Inspeção dos freios','5.200 km','150 dias',3],['Revisão','7.300 km','215 dias',0],['Óleo do câmbio','23.000 km','540 dias',1]];
+ return topBar()+title('Manutenção','go:1',btn('go:16','','house','','Home'))+'<div class="service12"><div class="schedule">'+checks.map(([n,d,days,k])=>btn('inspect:'+k,'<i class="bullet '+(notices12.has(k)?'warn':'')+'"></i><span>'+n+'</span><small>'+d+' · '+days.replace('dias',t('dias'))+'</small>')).join('')+'</div><div class="carStatus">'+ghost12(attention12>=0?attention12:0)+'<span>'+t('Próxima revisão')+' · 7.300 km</span></div></div>'+bar([home,veh,['go:16','Home','house'],['demo','Simular alerta','service']])
+}
+function overview12(){
+ const blocks=[
+  ['map','Navegação','<span class="mapTile"><svg viewBox="0 0 440 312"><g stroke="#494952" fill="none" stroke-width="6"><path d="M-15 28L440 298M-28 150L255 325M57 0L-8 112M174 323L385 0M-10 246L161 -7M-10 101L367 330M54 183L184 0M257 0L60 320M190 0L454 164M375 311L464 177M297 312L450 68"/></g><path d="M10 330L140 125L287 112L454 -64M-60 266L120 45L420 233L450 222" fill="none" stroke="#6d6d74" stroke-width="11"/><path d="M187 337L208 165L286 112L405 -30" stroke="#49a8ed" fill="none" stroke-width="6"/><path d="M209 123L187 176L209 165L231 176Z" fill="#fafafa" stroke="#111" stroke-width="3"/></svg></span><span class="tileBottom">'+t(stops10[route10.stop])+'</span>'],
+  ['openHealth','Veículo',ghost12(attention12>=0?attention12:0)+'<span class="tileBottom '+(attention12>=0?'warn':'good')+'">'+t(attention12>=0?'Atenção':'OK')+' · '+t(attention12>=0?components12[attention12][0]:'Motor')+'</span>'],
+  ['fm','Rádio','<span class="radioTile">'+icon('radio')+mhz(prefs8.freq)+'<small> FM</small></span>']
+ ];
+ const index=Number(sticky[5]||0);
+ return topBar()+'<div class="home12">'+[0,1,2].map(i=>{const [to,n,inside]=blocks[(index+i)%3];return btn(to,inside+'<span class="tileTop">'+n+'</span>','','slot12')}).join('')+'</div>'+bar([home,care,['arrange','Trocar disposição','house'],['go:3','Sport','sport'],setups])
+}
+const audioBar=()=>bar([home,['sound','Equalizador','sim',view==='sound'?'on':''],['balance','Balanço','speaker',view==='balance'?'on':''],['volume','Volume','note',view==='volume'?'on':'']]);
+const band12=['Volume','Graves','Médios','Agudos','Balanço'];
+function sound12(){
+ return topBar()+title('Graves – Médios – Agudos','setup',btn('defaultEQ','Reiniciar'))+'<div class="bands12">'+[1,2,3].map(k=>{
+  const v=prefs8.eq[k],n=band12[k];
+  return '<div class="eq12"><label class="ruler12"><span>+10</span><span>0</span><span>−10</span><input aria-label="'+n+'" data-channel="'+k+'" type="range" min="-10" max="10" step="1" value="'+v+'"></label><div class="tone12">'+btn('raise:'+k,'+','','','Aumentar '+n)+'<div>'+n+'<output data-out="'+k+'">'+(v>0?'+':'')+v+'</output></div>'+btn('lower:'+k,'−','','','Diminuir '+n)+'</div></div>'
+ }).join('')+'</div>'+audioBar()
+}
+function volume12(){
+ return topBar()+title('Volume','sound',btn('defaultEQ','Reiniciar'))+'<div class="help12">'+icon('speaker')+'<p>'+t('Mídia')+' · <output data-out="0">'+prefs8.eq[0]+'</output>%</p><input data-channel="0" type="range" aria-label="Volume" min="0" max="100" value="'+prefs8.eq[0]+'" style="width:570px;accent-color:var(--hue)"></div>'+audioBar()
+}
+function balance12(){
+ const p=prefs8;
+ return topBar()+title('Balanço / Fader','sound',btn('center','Centralizar'))+'<div class="balance12"><div class="pad12" style="--x:'+(50+4.4*p.eq[4])+'%;--y:'+(50+4.4*p.fader)+'%"><div class="chair12"></div><span class="cursor12"></span></div><div class="balanceTools">'+[[4,'Balanço',p.eq[4]],['fade','Fader',p.fader]].map(([channel,n,v])=>'<label>'+t(n)+'<output data-out="'+channel+'">'+v+'</output><input aria-label="'+t(n)+'" type="range" min="-10" max="10" data-channel="'+channel+'" value="'+v+'"></label>').join('')+'</div></div>'+audioBar()
+}
+function adjustChannel(k,v){
+ const fade=Number.isNaN(k);
+ if(fade)prefs8.fader=v;else prefs8.eq[k]=v;
+ const out=glass.querySelector('[data-out="'+(fade?'fade':k)+'"]');
+ if(out)out.textContent=(v>0&&k>0?'+':'')+v;
+ if(view==='balance'){
+  const pad=glass.querySelector('.pad12');pad.style.setProperty('--x',(50+4.4*prefs8.eq[4])+'%');pad.style.setProperty('--y',(50+4.4*prefs8.fader)+'%')
+ }
+ setSound();save8()
+}
+function pan12(e){
+ const pad=glass.querySelector('.pad12');if(!pad)return;
+ if(e.type==='pointerdown'){
+  if(!pad.contains(e.target))return;
+  pad.setPointerCapture(e.pointerId)
+ }else if(!pad.hasPointerCapture(e.pointerId))return;
+ const r=pad.getBoundingClientRect();
+ [4,'fade'].forEach((k,i)=>{
+   let v=i?(e.clientY-r.top)/r.height:(e.clientX-r.left)/r.width;
+   v=Math.max(-10,Math.min(10,Math.round((v-.5)/.044)));
+   const el=glass.querySelector('[data-channel="'+k+'"]');if(+el.value!==v){el.value=v;adjustChannel(+k,v)}
+ })
+}
+glass.addEventListener('pointerdown',pan12);glass.addEventListener('pointermove',pan12);
+const render12={gli:performance12,app:projection12,guide:help12,appSet:appSet12,health:health12,service:service12,overview:overview12,sound:sound12,volume:volume12,balance:balance12};
+function action12(a,key){
+ const n=+key,p=prefs8;
+ if(['service','appSet','balance','volume'].includes(a)){show(a);return true}
+ if(a==='closeUp'){
+   closeUp12=!closeUp12;carZoom12();
+   const b=glass.querySelector('.lens12');b.outerHTML=magnifier12();translate(glass.querySelector('.read12'));return true
+ }
+ if(a==='openHealth'){selected12=Math.max(0,attention12);show('health');return true}
+ if(a==='guide'){guide=n;show('guide');return true}
+ if(a==='part'||a==='inspect'){closeUp12=false;selected12=n;if(a==='inspect')show('health');else renderView();return true}
+ if(a==='demo'){const k=view==='health'?selected12:(attention12>=0?attention12:5);
+   if(notices12.has(k))notices12.delete(k);else notices12.add(k);
+   attention12=notices12.has(k)?k:(notices12.values().next().value??-1);renderView();return true}
+ if(a==='arrange'){
+   engine.change(16);engine.press(380,375);
+   sticky=String.fromCharCode(...ram.subarray(engine.preferences(),engine.preferences()+6));
+   p.visual=sticky;engine.change(0);save8();renderView();return true
+ }
+ if(a==='upDial'||a==='downDial'){
+   p.dials[n]=(p.dials[n]+(a==='upDial'?1:5))%6;
+   const dial=glass.querySelectorAll('.dial')[n];dial.outerHTML=dial12(p.dials[n],n);translate(glass.querySelectorAll('.dial')[n]);updateGauges();save8();return true
+ }
+ if(a==='raise'||a==='lower'){
+   const el=glass.querySelector('[data-channel="'+n+'"]');
+   el.value=+el.value+(a==='raise'?1:-1);adjustChannel(n,+el.value);return true
+ }
+ if(a==='center'){p.eq[4]=p.fader=0;setSound();finish('balance');return true}
+ return false
+}
+Object.assign(dict,{
+ 'Manutenção':['Service','Servicio'],'Atenção':['Attention','Atención'],'Freios':['Brakes','Frenos'],'Câmbio':['Transmission','Cambio'],'Bateria':['Battery','Batería'],'Rodas':['Wheels','Ruedas'],'Troca de óleo':['Oil service','Cambio de aceite'],'Óleo do câmbio':['Transmission oil','Aceite de caja'],'Inspeção dos freios':['Brake inspection','Inspección de frenos'],'dias':['days','días'],'Próxima revisão':['Next service','Próxima revisión'],'Revisão':['Service','Revisión'],'Simular alerta':['Simulate alert','Simular aviso'],'Simulação · Toque no carro para alternar o alerta':['Simulated · Select a component','Simulación · Toca un componente'],'Prazos simulados':['Simulated intervals','Intervalos simulados'],'Alternar estado simulado':['Toggle simulated warning','Alternar alerta simulada'],'Bem-vindo ao App-Connect.':['Welcome to App-Connect.','Bienvenido a App-Connect.'],'Conecte um dispositivo via USB.':['Please connect a device via USB.','Conecta un dispositivo mediante USB.'],'Ajuda':['Help','Ayuda'],'Prévia da conexão USB':['USB connection preview','Vista previa USB'],'Conecte o telefone Android por USB e confira as permissões no aparelho.':['Connect the Android phone via USB and review its permissions.','Conecta el teléfono Android por USB y revisa sus permisos.'],'Conecte o iPhone por USB e confirme o CarPlay no aparelho.':['Connect the iPhone via USB and confirm CarPlay on the phone.','Conecta el iPhone por USB y confirma CarPlay en el teléfono.'],'É necessário um telefone compatível com MirrorLink.':['A phone with MirrorLink support is required.','Se necesita un teléfono compatible con MirrorLink.'],'Use a porta USB de dados da central e um cabo compatível.':['Use the data USB port and a compatible cable.','Usa el puerto USB de datos y un cable compatible.'],'Esta prévia não projeta a tela do telefone.':['Phone projection is unavailable in this preview.','Esta vista previa no proyecta la pantalla del teléfono.'],'Graves – Médios – Agudos':['Bass – Mid – Treble','Graves – Medios – Agudos'],'Balanço / Fader':['Balance / Fader','Balance / Fader'],'Centralizar':['Center','Centrar'],'Som da mídia local':['Local media sound','Sonido multimedia local'],'Distribuição dianteira e traseira simulada':['Simulated front/rear distribution','Distribución delantera y trasera simulada'],'Use as setas para trocar os instrumentos':['Use arrows to switch gauges','Usa las flechas para cambiar los indicadores'],'Seleção':['Selection','Selección'],'Deslize ou toque na seta para ver mais':['Swipe or tap the arrow to see more','Desliza o toca la flecha para ver más'],'Toque em Home para ver os painéis':['Tap Home to display tiles','Toca Home para ver los paneles']
+});
+
+start().catch(e=>{console.error(e);$('#cover span').textContent='Abra o arquivo salvo no Safari ou Chrome atualizado para iniciar a simulação.'});
+</script></html>
