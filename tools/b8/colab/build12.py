@@ -18,8 +18,10 @@ assert len(blobs[1])==int(re.search(r'#define B8_BYTES (\d+)',(lab/'b8_assets.h'
 assert len(blobs[2])==3670912
 package=gzip.compress(struct.pack('<III',*map(len,blobs))+b''.join(blobs),compresslevel=6,mtime=0)
 face=next(Path('emulator/rcd330-fw/build/cache').glob('std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS_*/stage/opt/gresfiles/VWThesis MQB Regular.ttf'))
-assets={'__EA888__':(here/'EA888.webp').read_bytes(),'__BIN__':package,'__CAR__':(here.parent/'Art11/jetta.webp').read_bytes(),'__JETTA__':(here/'Jetta65.jpg').read_bytes(),'__VWFACE__':face.read_bytes()}
+assets={'__VIEWS__':(here/'JettaViews.png').read_bytes(),'__EA888__':(here/'EA888.webp').read_bytes(),'__BIN__':package,'__CAR__':(here.parent/'Art11/jetta.webp').read_bytes(),'__JETTA__':(here/'Jetta65.jpg').read_bytes(),'__VWFACE__':face.read_bytes()}
 s=(here/'web10.html').read_text()
+s=s.replace('/* VEHICLE_CSS */',(here/'vehicle.css').read_text())
+s=s.replace('/* VEHICLE_JS */',(here/'vehicle.js').read_text())
 assert 'atlasBytes!=='+str(len(blobs[1])) in s
 for k,v in assets.items():
  assert s.count(k)==1,k

@@ -298,9 +298,10 @@ section>canvas,.face12{transform-origin:50% 0;transition:transform .23s cubic-be
 #glass .ghost12 .zone12 canvas{filter:drop-shadow(0 3px 3px #0007)}
 #glass .ghost12:before{content:'';position:absolute;inset:78% 3% 6%;border-radius:50%;background:radial-gradient(closest-side,#0102059c,transparent);transform:rotate(-3deg)}
 
+/* VEHICLE_CSS */
 </style>
 <main>
-<header><div class="row"><span class="brand">Visteon Studio</span><span class="divider"></span><small><strong>Jetta TSI &nbsp; / &nbsp; MIB2</strong></small></div><div id="editBar"><span id="rate" title="Taxa de ciclos da interface">— fps</span></div><small id="kind"><i></i><span id="mode">Simulação local</span></small></header>
+<header><div class="row"><span class="brand">Visteon Studio</span><span class="divider"></span><small><strong>Jetta &nbsp; / &nbsp; MIB2</strong></small></div><div id="editBar"><span id="rate" title="Taxa de ciclos da interface">— fps</span></div><small id="kind"><i></i><span id="mode">Simulação local</span></small></header>
 <input type="file" id="music" multiple accept="audio/*" hidden><section><canvas width="1600" height="960" aria-label="Tela de toque MIB2"></canvas><canvas id="ink" width="1600" height="960" aria-hidden="true"></canvas><div id="rail" aria-hidden="true"><canvas id="dock" width="1600" height="174"></canvas></div><img id="snapshot" alt="Captura do emulador" hidden><time id="clock" hidden></time><div id="glass" hidden></div><div id="cover"><span>Abrindo o painel…</span></div><div id="note" hidden role="status"></div><button id="exit">Sair</button></section>
 <nav aria-label="Atalhos do simulador"></nav>
 <footer><span class="caption" id="desc">Dados simulados</span><span id="tip">Toque na tela para navegar</span></footer>
@@ -399,6 +400,7 @@ function press(e){
  if(booting)return go(0);
 
  prev=engine.page();
+ if(prev===9&&x>=200&&x<400&&y>=32&&y<227)return show("journeyVW");
  if(prev===9&&x>=200&&x<400&&y>=227&&y<420)return show('service');
  if(prev===9&&x<200&&y>=32&&y<227)return show('sound');
  if(prev===0&&x>=600&&y>=32&&y<227)return show('app');
@@ -414,7 +416,7 @@ function press(e){
  if(next)show(({1:'fm',2:'media',4:'app',5:'phone',9:'sound',16:'setup'})[next]||'app');
 }
 canvas.onclick=press;img.onclick=press;$('#exit').onclick=()=>go(-1);
-document.addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;if(e.key==='Escape')go(document.body.classList.contains('full')?-1:0);if(e.key.toLowerCase()==='m')go(0)});
+document.addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;if(e.key==='Escape'&&selectionOpen)return action('carMenu');if(e.key==='Escape')go(document.body.classList.contains('full')?-1:0);if(e.key.toLowerCase()==='m')go(0)});
 async function start(){
  await Promise.all([sheet.decode(),cutout.decode(),catalog13.decode(),document.fonts.load('26px VWStudio').catch(()=>[])]);
  paths.splice(0,paths.length,pict.home,pict.house,pict.radio,pict.car,pict.sport,pict.mode,pict.connect,pict.speaker,pict.gear,paths[7]);
@@ -440,12 +442,12 @@ glass.style.setProperty('--sheet','url('+sheet.src+')');
 const overlay=document.querySelector('#ink'), inkCtx=overlay.getContext('2d'), glyphs=Object.values({
 "radio":"M7 17Q7 14 11 14H59Q63 14 63 18V47Q63 50 59 50H11Q7 50 7 47Z M13 14L47 3M8 23H62 M34 36A8.5 8.5 0 1 1 17 36A8.5 8.5 0 1 1 34 36 M44 32H54M44 40H54",
 "media":"M58 28A23 23 0 1 1 12 28A23 23 0 1 1 58 28Z M29 16L47 28L29 40Z",
-"net":"M58 28A23 23 0 1 1 12 28A23 23 0 1 1 58 28 M12 28H58M16 15Q35 21 54 15M16 41Q35 35 54 41M35 5C20 15 20 41 35 51C50 41 50 15 35 5Z",
+"net":"M6 17Q35 -9 64 17M15 26Q35 7 55 26M24 35Q35 24 46 35M38 43A3 3 0 1 1 32 43A3 3 0 1 1 38 43",
 "connect":"M34 39H9Q6 39 6 36V10Q6 7 9 7H50Q53 7 53 10V14 M41 22Q41 20 44 20H60Q63 20 63 23V49Q63 52 60 52H44Q41 52 41 49Z M49 46H55M15 24H33M27 18L33 24L27 30",
 "phone":"M12 9L21 5Q24 4 26 8L31 19Q32 21 29 23L24 27Q28 35 37 39L42 33Q44 31 47 32L57 37Q60 38 58 42L54 50Q52 53 45 51C26 46 12 31 10 14Q10 11 12 9Z",
 "auto":"M9 28L16 20L20 10Q21 7 26 7H44Q49 7 50 10L54 20L61 28V48H53V43H17V48H9Z M16 20H54 M10 27L20 30L23 34H10 M60 27L50 30L47 34H60 M28 34H42M8 18L15 20M62 18L55 20",
 "navigation":"M35 4L57 51L35 40L13 51Z M35 16V32",
-"traffic":"M29 6Q35 0 41 6L64 46Q66 51 60 51H10Q4 51 6 46Z M35 18V33M35 41V42",
+"traffic":"M23 35H14V20L18 11H42L45 16M10 29H3V15L7 6H29M26 34L31 21H58L64 34V51H57V46H33V51H26ZM26 34H64M32 40H36M54 40H58",
 "sound":"M6 20H17L33 7V49L17 36H6Z M42 19Q51 28 42 37M49 12Q65 28 49 44M56 6Q77 28 56 50",
 "journey":"M7 8L25 14L45 7L63 13V49L45 43L25 50L7 44Z M25 14V50M45 7V43M13 36L21 29M30 31L39 23M51 24L57 20",
 "performance":"M14 46A25 25 0 1 1 56 46 M21 46H49 M35 37L49 19 M35 11V15M15 30H19M51 30H55M20 17L23 20 M39 37A4 4 0 1 1 31 37A4 4 0 1 1 39 37",
@@ -483,7 +485,7 @@ function renderInk(cut,footerChanged){
      if(!s)continue;
      c.font=[20,26,35,49][h]+'px VWStudio, sans-serif';
      c.fillStyle=shade;c.textAlign='center';
-     c.fillText(s,x+w/2,y+[12,16,22,29][h],w+1)
+     c.fillText(s==='Mídia'&&engine.page()===0?'Mídias':s,x+w/2,y+[12,16,22,29][h],w+12)
    }else{
      const scale=Math.min(w/70,h/57);c.save();
      c.translate(x+(w-70*scale)/2,y+(h-57*scale)/2);c.scale(scale,scale);
@@ -541,7 +543,7 @@ function save8(){
  try{if(window.webkit?.messageHandlers?.studioSave){window.webkit.messageHandlers.studioSave.postMessage(s);return}localStorage.setItem(prefKey,s)}catch{notice('Neste navegador, os ajustes duram apenas até fechar.')}
 }
 function setActive(){
- document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(targets[i]===view||sheetPage[targets[i]]===view||targets[i]==='setup'&&['lang','ac','editor','prefs','pages','about'].includes(view)||targets[i]==='sound'&&['balance','volume'].includes(view))))
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(targets[i]===1&&vehicleViews.includes(view)&&view!=='gli'||targets[i]===view||sheetPage[targets[i]]===view||targets[i]==='setup'&&['lang','ac','editor','prefs','pages','about'].includes(view)||targets[i]==='sound'&&['balance','volume'].includes(view))))
 }
 function topBar(){return '<div class="top"><span>'+icon('car')+names[engine.stat(2)]+'</span><time>'+time()+'</time><span>21,0 °C</span></div>'}
 function time(){return new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
@@ -588,7 +590,7 @@ function airArt(){
 }
 function drawAC(){
  const p=prefs8,seat=i=>'<div class="seat">'+btn('heat:'+i,'+','','metal','Aumentar temperatura '+(i?'direita':'esquerda'))+'<strong style="color:'+airColor(p.temp[i])+'">'+temperature(p.temp[i])+'</strong>'+btn('cold:'+i,'−','','metal','Diminuir temperatura '+(i?'direita':'esquerda'))+'</div>';
- return '<div class="split">'+btn('setup','','back','metal','Ajustes')+'<span>Climatronic</span>'+btn('toggle',p.fan?'Ligado':'Desligado','power','metal '+(p.fan?'on':''))+'</div><div class="clima">'+seat(0)+'<div class="cabin">'+airArt()+'</div>'+seat(1)+'</div><div class="fans">'+btn('slower','−','','metal','Reduzir ventilador')+icon('fan')+Array.from({length:7},(_,i)=>'<i class="'+(i<p.fan?'lit':'')+'"></i>').join('')+btn('faster','+','','metal','Aumentar ventilador')+'</div>'+bar([home,['acOn','A/C','clima',p.ac&&p.fan?'on':''],['auto','AUTO','fan',p.auto&&p.fan?'on':''],['sync','SYNC','sim',p.sync?'on':''],['air',['Frente','Pés','Vidro'][p.air],'next'],['rec','Recircular','reset',p.rec&&p.fan?'on':'']])
+ return '<div class="split">'+btn('setup','','back','metal','Ajustes')+'<span>Climatronic</span>'+btn('toggle',p.fan?'Ligado':'Desligado','power','metal '+(p.fan?'on':''))+'</div><div class="clima">'+seat(0)+'<div class="cabin">'+airArt()+'</div>'+seat(1)+'</div><div class="fans">'+btn('slower','−','','metal','Reduzir ventilador')+icon('fan')+Array.from({length:7},(_,i)=>'<i class="'+(i<p.fan?'lit':'')+'"></i>').join('')+btn('faster','+','','metal','Aumentar ventilador')+'</div>'+bar([home,['acOn','A/C','clima',p.ac&&p.fan?'on':''],['auto','AUTO','fan',p.auto&&p.fan?'on':''],['sync','SYNC','sim',p.sync?'on':''],['air',['Frente','Pés','Vidro'][p.air],['frontVW','feetVW','windVW'][p.air],'airVW'],['rec','Recircular','reset',p.rec&&p.fan?'on':'']])
 }
 function adjust(k){
  const s=engine.stat(0),l=engine.stat(1),m=engine.stat(2),r=engine.factor();
@@ -625,17 +627,18 @@ function renderView(){
  if(view==='custom'){markup=custom();hint='Toque em um painel para abrir sua tela'}
  if(view==='confirm'){markup=topBar()+title('Excluir página','cancelRemove')+'<div class="line" style="height:180px">Excluir “'+esc(p.pages[selected].title)+'”?</div><div class="line">'+btn('cancelRemove','Cancelar','back','metal')+btn('delete','Excluir página','trash','metal')+'</div>'}
  if(sheetHints[view])hint=sheetHints[view];
- glass.dataset.view=view;glass.innerHTML=markup;
+ glass.dataset.view=view;glass.classList.toggle('carVW',vehicleViews.includes(view));glass.innerHTML=markup;
  const footerBar=glass.querySelector(':scope > .bar');
  if(footerBar){
     const face=document.createElement('div');face.className='face12';
     while(glass.firstChild!==footerBar)face.append(glass.firstChild);
-    glass.prepend(face)
+    glass.prepend(face);if(selectionOpen)face.insertAdjacentHTML("beforeend",vehicleList())
  }
  glass.hidden=false;img.hidden=true;if(view==='map')sync10();if(view==='custom')glass.querySelector('.nameSlot').dataset.user='';translate(glass);if(view==='gli')updateGauges();paintAssembly13();if(view==='health')carZoom12();
  $('#tip').textContent=t(hint);$('#mode').textContent=t('Simulação local');setActive();
 }
 function show(v){
+ selectionOpen=false;
  if(view==='health'&&v!=='health')closeUp12=false;
  wakeRail();
  if(!engine)return;
@@ -664,7 +667,7 @@ function closeView(){closeUp12=false;glass.hidden=true;glass.replaceChildren();v
 function finish(v){save8();show(v)}
 function action(id){
  let [a,key]=id.split(':'),n=Number(key),p=prefs8;
- if(action12(a,key)||routeExtra(a,key))return;
+ if(vehicleAction(a,key)||action12(a,key)||routeExtra(a,key))return;
  if(a==='menu')return go(0);
  if(a==='go')return go(n);
  if(a==='page'){selected=n;return show('custom')}
@@ -715,7 +718,7 @@ function action(id){
  if(a==='slower'||a==='faster'){p.fan=Math.min(7,Math.max(0,p.fan+(a==='faster'?1:-1)));p.auto=false}
  save8();renderView()
 }
-glass.addEventListener('click',e=>{const b=e.target.closest('button[data-do]');if(b)action(b.dataset.do)});
+glass.addEventListener('click',e=>{const b=e.target.closest('button[data-do],.bankVW g[data-do]');if(b)action(b.dataset.do)});
 glass.addEventListener('input',e=>{
  if(e.target.id==='pageName')draft.title=e.target.value.slice(0,24);
  if(e.target.id==='dial'){prefs8.freq=+e.target.value;$('.tuner span').textContent=mhz(prefs8.freq)+' MHz';save8()}
@@ -743,7 +746,7 @@ function animate(now){
  const p=engine.page(),active=!view&&!native&&[2,3,15,16].includes(p);
  if(!active&&now-last<(route10.run&&view==='map'?60:500))return;
  const dt=Math.max(0,Math.min(1,(now-last)/1000));last=now;
- engine.update(dt);move10(dt);if(view==="gli")updateGauges();
+ engine.update(dt);move10(dt);if(view==="gli")updateGauges();updateJourney();
  if(active){draw();renderCount++}
 }
 document.addEventListener('visibilitychange',resetMeter);
@@ -889,7 +892,7 @@ function mediaAction(a,k){
  return true
 }
 const setupMenu=[['lang','Idioma','list'],['go:13','Cores da tela','tint'],['go:14','Inicialização','power'],['ac','Climatronic','clima'],['sound','Som','speaker'],['go:6','Ajustes do veículo','car'],create,['pages','Minhas páginas','house'],['prefs','Personalizar','edit']];
-const extraMenu=[['eco','Think Blue.','fuel'],['comfort','Conforto','clima'],['go:15','Cronômetro','flag'],['go:16','Tela Home','home'],['go:2','Viagem','fuel'],['go:3','Sport','sport'],['ac','Clima','clima'],['pages','Páginas','list'],['setup','Ajustes','sim']];
+const extraMenu=[['eco','Think Blue.','fuel'],['comfort','Conforto','clima'],['go:15','Cronômetro','flag'],['go:16','Tela Home','home'],['journeyVW','Viagem','fuel'],['go:3','Sport','sport'],['ac','Clima','clima'],['pages','Páginas','list'],['setup','Ajustes','sim']];
 function optionsGrid(list){return '<div class="grid">'+list.map(a=>btn(...a,'metal')).join('')+'</div>'}
 function panel(msg,details='',action=''){return '<div style="text-align:center;margin:54px 15px 24px;font-size:29px">'+msg+'</div><div class="sub">'+details+'</div><div class="line">'+action+'</div>'}
 function layers(){
@@ -903,10 +906,6 @@ function layers(){
  if(view==='queue')return mediaQueue();
  if(view==='phone')return phoneLayout();
  if(view==='about')return s+title('Sistema','setup')+panel('Visteon 6RF035187C · HW 557','Studio 1600 × 960 · QEMU 800 × 480',btn('lang','Idioma','list','metal'))+bar([home,['setup','Ajustes','sim']]);
- if(view==='eco'){
-    const v=engine.stat(0),l=engine.stat(1),score=Math.max(0,Math.round(100-l*.68-Math.max(0,v-90)*.45));
-    return s+title('Think Blue. Trainer.','extra')+'<div class="line" style="margin:31px auto;gap:68px"><div class="eco" style="--score:'+score+'%"><b>'+score+'<small>/100</small></b></div><div style="font-size:30px"><div>'+v+' km/h</div><div style="margin:12px 0 0">'+fmt(v/(.8+v*(.045+l*.0008*engine.factor())))+' km/l</div><div class="caption" style="margin-top:18px">Índice simulado</div></div></div>'+bar([home,['go:8','Simular','sim'],['go:2','Viagem','fuel'],['extra','Mais funções','list']])
- }
  if(view==='comfort')return s+title('Consumidores de conforto','extra')+'<div class="stack">'+[['ac','Climatronic',p.fan&&p.ac?'Ligado':'Desligado'],['ac','Ventilação',p.fan+' / 7'],['go:13','Cores da tela',(Number(sticky[2])+1)*10+'%']].map(a=>btn(a[0],t(a[1])+'<span>'+t(a[2])+' ›</span>')).join('')+'</div>'+bar([home,toClima,['go:13','Cores','tint'],['extra','Mais funções','list']]);
  return ''
 }
@@ -949,12 +948,14 @@ function routePanel10(){
  for(const y of [24,51,70,118,170,203,234,269,287,336])streets+='M0 '+y+'H800';
  const base='<path d="M-15 350L241 -20H307L51 350Z" fill="#394452"/><path d="M481 0H688L587 134H477Z" fill="#2e4c40"/><path d="M550 352L650 216L810 152" stroke="#274762" stroke-width="42"/><path d="'+streets+'" stroke="#171d25" stroke-width="9"/><path d="'+streets+'" stroke="#475363" stroke-width="5"/><path d="M-5 152L800 308M0 170H800M378 0V352" stroke="#77808b" stroke-width="9"/>';
  const points=points10.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(r.stop===i?10:5)+'" stroke="white" fill="'+(r.stop===i?'#de593d':'#46617c')+'" stroke-width="2"/>').join('');
- return topBar()+'<div class="tripMap"><svg viewBox="0 0 800 351"><g id="gMap">'+base+(r.block?'<path d="M226 170H378" stroke="#e87b34" stroke-width="15" stroke-dasharray="7 9"/>':'')+'<polyline points="'+line+'" stroke="#0f203e" stroke-width="15"/><polyline id="road10" points="'+line+'" stroke="#37a3f7" stroke-width="9"/>'+points+'<g id="self10"><circle r="16" stroke="#27426d" fill="white" stroke-width="3"/><path d="M-8 -8L12 0L-8 8L-4 0Z" fill="#1675d1"/></g></g></svg><div class="text"><b>'+t(dst)+'</b><br><span id="remaining10">'+km+' · '+min+'</span></div><div class="mapKey">'+btn('zoomIn','+','','metal','Ampliar mapa')+btn('zoomOut','−','','metal','Reduzir mapa')+'</div><div class="inset">Demonstração sem GPS</div></div>'+bar([home,['places','Destinos','list'],['navGo',r.run?'Pausar':r.km>=distance10()?'Recomeçar':r.km?'Continuar':'Iniciar rota','next',r.run?'on':''],['roads','Trânsito','car'],['plan','Rota','mode']])
+ return topBar()+'<div class="tripMap"><svg viewBox="0 0 800 351"><g id="gMap">'+base+(r.block?'<path d="M226 170H378" stroke="#e87b34" stroke-width="15" stroke-dasharray="7 9"/>':'')+'<polyline points="'+line+'" stroke="#0f203e" stroke-width="15"/><polyline id="road10" points="'+line+'" stroke="#37a3f7" stroke-width="9"/>'+points+'<g id="self10"><circle r="16" stroke="#27426d" fill="white" stroke-width="3"/><path d="M-8 -8L12 0L-8 8L-4 0Z" fill="#1675d1"/></g></g></svg><div class="text"><b>'+t(dst)+'</b><br><span id="remaining10">'+km+' · '+min+'</span></div><div class="mapKey">'+btn('zoomIn','+','','metal','Ampliar mapa')+btn('zoomOut','−','','metal','Reduzir mapa')+'</div><div class="inset">Demonstração sem GPS</div>'+compassPanel()+' </div>'+bar([home,['places','Destinos','list'],['navGo',r.run?'Pausar':r.km>=distance10()?'Recomeçar':r.km?'Continuar':'Iniciar rota','next',r.run?'on':''],['compassVW','Bússola','compassVW',compassOpen?'on':''],['roads','Trânsito','car'],['plan','Rota','mode']])
 }
 function sync10(){
  const p=$('#road10');if(!p)return;
  const r=route10,l=p.getTotalLength(),d=l*Math.min(1,r.km/distance10()),pos=p.getPointAtLength(d);
  const a=p.getPointAtLength(Math.max(0,d-.4)),b=p.getPointAtLength(Math.min(l,d+.4));
+ headingVW=(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI+450)%360;
+ const rose=$('.roseVW');if(rose)rose.style.setProperty('--bearing',headingVW+'deg');
  $('#self10').setAttribute('transform','translate('+pos.x+' '+pos.y+') rotate('+(Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI)+')');
  $('#gMap').setAttribute('transform','translate('+Math.max(800-800*r.zoom,Math.min(0,380-pos.x*r.zoom))+' '+Math.max(351-351*r.zoom,Math.min(0,194-pos.y*r.zoom))+') scale('+r.zoom+')');
  $('#remaining10').textContent=travel10().join(' · ')
@@ -990,10 +991,10 @@ function tripAction10(a,key){
 // Project each alpha-masked part into the reference Jetta camera. Values in 940 x 448.
 // [image cell, left, top, width, height, visibility]. Also used by the guest compiler.
 function assembly13(part){
- const tires=[[2,30,204,145,201,.63],[2,551,191,112,173,.58],[2,366,216,170,218,1],[2,785,209,123,179,1]];
- const discs=[[3,61,243,85,121,.69],[3,579,234,66,94,.67],[3,425,267,80,118,1],[3,827,251,60,96,1]];
- const engine=[0,130,116,209,192,1],trans=[1,254,181,153,133,1],battery=[4,306,144,99,75,1];
- if(part===6)return [...tires.slice(0,2),trans,engine,battery];
+ const tires=[[2,30,204,145,201,.63],[2,551,191,112,173,.58],[2,365,210,175,218,1],[2,788,196,121,180,1]];
+ const discs=[[3,61,243,85,121,.69],[3,579,234,66,94,.67],[3,425,267,80,118,1],[3,827,238,60,96,1]];
+ const engine=[0,171,123,174,158,1],trans=[1,277,181,133,121,1],battery=[4,306,141,88,65,1];
+ if(part===6)return [...tires,trans,engine,battery];
  return [[engine],[trans],tires,discs,[battery],[[5,144,227,170,91,1]]][part]
 }
 const catalog13=new Image(), cache13=new Map();
@@ -1035,7 +1036,7 @@ function paintAssembly13(){
  }
 }
 // Layouts for the Studio simulator. No device discovery, car access or diagnosis.
-const sheetPage={1:'health',3:'gli',16:'overview'};
+const sheetPage={1:'stateVW',3:'gli',16:'overview'};
 const sheetHints={gli:'Use as setas para trocar os instrumentos',app:'Prévia da conexão USB',health:'Simulação · Toque no carro para alternar o alerta',service:'Prazos simulados',overview:'Toque em um painel para abrir sua tela',balance:'Distribuição dianteira e traseira simulada',sound:'Som da mídia local'};
 Object.assign(pict,{
  house:'M2 11L12 3L22 11M5 9V21H10V14H14V21H19V9',
@@ -1080,10 +1081,10 @@ function topMenu12(){
  return topBar().replace('<span>','<button class="titleMenu" data-do="menu" aria-label="Menu">').replace('</span>','</button>')
 }
 function performance12(){
- return topMenu12()+'<div class="gaugeTitle">Monitor de desempenho</div><div class="cluster">'+prefs8.dials.map(dial12).join('')+'</div>'+edge12([['extra','Seleção','car'],['go:15','Sport','timer','on'],['go:8','Ajustes','gear']])
+ return topMenu12()+'<div class="gaugeTitle">Monitor de desempenho</div><div class="cluster">'+prefs8.dials.map(dial12).join('')+'</div>'+edge12([['carMenu','Seleção','selectVW'],['go:15','Sport','timer','on'],['go:8','Ajustes','gear']])
 }
 function projection12(){
- return topMenu12()+'<div class="appWelcome"><div>Bem-vindo ao App-Connect.</div><div>Conecte um dispositivo via USB.</div><div class="partners">'+btn('guide:0','<span>android<span style="color:#83a7bf">auto</span></span>')+btn('guide:1','<i class="appleBox">▶</i>Apple CarPlay')+btn('guide:2','MirrorLink<sup>®</sup>')+'</div></div>'+edge12([['guide:3','Ajuda','book'],['appSet','Ajustes','gear']])
+ return topMenu12()+'<div class="appWelcome"><div>Bem-vindo ao App-Connect.</div><div>Conecte um dispositivo via USB.</div><div class="partners">'+btn('guide:0','<span>android<span style="color:#83a7bf">auto</span></span>')+btn('guide:1','<i class="appleBox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4a9 9 0 1 0 8 0M12 1v5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="currentColor" stroke="none" d="M9 8v10l8-5z"/></svg></i>Apple CarPlay')+btn('guide:2','MirrorLink<sup>®</sup>')+'</div></div>'+edge12([['guide:3','Ajuda','book'],['appSet','Ajustes','gear']])
 }
 let guide=3;
 const systems=['Android Auto','Apple CarPlay','MirrorLink','App-Connect'];
@@ -1122,7 +1123,7 @@ function health12(){
  const k=selected12,warn=notices12.has(k);
  const side=components12.map(([n,ic],i)=>btn('part:'+i,'<span>'+n+'</span><i class="bullet '+(notices12.has(i)?'warn':'')+'"></i>',ic,i===k?'chosen':'')).join('');
  const reading=[fmt(measures12()[1],2)+' bar',(engine.stat(0)>0?'D'+Math.min(6,Math.max(1,Math.ceil(engine.stat(0)/17))):'P'),'2,3 / 2,2 bar',t('Inspeção dos freios'),'12,6 V',fmt(measures12()[0],0)+' °C'][k];
- return topBar()+title('Status do veículo','menu',btn('service','','next','','Manutenção'))+'<div class="health12"><div class="parts12">'+side+'</div><div class="carStatus">'+btn('demo',ghost12(k),'','ghostBtn','Alternar estado simulado')+'<div class="read12"><span class="'+(warn?'warn':'good')+'">'+icon(warn?'service':'check')+t(warn?'Atenção':'OK')+'</span>'+(k===0?'<small>EA888 Gen 3</small>':'')+'<span>'+reading+'</span>'+magnifier12()+'</div></div></div>'+bar([home,['go:4','Modos','mode'],care,['go:2','Viagem','fuel'],['go:3','Sport','sport'],['go:6','Ajustes','gear']])
+ return topMenu12()+title('Componentes','go:1',btn('service','','next','','Manutenção'))+'<div class="health12"><div class="parts12">'+side+'</div><div class="carStatus">'+btn('demo',ghost12(k),'','ghostBtn','Alternar estado simulado')+'<div class="read12"><span class="'+(warn?'warn':'good')+'">'+icon(warn?'service':'check')+t(warn?'Atenção':'OK')+'</span>'+(k===0?'<small>EA888 Gen 3</small>':'')+'<span>'+reading+'</span>'+magnifier12()+'</div></div></div>'+bar([['carMenu','Seleção','selectVW'],['go:4','Modos','mode'],care,['journeyVW','Viagem','fuel'],['go:3','Sport','sport'],['go:6','Ajustes','gear']])
 }
 function service12(){
  const checks=[['Troca de óleo','850 km','28 dias',5],['Inspeção dos freios','5.200 km','150 dias',3],['Revisão','7.300 km','215 dias',0],['Óleo do câmbio','23.000 km','540 dias',1]];
@@ -1210,5 +1211,6 @@ Object.assign(dict,{
  'Manutenção':['Service','Servicio'],'Atenção':['Attention','Atención'],'Freios':['Brakes','Frenos'],'Câmbio':['Transmission','Cambio'],'Bateria':['Battery','Batería'],'Rodas':['Wheels','Ruedas'],'Troca de óleo':['Oil service','Cambio de aceite'],'Óleo do câmbio':['Transmission oil','Aceite de caja'],'Inspeção dos freios':['Brake inspection','Inspección de frenos'],'dias':['days','días'],'Próxima revisão':['Next service','Próxima revisión'],'Revisão':['Service','Revisión'],'Simular alerta':['Simulate alert','Simular aviso'],'Simulação · Toque no carro para alternar o alerta':['Simulated · Select a component','Simulación · Toca un componente'],'Prazos simulados':['Simulated intervals','Intervalos simulados'],'Alternar estado simulado':['Toggle simulated warning','Alternar alerta simulada'],'Bem-vindo ao App-Connect.':['Welcome to App-Connect.','Bienvenido a App-Connect.'],'Conecte um dispositivo via USB.':['Please connect a device via USB.','Conecta un dispositivo mediante USB.'],'Ajuda':['Help','Ayuda'],'Prévia da conexão USB':['USB connection preview','Vista previa USB'],'Conecte o telefone Android por USB e confira as permissões no aparelho.':['Connect the Android phone via USB and review its permissions.','Conecta el teléfono Android por USB y revisa sus permisos.'],'Conecte o iPhone por USB e confirme o CarPlay no aparelho.':['Connect the iPhone via USB and confirm CarPlay on the phone.','Conecta el iPhone por USB y confirma CarPlay en el teléfono.'],'É necessário um telefone compatível com MirrorLink.':['A phone with MirrorLink support is required.','Se necesita un teléfono compatible con MirrorLink.'],'Use a porta USB de dados da central e um cabo compatível.':['Use the data USB port and a compatible cable.','Usa el puerto USB de datos y un cable compatible.'],'Esta prévia não projeta a tela do telefone.':['Phone projection is unavailable in this preview.','Esta vista previa no proyecta la pantalla del teléfono.'],'Graves – Médios – Agudos':['Bass – Mid – Treble','Graves – Medios – Agudos'],'Balanço / Fader':['Balance / Fader','Balance / Fader'],'Centralizar':['Center','Centrar'],'Som da mídia local':['Local media sound','Sonido multimedia local'],'Distribuição dianteira e traseira simulada':['Simulated front/rear distribution','Distribución delantera y trasera simulada'],'Use as setas para trocar os instrumentos':['Use arrows to switch gauges','Usa las flechas para cambiar los indicadores'],'Seleção':['Selection','Selección'],'Deslize ou toque na seta para ver mais':['Swipe or tap the arrow to see more','Desliza o toca la flecha para ver más'],'Toque em Home para ver os painéis':['Tap Home to display tiles','Toca Home para ver los paneles']
 });
 
+/* VEHICLE_JS */
 start().catch(e=>{console.error(e);$('#cover span').textContent='Abra o arquivo salvo no Safari ou Chrome atualizado para iniciar a simulação.'});
 </script></html>

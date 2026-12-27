@@ -31,11 +31,17 @@ API("press") int press(int x,int y){
  if(!active){active=1;radio=0;bShow(old);return 1+x/200+4*(y>=227)+8*(old==9);}
  return 0;
 }
+// Match the starting 2.8 km and the trip reset in bTouch.
+static double drivingSeconds=168;
+API("tripSeconds") double tripSeconds(void){return dist>0?drivingSeconds:0;}
 API("update") void update(double seconds){
- if(seconds>0&&seconds<60){last+=seconds;if(!paused){dist+=speed*seconds/3600;fuel+=fuel_rate()*seconds/3600;}}
+ if(seconds>0&&seconds<60){last+=seconds;if(!paused){if(dist==0 && fuel==0)drivingSeconds=0;drivingSeconds+=seconds;dist+=speed*seconds/3600;fuel+=fuel_rate()*seconds/3600;}}
  if(bpage==2||bpage==3||bpage==15||bpage==16)bDraw();
 }
 API("language") int language(int lang){if(lang>=0&&lang<=2){jLang=lang;bDraw();}return jLang;}
+API("tripDistance") double tripDistance(void){return dist;}
+API("tripFuel") double tripFuel(void){return fuel;}
+API("flow") double flow(void){return fuel_rate();}
 API("factor") double factor(void){return response_factor();}
 API("stat") int statValue(int n){
  switch(n){case 0:return speed;case 1:return load;case 2:return profile;case 3:return bstyle;case 4:return paused;case 5:return splash;case 6:return lapActive;case 7:return carColor;case 8:return 0;default:return 0;}

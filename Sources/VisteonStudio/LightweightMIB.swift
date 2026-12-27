@@ -60,7 +60,7 @@ private final class StudioPageStore: NSObject, WKScriptMessageHandler {
     }
 }
 enum MIB2PreviewFile {
-    static let expectedSHA256 = "bf45f72abf64795ea22857178fe9508ff0de9b5d270ae070bf03da809a85c3ba"
+    static let expectedSHA256 = "3c05629b70be453b3b1a394478a419862893882b053ff6c83e9236db956bf7df"
 
     static func page(url: URL, preferences: String, visual: String) throws -> String {
         let data = try Data(contentsOf: url)

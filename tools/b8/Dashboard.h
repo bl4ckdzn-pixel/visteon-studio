@@ -39,8 +39,8 @@ static void grad(int x,int y,int w,int h,int a,int b){
 #endif
  for(int j=0;j<h;j++)box(x,y+j,w,1,fade(a,b,j*255/h));
 }
-static void shine(int x,int y,int w,int strength){
- unsigned hue=accents[bstyle]; int half=w/2;
+static void shineColor(int x,int y,int w,int strength,unsigned hue){
+  int half=w/2;
  for(int i=-half;i<half;i++){
   int k=255-abs(i)*255/half; k=k*k/255;
   int xx=x+half+i;
@@ -52,6 +52,7 @@ static void shine(int x,int y,int w,int strength){
   if(k>140)alpha_px(xx,y,0xe4f6ff,(k-140)*2);
  }
 }
+static void shine(int x,int y,int w,int strength){shineColor(x,y,w,strength,accents[bstyle]);}
 static void bArrow(int x,int y,int dir){
  for(int i=-10;i<=10;i++)box(x+dir*(5-abs(i))-1,y+i,3,1,0xf4f4f4);
 }
@@ -89,7 +90,7 @@ static void bFooter(void){
  item(4,5,"Ajustes",b8_mini_gear,bpage==6||bpage==8);
 }
 static void bHome(void){
- grad(0,0,800,480,0x090a0e,0x020308);
+ grad(0,0,800,480,0x171821,0x080912);
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
  "Som","Viagem","Sport","Modos","Cores","Ajustes","Home","Configuração"};
  B8Sprite ico[]={b8_radio,b8_media,b8_net,b8_connect,b8_phone,b8_auto,b8_navigation,b8_traffic,
@@ -100,21 +101,26 @@ static void bHome(void){
  for(int i=0;i<8;i++){
   int cx=109+(i%4)*194,y=51+194*(i/4),j=i+8*(bpage==9);
   int x=cx-75;
-  grad(x,y,150,111,0x2e2e34,0x08090d);
+  grad(x,y,150,111,0x464752,0x191a24);
   for(int k=0;k<110;k++){
     int col=fade(0x77777d,0x313239,k*2);
     px(x,y+k,col);px(x+149,y+k,col);
   }
   box(x,y,150,1,0x78797e);
   sprite(ico[j],cx-35,y+25,0xfafafc);
-  box(x,y+109,150,3,accents[bstyle]);
-  shine(x+1,y+111,148,240);
+  // Function colors stay fixed when the driving profile changes.
+  static const unsigned colors[]={0xf14728,0xf14728,0x3980ea,0xf14728,
+      0x35bc8a,0xf2b438,0x3980ea,0x3980ea,
+      0xf14728,0xf2b438,0xf2b438,0xf2b438,0x91979e,0xf2b438,0x91979e,0x91979e};
+  box(x,y+109,150,3,colors[j]);
+  shineColor(x+1,y+111,148,222,colors[j]);
   vc(cx,y+119,labels[j],1,0xf9f9fa);
  }
- box(0,420,800,1,0x424448);
+
  for(int f=0;f<2;f++) {
    int selected=(f==(bpage==9));
-   box(365+f*40,448,30,selected?5:3,selected?accents[bstyle]:0x6b7078);
+   for(int u=-6;u<=6;u++)for(int v=-6;v<=6;v++)
+     if(u*u+v*v<=34)px(388+24*f+u,450+v,selected?0xffbf37:0x636571);
  }
   bArrow(bpage==9?40:760,450,bpage==9?-1:1);
 }

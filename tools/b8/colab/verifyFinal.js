@@ -2,7 +2,7 @@ async function verify(){
  function test(x,v){if(!x)throw new Error(v)}
  function page(p){test(engine.page()===p&&view==='', 'page '+p+' actual '+engine.page()+' '+view)}
  function tap(x,y){let r=canvas.getBoundingClientRect();press({clientX:r.left+(x+.5)*r.width/800,clientY:r.top+(y+.5)*r.height/480})}
- function click(k){const b=glass.querySelector('[data-do="'+k+'"]');test(b,'missing '+k+' in '+view);b.click()}
+ function click(k){const b=glass.querySelector('[data-do="'+k+'"]');test(b,'missing '+k+' in '+view);if(b instanceof SVGElement)b.dispatchEvent(new MouseEvent('click',{bubbles:true}));else b.click()}
  function layout(label){let bar=glass.querySelector('.bar')?.getBoundingClientRect();
  for(const n of glass.querySelectorAll('input,button')){
    if(bar&&!n.closest('.bar,.stack')&&n.getBoundingClientRect().bottom>bar.top+1)bad.push(label+' overlap '+n.dataset.do);
@@ -55,7 +55,16 @@ async function verify(){
  click('places');click('poi:1');click('navGo');move10(5000);test(!route10.run&&route10.km===distance10(),'arrival');click('plan');click('resetTrip');click('menu');
  tap(546,302);test(view==='map','mapMenu');click('menu');tap(683,325);test(view==='roads','trafficMenu');click('menu');
  
- tap(295,310);test(view==='health','vehicle');
+ tap(295,310);test(view==='stateVW'&&$('.frontVW'),'vehicle');
+ click('carMenu');test($('.selectorVW').children.length===6,'selection');
+ click('journeyVW');click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
+ click('journeyNext');test(journeyPage===0,'trip wrap');
+ click('carMenu');click('parkVW');click('sector:0');test(sensors[0]===1&&$('.roofVW'),'parking');
+ click('sector:0');click('sector:0');test(sensors[0]===0,'reset sector');
+ click('carMenu');click('offroadVW');click('nextVW:1');test(instruments[1]===2,'instrument');click('prevVW:1');
+ click('carMenu');click('eco');test($('.ecoRing'),'think blue');
+ click('menu');tap(546,302);click('compassVW');test($('.rearVW')&&$('.roseVW'),'compass');click('compassVW');
+ go(1);click('openHealth');test(view==='health','vehicle detail');click('part:0');
  test($('.axles12')&&$('.zone12')&&$('.read12').textContent.includes('EA888'),'chassis and engine');
  click('closeUp');test(closeUp12&&$('.ghost12').style.transform.includes('scale'),'zoom engine');
  click('demo');test(closeUp12&&$('.ghost12').dataset.state==='attention','change zoomed');click('demo');
@@ -112,7 +121,7 @@ async function verify(){
  test(restore(JSON.stringify(prefs8)).pages[0].title==='Jetta TSI','reload');click('listFM');click('freq:921');test(prefs8.freq===921,'list');
  for(const lang of [2,1,0]){
    language(lang);test(engine.language(-1)===lang,'language');
-   for(const v of ['health','service','overview','gli','appSet','guide','balance','volume','queue','map','roads','online','places','plan','about','ac','fm','prefs','setup','extra','pages','custom','sound','comfort','media','phone','app','eco','lang','new']){show(v);layout(v+lang)}
+   for(const v of ['stateVW','journeyVW','offroadVW','parkVW','health','service','overview','gli','appSet','guide','balance','volume','queue','map','roads','online','places','plan','about','ac','fm','prefs','setup','extra','pages','custom','sound','comfort','media','phone','app','eco','lang','new']){show(v);layout(v+lang)}
  }
  show('fm');click('manual');layout('tuner');click('yesFM');click('listFM');layout('stations');show('custom');click('edit');click('remove');layout('delete');click('cancelRemove');
  show('media');click('repeat');test(repeatOne&&!shuffle,'repeat');click('shuffle');test(!repeatOne&&shuffle,'shuffle');click('queue');test(view==='queue','queue');click('media');

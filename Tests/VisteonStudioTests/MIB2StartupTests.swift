@@ -62,6 +62,8 @@ final class MIB2StartupTests: XCTestCase {
                 (() => {
                     const r=canvas.getBoundingClientRect();
                     canvas.dispatchEvent(new MouseEvent('click',{clientX:r.left+r.width*0.37,clientY:r.top+r.height*0.64}));
+                    if (view !== 'stateVW' || !document.querySelector('.frontVW')) return false;
+                    document.querySelector('[data-do="openHealth"]').click();
                     return view === 'health' && !glass.hidden && document.querySelectorAll('.parts12 button').length === 6 && !!document.querySelector('.zone12')
                 })()
                 """) as? Bool
