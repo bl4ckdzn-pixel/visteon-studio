@@ -13,7 +13,7 @@ Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.htm
 - Em **Navegação → Bússola**, a vista traseira do Jetta acompanha a direção da rota simulada. O mesmo botão fecha a bússola.
 - Em **Ajustes → Climatronic**, ajuste as zonas entre 17 e 26 °C. Os extremos aparecem como LOW e HIGH. Os botões de saída alternam entre frente, pés e para-brisa.
 
-A [publicação da GHF Garage](https://www.instagram.com/p/CtcQ6qLOspN/) orientou o desenho. As vistas do Jetta preto com teto solar e interior bege são ilustrações geradas para o simulador com base no veículo do projeto. As leituras, os sensores, a rota e os alertas são simulados. A tela App-Connect demonstra a interface e não conecta um telefone por USB.
+A [publicação da GHF Garage](https://www.instagram.com/p/CtcQ6qLOspN/) orientou o desenho. As vistas do Jetta preto com teto solar e interior bege são ilustrações geradas para o simulador com base no veículo do projeto. A vista transparente é esquemática. As posições das peças são aproximadas e não servem como guia de reparo. As leituras, os sensores, a rota e os alertas são simulados. A tela App-Connect demonstra a interface e não conecta um telefone por USB.
 
 Para montar a versão MIB2 no macOS com o Swift instalado, execute `./make-mib2.sh` e depois `open "dist/Visteon Studio MIB2.app"`. O script verifica a integridade do HTML antes de empacotá-lo.
 

@@ -20,11 +20,12 @@
 .frontVW,.sideVW,.roofVW,.rearVW{display:block;background-image:var(--views);background-repeat:no-repeat;filter:drop-shadow(0 7px 5px #0008)}
 .frontVW{width:100%;aspect-ratio:810/390;background-size:206.30% 241.28%;background-position:0 4%}
 #glass .driveVW{height:calc(100% - 104px);position:relative}
-#glass .metricsVW{height:55%;font-size:30px;display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;text-align:center;line-height:1.5}
+#glass .metricsVW{height:44%;font-size:30px;display:grid;grid-template-columns:1fr 1.3fr 1fr;align-items:center;text-align:center;line-height:1.5}
 #glass .metricsVW>div:not(:nth-child(2)) span{display:block}
 #glass .roadVW{position:absolute;bottom:9%;width:100%;padding:0 41px 9px;display:flex;gap:15px;align-items:center;justify-content:end;font-size:29px;border-bottom:2px solid #90939f}
+.at-rest .sideVW{width:440px}
 .roadVW:before{content:'';position:absolute;inset:100% 0 auto;height:24px;background:linear-gradient(#333648,#5c6071);border-bottom:2px solid #999ca9}
-.sideVW{position:absolute;bottom:-4px;left:20%;width:247px;aspect-ratio:810/300;background-size:206.30% 313.67%;background-position:98.9% 11.5%}
+.sideVW{position:absolute;bottom:-4px;left:13%;width:392px;aspect-ratio:810/300;background-size:206.30% 313.67%;background-position:98.9% 11.5%}
 #glass .ecoVW,#glass .offroadVW,#glass .parkingVW{height:calc(100% - 91px);display:flex;align-items:center;justify-content:space-evenly}
 .ecoRing,.efficiencyVW{border-radius:50%;width:217px;height:217px;display:grid;place-content:center;text-align:center;font-size:48px;background:radial-gradient(#262934,#080910 66%);border:4px solid #42acf5;box-shadow:0 0 0 3px #d4d6df,0 0 0 6px #656771,inset 0 0 16px #339de899;gap:10px}
 .ecoRing small{color:white;font:20px VWStudio}
@@ -58,12 +59,11 @@
 #glass .read12{background:#070810bb}
 #glass .bar .airVW svg{transform:none}
 #glass .tripMap:has(.compassVW) .text{left:333px;max-width:370px}
-#glass .ghost12 .car12,#glass .ghost12:after{background-image:var(--views);background-size:206.30% 241.28%;background-position:0 4%}
-#glass .ghost12 .car12{opacity:.31;filter:grayscale(.5)}
-#glass .ghost12:after{opacity:.31;filter:contrast(1.2) grayscale(.6)}
-#glass .ghost12 .axles12{opacity:.39}
-#glass .ghost12 .zone12{opacity:.86}
-#glass .ghost12 .zone12 canvas{filter:drop-shadow(0 1px 1px #0003)}
+#glass .ghost12 .car12{background:var(--inspection) center/100% 100% no-repeat;opacity:.76;filter:grayscale(1) contrast(1.18) brightness(.89)}
+#glass .ghost12:after{content:none}
+#glass .ghost12 .zone12{opacity:.97}
+#glass .ghost12 .zone12 canvas{filter:none}
+#glass .ghost12[data-part="2"] .zone12,#glass .ghost12[data-part="3"] .zone12{opacity:.82}
 #glass .statusVW:has(+.dismissVW) .summaryVW{visibility:hidden}
 #glass .bar.split12 .on{box-shadow:inset 0 3px var(--hue)}
 .roseVW{transform:rotate(calc(-1 * var(--bearing)))}

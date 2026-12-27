@@ -57,7 +57,11 @@ async function verify(){
  
  tap(295,310);test(view==='stateVW'&&$('.frontVW'),'vehicle');
  click('carMenu');test($('.selectorVW').children.length===6,'selection');
- click('journeyVW');click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
+ click('journeyVW');
+ const profile=$('.sideVW').getBoundingClientRect();
+ test(profile.width/screenBox.getBoundingClientRect().width>.47,'large trip profile');
+ test(profile.top>$('.metricsVW').getBoundingClientRect().bottom-8&&profile.right<$('[data-reading="5"]').getBoundingClientRect().left,'profile clearance');
+ click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
  click('journeyNext');test(journeyPage===0,'trip wrap');
  click('carMenu');click('parkVW');click('sector:0');test(sensors[0]===1&&$('.roofVW'),'parking');
  click('sector:0');click('sector:0');test(sensors[0]===0,'reset sector');
@@ -72,6 +76,11 @@ async function verify(){
  click('closeUp');click('part:1');test(!closeUp12,'reset zoom');
  
  for(let k=0;k<6;k++){click('part:'+k);test(selected12===k&&$('.zone12')&&$('.zone12').querySelectorAll('canvas[data-cell]').length===(k===2||k===3?4:1),'component '+k);
+ if(regions[k]){
+   const [x,y,w,h]=regions[k],body=$('.car12').getBoundingClientRect(),layer=$('.zone12 canvas').getBoundingClientRect();
+   test(Math.abs(layer.left-body.left-body.width*x/1815)<1&&Math.abs(layer.top-body.top-body.height*y/866)<1,'part registration '+k);
+   test(Math.abs(layer.width-body.width*w/1815)<1&&Math.abs(layer.height-body.height*h/866)<1,'part size '+k);
+ }
  const stamp=$('.zone12').outerHTML;
  const material=()=>{const a=$('.zone12 canvas').getContext('2d').getImageData(0,0,512,512).data;
  let r=0,g=0,pixels=0;

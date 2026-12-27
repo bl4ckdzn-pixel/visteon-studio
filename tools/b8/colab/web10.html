@@ -418,7 +418,7 @@ function press(e){
 canvas.onclick=press;img.onclick=press;$('#exit').onclick=()=>go(-1);
 document.addEventListener('keydown',e=>{if(e.target?.tagName==='INPUT')return;if(e.key==='Escape'&&selectionOpen)return action('carMenu');if(e.key==='Escape')go(document.body.classList.contains('full')?-1:0);if(e.key.toLowerCase()==='m')go(0)});
 async function start(){
- await Promise.all([sheet.decode(),cutout.decode(),catalog13.decode(),document.fonts.load('26px VWStudio').catch(()=>[])]);
+ await Promise.all([sheet.decode(),cutout.decode(),inspection.decode(),catalog13.decode(),document.fonts.load('26px VWStudio').catch(()=>[])]);
  paths.splice(0,paths.length,pict.home,pict.house,pict.radio,pict.car,pict.sport,pict.mode,pict.connect,pict.speaker,pict.gear,paths[7]);
  const gz=Uint8Array.from(atob(bytes),x=>x.charCodeAt(0));
  const raw=new Uint8Array(await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -997,6 +997,13 @@ function assembly13(part){
  if(part===6)return [...tires,trans,engine,battery];
  return [[engine],[trans],tires,discs,[battery],[[5,144,227,170,91,1]]][part]
 }
+// The inspection render encodes the engine, gearbox and battery in separate
+// color channels. Sample the exact same projection as the transparent body.
+// [left, top, width, height, dominant channel] in the 1815 x 866 source.
+const inspection=new Image();
+inspection.src='data:image/png;base64,__INSPECTION__';
+glass.style.setProperty('--inspection','url('+inspection.src+')');
+const regions={0:[266,374,351,329,1],1:[484,563,209,140,2],4:[604,382,135,121,0]};
 const catalog13=new Image(), cache13=new Map();
 catalog13.src='data:image/webp;base64,__EA888__';
 // Material response retains dark belt grooves, texture and silver specular reflections.
@@ -1009,7 +1016,9 @@ function film13(cell,variant){
  if(cache13.has(key))return cache13.get(key);
  const plate=document.createElement('canvas');plate.width=plate.height=512;
  const pen=plate.getContext('2d',{willReadFrequently:true});
- pen.drawImage(catalog13,cell%3*512,Math.floor(cell/3)*512,512,512,0,0,512,512);
+ const region=regions[cell];
+ if(region)pen.drawImage(inspection,...region.slice(0,4),0,0,512,512);
+ else pen.drawImage(catalog13,cell%3*512,Math.floor(cell/3)*512,512,512,0,0,512,512);
  if(variant!==2){
    const stops=tones13[variant],lut=new Uint8ClampedArray(768);
    for(let l=0;l<256;l++){
@@ -1018,16 +1027,35 @@ function film13(cell,variant){
    }
    const rgba=pen.getImageData(0,0,512,512),a=rgba.data;
    for(let j=0;j<a.length;j+=4){
-     const m=a[j]*3;a[j]=lut[m];a[j+1]=lut[m+1];a[j+2]=lut[m+2]
+     let value=a[j];
+     if(region){
+       const channel=region[4];
+       const peak=a[j+channel];
+       const contrast=peak-Math.max(a[j+(channel+1)%3],a[j+(channel+2)%3]);
+       // Preserve grille, headlamp and suspension occlusion in the foreground.
+       a[j+3]*=Math.max(0,Math.min(1,(contrast-5)/30));
+       value=Math.min(255,Math.round(peak*1.06));
+     }
+     const m=value*3;a[j]=lut[m];a[j+1]=lut[m+1];a[j+2]=lut[m+2]
    }
    pen.putImageData(rgba,0,0)
  }
  cache13.set(key,plate);return plate
 }
+function inspectionLayers(part){
+ if(regions[part]){
+   const [x,y,w,h]=regions[part];
+   return [[part,x*940/1815,y*448/866,w*940/1815,h*448/866,1]];
+ }
+ if(part===6)return [];
+ if(part===2)return [[2,48,228,126,185,.45],[2,551,178,109,167,.4],[2,365,257,162,198,1],[2,776,186,125,179,1]];
+ if(part===3)return [[3,80,266,75,109,.58],[3,582,217,59,85,.55],[3,424,303,80,118,1],[3,818,226,67,101,1]];
+ return [[5,155,295,112,61,1]];
+}
 function partArt12(part,alert=false){
  const variant=part===6?2:alert?1:0;
  return '<span aria-hidden="true" class="'+(part===6?'axles12':'zone12')+'" data-film="'+variant+'">'+
-   assembly13(part).map(([cell,x,y,w,h,opacity])=>'<canvas width="512" height="512" data-cell="'+cell+'" style="left:'+x/9.4+'%;top:'+y/4.48+'%;width:'+w/9.4+'%;height:'+h/4.48+'%;opacity:'+opacity+'"></canvas>').join('')+'</span>'
+   inspectionLayers(part).map(([cell,x,y,w,h,opacity])=>'<canvas width="512" height="512" data-cell="'+cell+'" style="left:'+x/9.4+'%;top:'+y/4.48+'%;width:'+w/9.4+'%;height:'+h/4.48+'%;opacity:'+opacity+'"></canvas>').join('')+'</span>'
 }
 function paintAssembly13(){
  for(const layer of glass.querySelectorAll('canvas[data-cell]')){
@@ -1102,7 +1130,7 @@ const components12=[
 let selected12=0,attention12=5;
 const notices12=new Set([5]);
 const underframe12=partArt12(6);
-const partFocus12=[[.25,.47,1.99],[.35,.56,2.25],[.481,.72,1.82],[.485,.72,2.35],[.38,.40,3.3],[.24,.6,2.2]];
+const partFocus12=[[.24,.616,2.05],[.32,.72,2.55],[.49,.76,1.74],[.493,.78,2.2],[.37,.51,3.3],[.226,.726,2.55]];
 let closeUp12=false;
 Object.assign(pict,{inspectIn:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M6 10h8M10 6v8',inspectOut:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M6 10h8'});
 Object.assign(dict,{'Ver o Jetta inteiro':['Show full Jetta','Ver el Jetta completo'],'Ampliar peça':['Enlarge part','Ampliar pieza']});
