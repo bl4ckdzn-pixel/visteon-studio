@@ -70,7 +70,7 @@ final class PassatB8Tests: XCTestCase {
         e.refreshSeconds = 0.55
         e.vipPort = 4478
         e.firmwareTar = ProcessInfo.processInfo.environment["VS_B8_IMAGE"] ?? URL(fileURLWithPath:e.forkDir).deletingLastPathComponent()
-            .appendingPathComponent("variants/5532-passat-b8-UI13-TSI-BR10-QEMU-APENAS.tar").path
+            .appendingPathComponent("variants/5532-passat-b8-UI14-JETTA-BR10-QEMU-APENAS.tar").path
         // Reproduce a slow launch (e.g. macOS file access dialog) without
         // changing the actual runner or granting any system permissions.
         let originalFork = e.forkDir
@@ -102,7 +102,7 @@ final class PassatB8Tests: XCTestCase {
         let initialDir = try XCTUnwrap(e.logFile).deletingLastPathComponent()
         var dir: URL { e.logFile?.deletingLastPathComponent() ?? initialDir }
         let out = URL(fileURLWithPath:e.forkDir).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent(ProcessInfo.processInfo.environment["VS_ART"] == "1" ? "docs/b8-lab/br11/guest" : delayed ? "docs/b8-lab/qemu10-delayed" : (ProcessInfo.processInfo.environment["VS_B8_SHORT"] == "1" ? "docs/b8-lab/qemu10-startup" : "docs/b8-lab/qemu10"))
+            .appendingPathComponent(ProcessInfo.processInfo.environment["VS_ART"] == "1" ? "docs/b8-lab/br11/guest" : delayed ? "docs/b8-lab/qemu10-delayed" : (ProcessInfo.processInfo.environment["VS_B8_SHORT"] == "1" ? "docs/b8-lab/qemu10-startup" : "docs/b8-lab/qemu14"))
         try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
         func wait(_ label:String, page:Int? = nil, native:Int? = nil, maxTime:Double=18) async throws {
             let limit = Date().addingTimeInterval(maxTime)
@@ -159,6 +159,16 @@ final class PassatB8Tests: XCTestCase {
             try await tap(200,438,"ea-return",1)
             return
         }
+        try await tap(735,450,"tema-atalhos",9)
+        try await tap(104,315,"tema-cores",13)
+        try await tap(445,34,"tema-paleta",13)
+        try await tap(492,281,"tema-azul",13)
+        try await tap(58,436,"tema-menu",0)
+        try await tap(735,450,"tema-voltar",9)
+        try await tap(104,315,"tema-ajustes",13)
+        try await tap(445,34,"tema-opcoes",13)
+        try await tap(169,109,"tema-colorido",13)
+        try await tap(58,436,"tema-padrao",0)
         try await tap(736,450,"segunda",9)
         try await tap(310,330,"ajustes-painel",22)
         try await tap(144,146,"clima",18)
@@ -255,7 +265,7 @@ final class PassatB8Tests: XCTestCase {
         try await tap(650,315,"08-individual",5)
         try await tap(469,151,"09-motor",5)
         try await tap(390,431,"10-viagem",2)
-        try await tap(112,344,"11-zerar",2)
+        try await tap(646,305,"11-zerar",2)
         try await tap(556,423,"12-painel",3)
         try await tap(129,218,"13-alternar",3)
         try await tap(713,429,"14-ajustes",6)

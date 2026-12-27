@@ -1,5 +1,6 @@
 /* Discover Media, 800 × 480 logical grid. Each view uses a region of JettaViews.png. */
-#glass.carVW{--hue:#e6ad3f;background:radial-gradient(ellipse at 50% 76%,#222534,#0b0c14 78%)}
+body:not(.singleVW) #glass.carVW{--hue:#e6ad3f}
+#glass.carVW{background:radial-gradient(ellipse at 50% 76%,#222534,#0b0c14 78%)}
 #glass.carVW .top{background:linear-gradient(#21222a,#0c0d15);border-bottom-color:#787984}
 #glass.carVW .top time:before{display:none}
 #glass.carVW .bar{background:linear-gradient(#141521,#090a10);box-shadow:none}

@@ -3,6 +3,12 @@ static int jLang;
 static const char *jText(const char*text){
  if(!jLang||!*text||(*text>='0'&&*text<='9'))return text;
  static const char*const words[][3]={
+{"Estado do veículo","Vehicle status","Estado del vehículo"},
+{"Desde a partida","Since start","Desde la salida"},
+{"Instantâneo","Current","Instantáneo"},
+{"Tema do menu","Menu theme","Tema del menú"},
+{"Colorido","Multicolor","Multicolor"},
+{"Cor única","Single color","Un solo color"},
 {"Óleo","Oil","Aceite"},
 {"Bateria","Battery","Batería"},
 {"Motor","Engine","Motor"},
@@ -122,6 +128,12 @@ static const char *jText(const char*text){
 {"Zerar","Reset","Reiniciar"},
 {"Zerar viagem","Reset trip","Reiniciar viaje"},
 {"Água","Coolant","Agua"},
+{"Estado do veículo","Vehicle status","Estado del vehículo"},
+{"Desde a partida","Since start","Desde la salida"},
+{"Instantâneo","Current","Instantáneo"},
+{"Tema do menu","Menu theme","Tema del menú"},
+{"Colorido","Multicolor","Multicolor"},
+{"Cor única","Single color","Un solo color"},
 {"Óleo","Oil","Aceite"},
 {"Minha página","My page","Mi página"},
 {"Idioma","Language","Idioma"},

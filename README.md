@@ -1,5 +1,9 @@
 # Visteon Studio
 
+> **Jetta · Visteon 6RF035187C · HW 557 · SW original informado 5516.** A 5532 é a base de laboratório. Ainda falta confirmar a unidade e validar uma cópia restaurável. Nenhum arquivo desta versão está pronto para instalar no carro.
+
+[Firmware e histórico](docs/HISTORICO-MIB2.md) · [Testes por função](docs/VALIDACAO-MIB2.md) · [Inventário](docs/INVENTARIO.md)
+
 Aplicativo para macOS (Apple Silicon) que analisa firmware, projeta interfaces e simula a multimídia Visteon MIB2 STD+ PQ, peça 6RF035187C.
 
 **O aplicativo não grava na central e não gera pacotes instaláveis.** Todos os dados do simulador são simulados e aparecem marcados assim.
@@ -8,6 +12,7 @@ Aplicativo para macOS (Apple Silicon) que analisa firmware, projeta interfaces e
 
 Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.html) no navegador para usar o simulador local. O [guia BR7](docs/MIB2-JETTA-BR7.md) descreve a versão anterior.
 
+- Em **Ajustes → Cores da tela → Tema do menu**, mantenha o padrão colorido ou escolha uma cor entre 24 tons.
 - Em **Veículo**, toque no Jetta ou em **Detalhes** para inspecionar motor, câmbio, rodas, freios, bateria e óleo. Toque no carro na tela de componentes para alternar o aviso da peça selecionada. A lupa amplia a região.
 - Em **Veículo → Seleção**, escolha Offroad, Dados da viagem, Treino Think Blue, Estado do veículo, Monitor de desempenho ou ParkPilot. Os setores do ParkPilot alternam entre livre, amarelo e vermelho. **Limpar** reinicia todos.
 - Em **Navegação → Bússola**, a vista traseira do Jetta acompanha a direção da rota simulada. O mesmo botão fecha a bússola.

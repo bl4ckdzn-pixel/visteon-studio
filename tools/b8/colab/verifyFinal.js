@@ -94,6 +94,9 @@ async function verify(){
  for(let i=0;i<5;i++){tap(94+147*i,158);test(engine.stat(2)===i,'mode '+i)}
  tap(614,321);page(5);tap(160,127);tap(67,421);page(0);
  tap(740,453);page(9);tap(101,320);page(13);
+ test(engine.menuTone()===-1,'default theme');tap(440,32);test(engine.choosingTone(),'theme picker');
+ for(let i=0;i<24;i++){tap(52+63*(i%12),280+61*Math.floor(i/12));test(engine.menuTone()===i&&restore(JSON.stringify(prefs8)).menuTone===i,'tone '+i)}
+ tap(50,435);page(0);go(13);tap(440,32);tap(150,105);test(engine.menuTone()===-1,'reset theme');tap(50,435);go(13);
  for(const [i,k] of [4,1,3,8,2,5,9,0,6,7].entries()){tap(108+63*i,347);test(engine.stat(3)===k,'hue '+i)}
  tap(610,176);test(sticky[2]==='4','brightness');let a0=getComputedStyle(document.documentElement).getPropertyValue('--hue');
  tap(751,178);test(sticky[2]==='9'&&a0!==getComputedStyle(document.documentElement).getPropertyValue('--hue'),'display intensity');

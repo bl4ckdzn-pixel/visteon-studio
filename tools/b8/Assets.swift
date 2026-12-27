@@ -8,6 +8,10 @@ var symbols = "// Images from the locally supplied PQ P0478T resource pack.\n"
 func sprite(_ name:String,_ id:Int,_ width:Int,_ height:Int,_ skin:Int=1,trim:Bool=false,srcURL:URL?=nil) {
     let f=srcURL ?? root.appendingPathComponent(String(format:"emulator/mib-reference/skin%d-images-reference-png/%05d.png",skin,id))
     guard let src=CGImageSourceCreateWithURL(f as CFURL,nil), var img=CGImageSourceCreateImageAtIndex(src,0,nil) else {fatalError(f.path)}
+    if f.lastPathComponent == "JettaViews.png" {
+        let region = name=="side" ? CGRect(x:850,y:73,width:810,height:300) : CGRect(x:0,y:16,width:810,height:390)
+        img=img.cropping(to:region)!
+    }
     if f.lastPathComponent == "glyphs.png" {
         img=img.cropping(to:CGRect(x:(id%5)*280,y:(id/5)*228,width:280,height:228))!
     }
@@ -46,7 +50,7 @@ func sprite(_ name:String,_ id:Int,_ width:Int,_ height:Int,_ skin:Int=1,trim:Bo
 }
 let art11=root.appendingPathComponent("tools/b8/Art11")
 let icons=art11.appendingPathComponent("glyphs.png")
-let bodywork=art11.appendingPathComponent("jetta.webp")
+let bodywork=root.appendingPathComponent("tools/b8/colab/JettaViews.png")
 for (id,name) in ["radio", "media", "net", "connect", "phone", "auto", "navigation", "traffic", "sound", "journey", "performance", "sport", "lighting", "welcome", "instruments", "setup", "eco", "comfort", "normal", "individual"].enumerated() {
     sprite(name,id,70,57,srcURL:icons)
 }
@@ -55,7 +59,8 @@ sprite("tile",1671,188,162)
 sprite("shine",1670,188,162)
 let jetta=root.appendingPathComponent("tools/b8/colab/Jetta65.jpg")
 sprite("sedan",0,468,278,srcURL:bodywork)
-sprite("silver",0,468,278,srcURL:bodywork)
+sprite("inspection",0,468,223,srcURL:root.appendingPathComponent("tools/b8/colab/JettaInspection.png"))
+sprite("side",0,392,145,srcURL:bodywork)
 sprite("scale",1751,250,250)
 sprite("redscale",1750,250,250)
 sprite("ring",1745,220,220)

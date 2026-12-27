@@ -5,9 +5,15 @@ typedef struct { unsigned offset; int w,h; } B8Sprite;
 static uint8_t *art;
 static int bpage, bstyle, option, individual[3]={2,2,2}, dialset[3]={1,0,2}, carColor;
 static const char *modes[]={"Eco","Comfort","Normal","Sport","Individual"};
-static const char *bnames[]={"Menu","Status do veículo","Dados de viagem","Monitor de desempenho","Modo de condução","Individual","Ajustes do veículo","Instrumentos","Simulador","Menu","Car-Net","Navegação","Trânsito","Cores da tela","Tela de inicialização","Laptimer","Home","Abertura"};
+static const char *bnames[]={"Menu","Estado do veículo","Desde a partida","Monitor de desempenho","Modo de condução","Individual","Ajustes do veículo","Instrumentos","Simulador","Menu","Car-Net","Navegação","Trânsito","Cores da tela","Tela de inicialização","Laptimer","Home","Abertura"};
 static const uint32_t vivid[]={0x00a6ff,0xff1837,0x00ff68,0xff6700,0xffffff,0x00ffe1,0xa641ff,0xff159d,0xffd000,0x00daff};
 static uint32_t accents[10];
+// -1 keeps the per-function palette. The choice is independent of the drive mode.
+static int menuTone=-1, choosingTone;
+static const uint32_t tones[24]={
+ 0xff3032,0xff6725,0xffac23,0xffd544,0x82d647,0x21c67e,0x12c4cb,0x249bed,0x4762ee,0x9654ff,0xe53796,0xf2f4ff,
+ 0xb90e23,0xc53b13,0xc37a14,0xc39728,0x4e9e23,0x048e58,0x018388,0x0069ba,0x3546bb,0x6937b8,0xb51c66,0x9da6b5
+};
 #ifdef STUDIO_HD
 #include "StudioHD.h"
 #endif
@@ -90,7 +96,7 @@ static void bFooter(void){
  item(4,5,"Ajustes",b8_mini_gear,bpage==6||bpage==8);
 }
 static void bHome(void){
- grad(0,0,800,480,0x171821,0x080912);
+ grad(0,0,800,480,0x080809,0x000000);
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
  "Som","Viagem","Sport","Modos","Cores","Ajustes","Home","Configuração"};
  B8Sprite ico[]={b8_radio,b8_media,b8_net,b8_connect,b8_phone,b8_auto,b8_navigation,b8_traffic,
@@ -101,7 +107,7 @@ static void bHome(void){
  for(int i=0;i<8;i++){
   int cx=109+(i%4)*194,y=51+194*(i/4),j=i+8*(bpage==9);
   int x=cx-75;
-  grad(x,y,150,111,0x464752,0x191a24);
+  grad(x,y,150,111,0x38383b,0x0c0c0e);
   for(int k=0;k<110;k++){
     int col=fade(0x77777d,0x313239,k*2);
     px(x,y+k,col);px(x+149,y+k,col);
@@ -112,15 +118,16 @@ static void bHome(void){
   static const unsigned colors[]={0xf14728,0xf14728,0x3980ea,0xf14728,
       0x35bc8a,0xf2b438,0x3980ea,0x3980ea,
       0xf14728,0xf2b438,0xf2b438,0xf2b438,0x91979e,0xf2b438,0x91979e,0x91979e};
-  box(x,y+109,150,3,colors[j]);
-  shineColor(x+1,y+111,148,222,colors[j]);
+  unsigned hue=fade(0,menuTone<0?colors[j]:tones[menuTone],102+brightness*17);
+  box(x,y+109,150,3,hue);
+  shineColor(x+1,y+111,148,222,hue);
   vc(cx,y+119,labels[j],1,0xf9f9fa);
  }
 
  for(int f=0;f<2;f++) {
    int selected=(f==(bpage==9));
    for(int u=-6;u<=6;u++)for(int v=-6;v<=6;v++)
-     if(u*u+v*v<=34)px(388+24*f+u,450+v,selected?0xffbf37:0x636571);
+     if(u*u+v*v<=34)px(388+24*f+u,450+v,selected?(menuTone<0?0xffbf37:tones[menuTone]):0x636365);
  }
   bArrow(bpage==9?40:760,450,bpage==9?-1:1);
 }
@@ -188,7 +195,7 @@ static void transparentCar(int x,int y,int part){
  const unsigned char*data=inspectionParts[part];
  const unsigned char*metal=inspectionParts[6];
  unsigned remain=metal[0],vMetal=metal[1];metal+=2;
- const unsigned char*body=art+b8_sedan.offset+468u*27u*4u;
+ const unsigned char*body=art+b8_inspection.offset;
  const int warn=(alerts12>>part)&1;
  static const uint32_t finish[2][6]={
    {0x051310,0x076335,0x20b95a,0x61da8d,0xb3f4cc,0xf1fff8},
@@ -208,9 +215,17 @@ static void transparentCar(int x,int y,int part){
      if(remain)remain--;
      if(xx<0||xx>=800||yy<0||yy>=480)continue;
      const unsigned luma=(body[0]+2u*body[1]+body[2])>>2;
-     if(body[3])alpha_px(xx,yy,0x010101u*(luma>115?255:50+luma*7/4),body[3]*48/100);
-     if(ghost)alpha_px(xx,yy,0x010101u*(30+(ghost&15)*15),(ghost>>4)*4);
-     if(v)alpha_px(xx,yy,tone[v&15],(v>>4)*17);
+     if(body[3])alpha_px(xx,yy,0x010101u*luma,body[3]*3/4);
+     if(part==0||part==1||part==4){
+       const int channel=part==0?1:part==1?2:0;
+       int peak=body[channel],a=body[(channel+1)%3],b=body[(channel+2)%3];
+       int delta=peak-(a>b?a:b);
+       if(n%468<195&&n/468>90&&n/468<185&&delta>5)
+         alpha_px(xx,yy,tone[peak/16],delta>35?245:(delta-5)*8);
+     }else{
+       if(ghost)alpha_px(xx,yy,0x010101u*(30+(ghost&15)*15),(ghost>>4)*3);
+       if(v)alpha_px(xx,yy,tone[v&15],(v>>4)*17);
+     }
    }
  }
 #endif
@@ -277,7 +292,7 @@ static void bDraw(void){
 
  top();char a[40],b[40],c[40],d[40];
  if(bpage==1){
-   transparentCar(283,109,0);
+   sprite(b8_sedan,283,109,-1);
    vt(82,193,"Jetta TSI  MK6.5",0,0xe0e2e5);
    if(!(alerts12&1)){
    for(int i=0;i<7;i++)box(40+i,136+i,3,3,0x16ec73);
@@ -292,17 +307,14 @@ static void bDraw(void){
  }else if(bpage==2){
    double flow=fuel_rate();
    bNum(a,40,dist,2);bNum(b,40,flow>0?speed/flow:0,1);bNum(c,40,fuel>0?dist/fuel:0,1);bNum(d,40,fuel,2);
-   const char*labels[]={"Distância","Consumo instantâneo","Velocidade","Consumo médio"};
-   const char*vals[]={a,b,NULL,c};const char*units[]={"km","km/l","km/h","km/l"};
-   char speedbuf[24];snprintf(speedbuf,24,"%d",speed);vals[2]=speedbuf;
-   for(int i=0;i<4;i++){
-      int x=53+(i%2)*398,y=115+(i/2)*103;
-      vt(x,y,labels[i],1,0xbec3ce);vt(x,y+33,vals[i],2,0xffffff);
-      vt(x+measure(vals[i],2)+11,y+47,units[i],0,0xedf0f4);
-   }
-   box(399,108,1,194,0x60626b);box(30,207,735,1,0x464a53);
-   bButton(40,321,218,52,"Zerar viagem",0);
-   char buf[96];snprintf(buf,96,"Combustível utilizado   %s l",d);vt(371,334,buf,1,0xe0e3e6);
+   vt(57,123,a,2,0xffffff);vt(166,133,"km",1,0xffffff);
+   vt(57,168,d,1,0xffffff);vt(166,168,"l",1,0xffffff);
+   char speedbuf[24];snprintf(speedbuf,sizeof speedbuf,"%d km/h",speed);vc(400,142,speedbuf,2,0xffffff);
+   vt(578,123,c,2,0xffffff);vt(690,133,"km/l",1,0xffffff);
+   vt(578,168,"Instantâneo",0,0xd4d5d9);vt(699,166,b,1,0xffffff);
+   grad(0,355,800,30,0x303238,0x5c5e66);
+   sprite(b8_side,36,212,-1);
+   bButton(544,278,223,57,"Zerar viagem",0);
  }else if(bpage==3){
    for(int i=0;i<3;i++)bDial(i,dialset[i]);
  }else if(bpage==4){
@@ -369,6 +381,7 @@ static void bDraw(void){
  bFooter();
 }
 static void bShow(int p){
+ if(p!=13)choosingTone=0;
  bpage=p;if(p!=4)modeInfo=0;updateHue();
  if(p==2)fprintf(stderr,"VST-B8: TRIP %.6f %.6f\n",dist,fuel);
  fprintf(stderr,"VST-B8: PAGE %d MODE %d SPEED %d LOAD %d\n",p,profile,speed,load);
@@ -424,7 +437,7 @@ static void bTouch(int x,int y){
       if(y>=49){int slot=x<452?0:(y<206?1:2);bShow((tiles+slot)%3+1);}return;
     }
     if(bpage==13){
-      if(y<104&&x<93){bShow(9);return;}
+      if(y<104&&x<93){if(choosingTone){choosingTone=0;bShow(13);}else bShow(9);return;}
       jColorTap(x,y);bShow(13);return;
     }
     if(y<106){
@@ -486,7 +499,7 @@ static void bTouch(int x,int y){
  }
  int row=(y-112)/68;
  if(bpage==1&&y>=295&&y<367&&x<286){bShow(4);return;}
- if(bpage==2&&y>=311&&x<269){dist=0;fuel=0;fprintf(stderr,"VST-B8: RESET\n");}
+ if(bpage==2&&y>=278&&y<335&&x>=544&&x<767){dist=0;fuel=0;fprintf(stderr,"VST-B8: RESET\n");}
  if(bpage==3){int n=x/267;dialset[n]=(dialset[n]+(y<159?5:1))%6;}
  if(bpage==6&&y>=112){
    if(row==0){bShow(4);return;}

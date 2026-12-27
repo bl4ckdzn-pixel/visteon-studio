@@ -32,14 +32,14 @@ let root=URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
 let url=root.appendingPathComponent("docs/b8-lab/br12/web/MIB2-Jetta.html")
 let script=try String(contentsOfFile:"tools/b8/colab/verifyFinal.js",encoding:.utf8)
 let dest=root.appendingPathComponent("docs/b8-lab/br12/retina/")
-let pages=["go(0)","go(9)","go(3)","go(1)","show('service')","go(16)","show('app')","show('sound')","show('balance')","show('setup')","show('ac');prefs8.air=1;prefs8.temp=[16.5,26.5];renderView()","prefs8.air=2;prefs8.temp=[17,26];renderView()","restRail()","go(3);restRail()","go(16);restRail()","go(2);restRail()","show('fm');restRail()","go(1);restRail()","go(0);restRail()","show('sound');restRail()","selected12=0;show('health')","action12('demo');","action12('part',1)","action12('part',2)","action12('demo')","action12('part',3)","action12('part',4)","action12('part',5)","action12('part',0);restRail()","action12('part',1);action12('demo')","action12('part',0);action12('demo')","action12('part',2);action12('demo')","action12('part',0);action12('closeUp')","action12('demo')","action12('part',1);action12('closeUp')","action12('part',2);action12('closeUp')","go(1);action('carMenu')","show('journeyVW')","show('parkVW')","show('offroadVW')","show('eco')","show('map');action('compassVW')","go(1);restRail()","show('journeyVW');restRail()","show('health');action('part:4');action('closeUp')"]
+let pages=["go(0)","go(9)","go(3)","go(1)","show('service')","go(16)","show('app')","show('sound')","show('balance')","show('setup')","show('ac');prefs8.air=1;prefs8.temp=[16.5,26.5];renderView()","prefs8.air=2;prefs8.temp=[17,26];renderView()","restRail()","go(3);restRail()","go(16);restRail()","go(2);restRail()","show('fm');restRail()","go(1);restRail()","go(0);restRail()","show('sound');restRail()","selected12=0;show('health')","action12('demo');","action12('part',1)","action12('part',2)","action12('demo')","action12('part',3)","action12('part',4)","action12('part',5)","action12('part',0);restRail()","action12('part',1);action12('demo')","action12('part',0);action12('demo')","action12('part',2);action12('demo')","action12('part',0);action12('closeUp')","action12('demo')","action12('part',1);action12('closeUp')","action12('part',2);action12('closeUp')","go(1);action('carMenu')","show('journeyVW')","show('parkVW')","show('offroadVW')","show('eco')","show('map');action('compassVW')","go(1);restRail()","show('journeyVW');restRail()","show('health');action('part:4');action('closeUp')","go(13)","engine.press(440,32);draw(true)","engine.press(492,280);draw(true);go(0)"]
 func capture(_ i:Int){
  if i==pages.count{
    print("WebKit screens",i,"visible",window.occlusionState.contains(.visible))
    guard let prefs=scratchStore.data(forKey:"mib2.studio.v10"),let object=try? JSONSerialization.jsonObject(with:prefs) as? [String:Any],let items=object["pages"] as? [[String:Any]],items.first?["title"] as? String=="Jetta TSI" else {print("NATIVE SAVE FAILED");exit(1)}
    view.loadHTMLString(original.replacingOccurrences(of:"STUDIO_OPTIONS_BASE64",with:prefs.base64EncodedString()),baseURL:url.deletingLastPathComponent())
    DispatchQueue.main.asyncAfter(deadline:.now()+5.5) {
-      view.evaluateJavaScript("Boolean(engine&&prefs8.pages.length===1&&prefs8.pages[0].title==='Jetta TSI'&&prefs8.pages[0].items[3]==='power'&&prefs8.stations[14]===948&&prefs8.lang===0)"){token,err in
+      view.evaluateJavaScript("Boolean(engine&&prefs8.pages.length===1&&prefs8.pages[0].title==='Jetta TSI'&&prefs8.pages[0].items[3]==='power'&&prefs8.stations[14]===948&&prefs8.lang===0&&prefs8.menuTone===7&&engine.menuTone()===7)"){token,err in
        print("Reload",token as Any,err as Any)
        scratchStore.removePersistentDomain(forName:storageKey)
        exit((token as? Bool)==true ? 0:1)
@@ -71,5 +71,5 @@ func verify(){
 let original=try String(contentsOf:url,encoding:.utf8)
 view.loadHTMLString(original.replacingOccurrences(of:"STUDIO_OPTIONS_BASE64",with:""),baseURL:url.deletingLastPathComponent())
 DispatchQueue.main.asyncAfter(deadline:.now()+0.65){verify()}
-DispatchQueue.main.asyncAfter(deadline:.now()+78){print("timeout");exit(2)}
+DispatchQueue.main.asyncAfter(deadline:.now()+180){print("timeout");exit(2)}
 app.run()

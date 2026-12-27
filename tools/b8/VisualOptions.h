@@ -9,6 +9,7 @@ static const int automaticColor[]={0,9,4,1,6};
 static void updateHue(void){
  bstyle=automatic&&profile!=4?automaticColor[profile]:manualHue;
  for(int i=0;i<10;i++)accents[i]=fade(0,vivid[i],102+brightness*17);
+ if(menuTone>=0&&bpage!=13)accents[bstyle]=fade(0,tones[menuTone],102+brightness*17);
 }
 static int visualRead(const char*t){
  if(!t || strspn(t,"0123456789")!=6 || t[1]>'1'|| t[3]>'6' || t[4]>'1'|| t[5]>'2')return 0;

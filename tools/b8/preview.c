@@ -65,6 +65,9 @@ int main(void){
  jTemp[1]=52;bTouch(686,103);bTouch(686,103);assert(jTemp[1]==53);bTouch(686,227);assert(jTemp[1]==52);
  bTouch(65,435);bTouch(715,440);bTouch(315,320);bTouch(110,235);assert(bpage==21);bTouch(112,221);bTouch(312,221);bTouch(680,435);assert(bpage==20&&counts[0]==2);
  bTouch(89,435);bTouch(715,446);bTouch(98,326);assert(bpage==13);
+ assert(menuTone==-1);bTouch(440,32);assert(choosingTone);
+ for(int i=0;i<24;i++){bTouch(52+63*(i%12),280+61*(i/12));assert(menuTone==i);}
+ bTouch(150,102);assert(menuTone==-1);bTouch(45,30);assert(!choosingTone);
  for(int i=0;i<10;i++){bTouch(108+i*63,335);assert(manualHue==swatch[i]&&!automatic);}
  bTouch(493,238);assert(automatic);profile=2;updateHue();assert(bstyle==4);profile=0;updateHue();assert(bstyle==0);profile=3;updateHue();assert(bstyle==1);
  bTouch(59,425);

@@ -1,10 +1,32 @@
 // Standalone virtual cockpit. No vehicle interfaces or hardware I/O.
 static const int swatch[]={4,1,3,8,2,5,9,0,6,7};
 static int swatchAt(void){for(int i=0;i<10;i++)if(swatch[i]==bstyle)return i;return 0;}
+static void jMenuPalette(void){
+ grad(0,0,800,393,0x101011,0);
+ bBorder(15,10,62,49,0x858589);bArrow(46,35,-1);
+ vt(99,15,"Tema do menu",2,0xffffff);
+ bButton(22,81,368,58,"Colorido",menuTone<0);
+ bButton(409,81,368,58,"Cor única",menuTone>=0);
+ static const uint32_t sample[]={0xfa4122,0x388aea,0x32b98b,0xf5bc34};
+ for(int i=0;i<4;i++){
+    int x=23+i*191;
+    grad(x,155,180,72,0x38383b,0x0c0c0e);
+    sprite(i==0?b8_radio:i==1?b8_navigation:i==2?b8_phone:b8_auto,x+55,162,0xffffff);
+    unsigned c=menuTone<0?sample[i]:tones[menuTone];
+    box(x,225,180,3,c);shineColor(x,227,180,215,c);
+ }
+ for(int i=0;i<24;i++){
+    int x=26+63*(i%12),y=259+61*(i/12);
+    grad(x,y,54,46,tones[i],fade(tones[i],0,32));
+    if(menuTone==i){bBorder(x-4,y-4,62,54,0xffffff);bBorder(x-3,y-3,60,52,0xffffff);}
+ }
+}
 static void jDisplayColors(void){
+ if(choosingTone){jMenuPalette();return;}
  grad(0,0,800,393,0x18191c,0x010204);
  bBorder(15,10,62,49,0x858589);bArrow(46,35,-1);
  vt(94,15,"Cores da tela",2,0xf8f8fa);
+ bButton(346,9,188,51,"Tema do menu",0);
  bButton(550,9,233,51,automatic?"Automático":"Manual",0);
  unsigned c=accents[bstyle];
  box(0,67,800,3,c);shine(0,70,800,168);
@@ -28,6 +50,13 @@ static void jDisplayColors(void){
  }
 }
 static void jColorTap(int x,int y){
+ if(choosingTone){
+   if(y>=81&&y<140&&x>=22&&x<390)menuTone=-1;
+   else if(y>=81&&y<140&&x>=409&&x<777&&menuTone<0)menuTone=7;
+   else if(x>=22&&x<778&&y>=251&&y<373)menuTone=(x-22)/63+12*((y-251)/61);
+   return;
+ }
+ if(y<=68&&x>=346&&x<535){choosingTone=1;return;}
  if(y<=68&&x>=545){
     automatic=!automatic;
  }else if(y>=307&&y<390){

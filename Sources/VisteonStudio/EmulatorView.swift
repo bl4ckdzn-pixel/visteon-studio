@@ -14,7 +14,7 @@ struct EmulatorView: View {
     @State private var showLightMIB = false
     @State private var ptFailed = false
     @AppStorage("emulator.passatB8") private var preferPassat = (StudioEdition.startsInMIB)
-    private let passatRelative = "variants/5532-passat-b8-UI13-TSI-BR10-QEMU-APENAS.tar"
+    private let passatRelative = "variants/5532-passat-b8-UI14-JETTA-BR10-QEMU-APENAS.tar"
     @State private var showConfig = false
     @State private var vehicleMode = false
     @State private var vehicleLab = VehicleLab()
@@ -302,7 +302,7 @@ struct EmulatorView: View {
         VStack(alignment: .leading, spacing: 12) {
             group("Versões de teste") {
                 HStack {
-                    preset("5532 original", relative: originalRelative)
+                    preset("5532 de laboratório", relative: originalRelative)
                     preset("Executivo B8", relative: executiveRelative)
                     preset("Veículo nativo", relative: guestRelative)
                     preset("Redesign nativo", relative: redesignRelative)

@@ -179,7 +179,7 @@ do {
     case ("native-executive-theme"?, 3):
         let base = try FirmwarePackage(url: URL(fileURLWithPath: args[1]))
         guard base.sha256 == "7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f" else {
-            fail("Tema nativo experimental: apenas o pacote 5532 original validado.")
+            fail("Tema nativo experimental: apenas o pacote 5532 de laboratório validado.")
         }
         var reps: [GraphicsReplacement] = []
         var refused: [String] = []
