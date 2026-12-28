@@ -1,15 +1,16 @@
 # Jetta · identificação da Visteon e histórico
 
-## Backup 5532 indicado pelo proprietário e registro anterior SW 5516
+## Jetta com SW 5516 e backup de referência 5532 LS
 
-A [matriz](MATRIZ_COMPATIBILIDADE.md) registra Visteon 6RF035187C, HW 557, SW **5516**, MIB2 STD+ PQ de 6,5″, tela 800 × 480, Bluetooth C210, CarPlay 210.81 e Android Auto 1.3.0. A origem desta ficha é o histórico do projeto. Falta uma leitura atual da unidade do Jetta. O código 5516 sozinho não identifica uma imagem recuperável.
+A [matriz](MATRIZ_COMPATIBILIDADE.md) registra Visteon 6RF035187C, HW 557, SW **5516**, MIB2 STD+ PQ de 6,5″, tela 800 × 480, Bluetooth C210, CarPlay 210.81 e Android Auto 1.3.0. O proprietário confirmou a **5516 instalada** e adotou a **5532 como backup e referência de interface e operação**. Os demais campos vêm do histórico do projeto. O código 5516 sozinho não identifica uma imagem recuperável.
 
 | Material | Uso e procedência |
 |---|---|
 | 5516 do Jetta | Nenhuma imagem integral da unidade foi identificada. Nenhuma gravação foi feita. |
 | Relatórios 5516 e arquivos de terceiros | Referências de análise. O [estudo do backup](ANALISE-MODS-5516.md) aponta que a cópia parcial de aplicativos e codificações deixa de fora a imagem integral. |
 | 5532 original preservado | Backup indicado pelo proprietário, variante LS. O pacote de atualização tem 3.749 entradas e CODINGS=0. A restauração integral da unidade não foi demonstrada. Documentos antigos que dizem “5532 original” se referem ao arquivo sem modificações. A variante de barramento do carro continua por confirmar. |
-| UI20 de testes | [Bancada ARM/QEMU atual](BANCADA-UI20.md). Aplicativo independente, sem o processo de interface anterior. |
+| UI21 de testes | [Bancada ARM/QEMU atual](BANCADA-UI21.md). Monitor de desempenho e volume. |
+| UI20 de testes | [Bancada anterior](BANCADA-UI20.md). Aplicativo independente, sem o processo de interface anterior. |
 | UI19 sobre 5532 | [Bancada anterior ARM/QEMU](BANCADA-UI19.md). Rolagem, temas e Climatronic. |
 | UI18 sobre 5532 | [Bancada anterior ARM/QEMU](BANCADA-UI18.md). Barra retrátil, Climatronic e menu. |
 | UI17 sobre 5532 | [Bancada ARM do Mac](BANCADA-UI17.md). A opção HTML interativo usa WebKit e os dados do simulador. |
@@ -19,7 +20,8 @@ A [matriz](MATRIZ_COMPATIBILIDADE.md) registra Visteon 6RF035187C, HW 557, SW **
 
 ### Identificação por arquivo
 
-- Bancada UI20 `5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `fd4ba5f6fdcf9c7866943b363ce7a39fa07c084259b199b5984ffe59104ac993`. Uso exclusivo no QEMU.
+- Bancada UI21 `5532-passat-b8-UI21-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `3b087e56c0e6aff741ff638faaec86b8658a5f50d9903d1ef60d4bf3bb834528`. Uso exclusivo no QEMU.
+- Bancada anterior UI20 `5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `fd4ba5f6fdcf9c7866943b363ce7a39fa07c084259b199b5984ffe59104ac993`. Uso exclusivo no QEMU.
 - Bancada anterior `5532-passat-b8-AC-UI19-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `0546b22795c90ef8f7627f70e6a5679a655685781c521963c107cdb274397703`.
 - Bancada anterior `5532-passat-b8-UI18-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `a9f72af6d1aa45f4b2c2e1c8c08b084ed7fe921172a66478f3a0322c3ab3edc3`.
 - Bancada anterior `5532-passat-b8-UI17-JETTA-BR10-QEMU-APENAS.tar`, SHA-256 `cfbf6cf5a7fdd5766e9c9cd7d9c3b3467c7072fd5a81c72ce626158840a587e3`.
@@ -33,7 +35,7 @@ Esses valores identificam os arquivos lidos. Não comprovam compatibilidade com 
 
 ## Antes de testar na central
 
-1. Com o carro parado, fotografar Informações do sistema, com peça, HW e SW visíveis. Ocultar o número de série. Não iniciar atualização.
+1. A versão instalada é 5516, conforme o proprietário. Para a conferência de hardware, preservar apenas peça e revisão da unidade nos registros técnicos, sem número de série ou chassi.
 2. Conferir a identificação, a variante de barramento e a configuração de fábrica com a documentação da unidade. Registrar procedência e hash de uma cópia integral da própria central e validar a restauração em bancada com um especialista.
 3. Só então avaliar uma adaptação específica para a base confirmada. Verificar inicialização, retomada, áudio, volume, comandos físicos, toque, Bluetooth, câmera de ré, sensores e desligamento em bancada antes de uso no carro. Nenhum desses testes físicos foi concluído. Não usar o TAR do emulador em USB ou SD na Visteon.
 

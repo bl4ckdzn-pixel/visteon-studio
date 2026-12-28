@@ -1,8 +1,20 @@
-# Visteon Studio · Jetta UI20
+# Visteon Studio · Jetta UI21
 
-Interface de bancada para a multimídia do Jetta. A UI20 roda como aplicativo ARM dentro do QEMU. O programa desenha em 800 × 480, recebe os toques do controlador virtual e abre o menu diretamente.
+Interface de bancada para a multimídia do Jetta. A UI21 roda como aplicativo ARM dentro do QEMU. O programa desenha em 800 × 480, recebe os toques do controlador virtual e abre o menu diretamente.
 
-**Uso exclusivo no emulador.** O backup 5532 indicado pelo proprietário fica fora deste repositório. Existe um registro anterior de software 5516. A versão instalada e a restauração integral da unidade física ainda precisam de confirmação. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md).
+**Uso exclusivo no emulador.** **5516** é a versão instalada no Jetta, confirmada pelo proprietário. **5532 LS** é o backup de referência para interface e funcionamento. O arquivo original fica no Mac. A restauração completa ainda precisa de validação. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md).
+
+A [comparação de partida da 5532](docs/BANCADA-UI21.md#resultado-dos-ensaios) usa uma cópia com a UI21 desativada. A compactação do atlas permitiu recuperar o vídeo do programa original nessa cópia. O teste verifica pixels no visor. A execução da UI21 com os serviços da central continua pendente.
+
+## Monitor de desempenho e volume
+
+| Instrumentos no QEMU | Aumento do volume |
+|---|---|
+| ![Três mostradores com óleo, pressão do turbo e potência](docs/ui21/sport.png) | ![Barra de mídia sobre o cabeçalho](docs/ui21/vol-up.png) |
+
+A UI21 usa os mostradores do conjunto PQ local e oito recursos gráficos conferidos diretamente na 5532. Os três instrumentos exibem uma sequência de demonstração com números e ponteiros sincronizados. A barra de volume usa o tom selecionado em toda a largura da tela. A pausa preserva a posição na faixa. O tempo da animação é experimental. [Ensaios, referências da Volkswagen e pendências para a central](docs/BANCADA-UI21.md).
+
+## Outras telas da UI20
 
 ![Menu do Jetta UI20 capturado no QEMU](docs/ui20/01-menu.png)
 
@@ -16,13 +28,14 @@ Interface de bancada para a multimídia do Jetta. A UI20 roda como aplicativo AR
 
 As imagens mostram apenas a área da tela do emulador com dados de demonstração. O aplicativo macOS compõe a barra retrátil. A galeria exclui a área de trabalho, listas pessoais, registros e nomes de aparelhos.
 
-**Último ensaio no QEMU** · A grade nova apareceu na primeira tentativa em três inicializações consecutivas. O percurso completo registrou 82 quadros. As outras duas partidas verificaram a tela de pneus sem entrada de pressão.
+**Ensaio anterior da UI20** · A grade nova apareceu na primeira tentativa em três inicializações consecutivas. O percurso completo registrou 82 quadros. As outras duas partidas verificaram a tela de pneus sem entrada de pressão.
 
-## Testar a UI20
+## Testar a UI21
 
 1. No Mac com a bancada local preparada, execute `sh make-mib2.sh` na raiz do projeto e abra `dist/Visteon Studio MIB2.app`.
-2. Em **Emulador**, selecione **Jetta UI20 · ARM / QEMU**. Para testar os pneus, ative **Personalizar → Vídeo → Simular pressão dos pneus (PSI)** e clique em **Iniciar**. Sem essa opção ou uma entrada de teste, a tela indica que a pressão está indisponível. O caminho da variante e as dependências estão no [guia de bancada](docs/BANCADA-UI20.md).
+2. Em **Emulador**, selecione **Jetta UI21 · ARM / QEMU**. Para testar os pneus, ative **Personalizar → Vídeo → Simular pressão dos pneus (PSI)** e clique em **Iniciar**. Sem essa opção ou uma entrada de teste, a tela indica que a pressão está indisponível. O caminho da variante e as dependências estão no [guia de bancada](docs/BANCADA-UI21.md).
 3. Deslize a grade para a esquerda e abra **Manutenção**. Em **Sport**, toque no centro de um mostrador para escolher o fundo e na legenda para percorrer leituras. Em **Ajustes**, arraste a lista para ver as opções restantes.
+4. Use **Volume − / Mudo / +** e observe a barra no topo. O volume controla a mídia local do aplicativo. O botão TUNE continua separado.
 
 O repositório contém o código, os testes e a documentação. Os binários locais do QEMU, os arquivos da central, as imagens de disco e o atlas de laboratório são pré-requisitos externos. O aplicativo do Mac e a variante ARM de testes têm funções distintas. A prévia HTML pode ser aberta separadamente.
 

@@ -1,6 +1,6 @@
 # Verificação da interface do Jetta
 
-A [bancada UI20](BANCADA-UI20.md) tem testes próprios com o aplicativo ARM e a tela do QEMU. O pacote 5532 indicado como backup está preservado no Mac. O histórico anterior registra 5516. A identificação física segue em aberto.
+A [bancada UI21](BANCADA-UI21.md) tem testes próprios com o aplicativo ARM e a tela do QEMU. O pacote 5532 indicado como backup está preservado no Mac. O proprietário confirmou a 5516 no Jetta. A integração física da UI21 segue em aberto.
 
 ## Simulador e prévia offline
 
