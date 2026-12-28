@@ -24,12 +24,5 @@ static void native_style(void) {
   if(last!=selected)fprintf(stderr,"VST-STYLE: native settings page %d matched %d/32\n",selected,score);
   last=selected;return;
  }
- if(sig(app_head,1)>=30){
-  // Inactive App-Connect platforms: add custom thin card borders around their
-  // genuine grey logos, without changing branding or conveying connected state.
-  for(int i=0;i<3;i++){int x=61+i*226,y=297,w=220,h=66;
-   box(x,y,w,1,0x435461);box(x,y+h,w,1,0x435461);box(x,y,1,h,0x435461);box(x+w-1,y,1,h,0x435461);}
-  if(last!=7)fprintf(stderr,"VST-STYLE: native App-Connect cards\n");last=7;return;
- }
  last=-1;
 }

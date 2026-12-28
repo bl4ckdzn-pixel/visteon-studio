@@ -74,11 +74,11 @@ static double fuel_rate(void){return .8+speed*(.045+load*.0008*response_factor()
 /* The 5532 ARM guest uses a 32-bit libc. Do not pass the compiler's
  * host/time64 timeval layout across this ABI. Count monotonic time only. */
 #include <time.h>
-#if defined(__arm__) && defined(__linux__)
+#if defined(__arm__) && defined(__linux__) && !defined(JETTA_STANDALONE)
 #include <sys/syscall.h>
 #endif
 static double trip_now(void){
-#if defined(__arm__) && defined(__linux__)
+#if defined(__arm__) && defined(__linux__) && !defined(JETTA_STANDALONE)
  struct {int32_t sec,nsec;} raw={0,0};
  if(syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &raw)) return 0;
  return raw.sec + raw.nsec / 1e9;
@@ -88,9 +88,15 @@ static double trip_now(void){
  return ts.tv_sec+ts.tv_nsec/1e9;
 #endif
 }
+#ifdef VST_PQ_DIALS
+static double driveSeconds=168;
+#endif
 static void tick(void){
  double now=trip_now(),t=last?now-last:0;last=now;
  if(!(t>0 && t<60)||paused)return;
+#ifdef VST_PQ_DIALS
+ driveSeconds+=t;
+#endif
  dist+=speed*t/3600;fuel+=fuel_rate()*t/3600;
 }
 #ifdef VST_PRO_VEHICLE
@@ -103,7 +109,11 @@ static int bindAssets(void){
  int f=open("/opt/vstudio/b8.raw",O_RDONLY);if(f<0)return 0;
  void *p=MAP_FAILED;
  if(lseek(f,0,SEEK_END)==B8_BYTES)p=mmap(NULL,B8_BYTES,PROT_READ,MAP_PRIVATE,f,0);
- close(f); if(p==MAP_FAILED)return 0; art=p; profile=2;fprintf(stderr,"VST-B8: READY\n");return 1;
+ close(f); if(p==MAP_FAILED)return 0; art=p; profile=2;
+#ifdef VST_PQ_DIALS
+ dist=2.8;fuel=.22;
+#endif
+ fprintf(stderr,"VST-B8: READY\n");return 1;
 }
 static double response_factor(void){
  const double ratio[4]={.72,.88,1.,1.27};
@@ -130,6 +140,7 @@ static void draw(void){
  else {box(12,132,776,210,0x15222f);text(25,152,"JETTA | 187C | 5532",1,0xf1f6fa);text(25,208,"FONTE: LABORATORIO LOCAL",1,0x77bee3);text(25,264,"SEM DADOS REAIS DO VEICULO",1,0xe1edf4);text(15,392,"ARM / LINUX / QEMU",1,0x8faabf);}
 }
 #endif
+#ifndef JETTA_STANDALONE
 static void badge(void){
 #ifdef VST_PRO_VEHICLE
 #ifdef VST_B8
@@ -167,8 +178,14 @@ int eglSwapBuffers(void*d,void*s){static int(*real)(void*,void*);if(!real)real=d
  if(!bindAssets())return ret;
 #endif
  if(active)draw();else{radio=detect();if(radio)badge();
+#if defined(VST_B8) && defined(VST_PQ_DIALS)
+ // Open once on the first recognised radio frame, never over system prompts.
+ if(radio&&firstLaunch){bTouch(512,443);return ret;}
+#endif
 #ifdef VST_NATIVE_STYLE
+#ifndef VST_PQ_DIALS
  native_style();
+#endif
 #ifdef VST_B8
  bNative();
 #endif
@@ -178,3 +195,5 @@ int ts_read(void*dev,TS*sample,int count){static int(*real)(void*,TS*,int);if(!r
  if(!consume)sample[out++]=t;
  if(!t.pressure){held=0;consume=0;}
  }return out;}
+
+#endif // !JETTA_STANDALONE

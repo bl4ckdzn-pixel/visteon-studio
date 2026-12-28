@@ -59,13 +59,10 @@ static void bNative(void){
   shine(0,396,798,165);
  }else if(bCheck(b8_app_pt)||bCheck(b8_app_en)){
   kind=4;
-  sprite(b8_connect,361,50,0xebedf3);
-  for(int i=0;i<3;i++) {
-    int x=61+i*226;
-    bBorder(x,287,220,76,0x616166);
-    shine(x+2,362,216,168);
-  }
-  shine(0,396,798,165);
+  // Keep live 5532 controls, branding and connected-state transitions intact.
+  // Replace only the idle screen's original flat background.
+  for(int y=41;y<480;y++)for(int x=0;x<800;x++)
+    if(get(x,y)==0x0a1018)px(x,y,0x030407);
  }else if(bList())kind=5;
  if(kind&&lastKind!=kind)fprintf(stderr,"VST-B8: NATIVE %d\n",kind);
  lastKind=kind;

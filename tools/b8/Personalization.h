@@ -52,8 +52,8 @@ static void startArt(int small){
  B8Sprite thumb[]={b8_thumb0,b8_thumb1,b8_thumb2,b8_thumb3,b8_thumb4,b8_thumb5,b8_thumb0};
  if(small)sprite(thumb[splash],22,121,-1);else sprite(full[splash],0,0,-1);
  if(splash==6){
-  if(small){grad(22,320,410,47,0x070707,0x000000);vc(227,326,"BEM-VINDO DE VOLTA, GABRIEL!",0,0xe2e4e9);}
-  else{grad(0,390,800,90,0x070707,0);vc(400,399,"BEM-VINDO DE VOLTA, GABRIEL!",2,0xf2f4f6);}
+  if(small){grad(22,320,410,47,0x070707,0x000000);vc(227,326,"BEM-VINDO DE VOLTA, DEMO 01!",0,0xe2e4e9);}
+  else{grad(0,390,800,90,0x070707,0);vc(400,399,"BEM-VINDO DE VOLTA, DEMO 01!",2,0xf2f4f6);}
  }
 }
 static void startDraw(void){
@@ -79,13 +79,13 @@ static void tileDraw(void){
      sprite(b8_panelCar,x+w/2-121,y+(i?3:68),-1);
      if(!i)vc(x+w/2,y+235,"Nenhum registro.",1,0xf1f4fc);
    }else if(k==1){
-     char a[40],z[40];bNum(a,40,dist,2);snprintf(z,40,"%d km/h",speed);
-     vc(x+w/2,y+(i?39:95),a,2,0xffffff);vc(x+w/2,y+(i?84:140),"km",0,0xd5dae5);
+     char a[40],z[40];bNum(a,40,displayDistance(dist),2);snprintf(z,40,"%.0f %s",displayDistance(speed),speedUnit());
+     vc(x+w/2,y+(i?39:95),a,2,0xffffff);vc(x+w/2,y+(i?84:140),distanceUnit(),0,0xd5dae5);
      if(!i)vc(x+w/2,y+215,z,1,0xffffff);
    }else{
      char v[40];bNum(v,40,load*.0165*response_factor()+speed/360.,2);
-     sprite(b8_mini_turbo,x+w/2-93,y+(i?61:119),0xfffafa);
-     vc(x+w/2+12,y+(i?48:105),v,3,0xffffff);vc(x+w/2+89,y+(i?69:126),"bar",0,0xffffff);
+
+     vc(x+w/2,y+(i?39:95),v,2,0xffffff);vc(x+w/2,y+(i?84:140),"bar",0,0xffffff);
      if(!i)vc(x+w/2,y+211,modes[profile],1,0xf6f6fa);
    }
    const char*label[]={"Veículo","Viagem","Sport"};

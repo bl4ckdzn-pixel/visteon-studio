@@ -15,6 +15,13 @@ static double response_factor(void){
 int main(void){
  FILE*f=fopen("font.raw","rb");assert(f&&fread(font,1,sizeof font,f)==sizeof font);fclose(f);
  art=malloc(B8_BYTES);f=fopen("b8.raw","rb");assert(f&&fread(art,1,B8_BYTES,f)==B8_BYTES);fclose(f);
+ assert(fabs(displayPower(73.549875)-100)<.0001);
+ bpage=22;bTouch(700,75);assert(bpage==24);
+ for(int i=0;i<3;i++)bTouch(644,146+89*i);
+ assert(unitMask==7&&displayPower(100)==100&&fabs(displayTorque(98.0665)-10)<.0001&&fabs(displayDistance(1.609344)-1)<.0001);
+ bpage=3;dialset[1]=6;bDraw();dialset[1]=0;bpage=24;
+ for(int i=0;i<3;i++)bTouch(422,146+89*i);
+ assert(unitMask==0);bTouch(50,70);assert(bpage==22);
  for(int i=0;i<=17;i++){if(i==7)continue;bpage=i;profile=i==4?3:i==5?4:2;bDraw();
  char name[64];snprintf(name,64,"preview/%d.ppm",i);
  f=fopen(name,"wb");assert(f);fprintf(f,"P6\n800 480\n255\n");fwrite(pixels,1,sizeof pixels,f);fclose(f);}
@@ -34,8 +41,10 @@ int main(void){
  bTouch(200,435);assert(bpage==1);bTouch(110,330);assert(bpage==4);
  bTouch(673,153);assert(profile==4);bTouch(601,316);assert(bpage==5);
  bTouch(202,137);assert(individual[0]==3);bTouch(731,451);assert(bpage==6);
- bTouch(345,349);assert(bpage==8);bTouch(710,146);assert(speed==75);
- bTouch(530,444);assert(bpage==3);bTouch(39,438);assert(bpage==0);
+ bTouch(345,349);assert(bpage==22);
+ for(int i=0;i<6;i++){bTouch(400,72);assert(bpage==22);}
+ bTouch(400,72);assert(bpage==8);bTouch(710,146);assert(speed==75);
+ bTouch(530,444);assert(bpage==3);int k0=dialset[0];bTouch(130,232);assert(facePQ[0]==1&&dialset[0]==k0);bTouch(39,438);assert(bpage==0);
  bTouch(510,123);assert(bpage==10);bTouch(751,35);assert(bpage==0);
  bTouch(492,320);assert(bpage==11);bTouch(60,428);assert(bpage==0);
  bTouch(707,325);assert(bpage==12);bTouch(60,428);assert(bpage==0);

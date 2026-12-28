@@ -78,22 +78,22 @@ static void jClimateSymbols(void){
  for(int i=0;i<6;i++){
   double a=i*1.04719755+1.57079633;
   double x=cos(a),y=sin(a);
-  jStroke(240,451,240+(int)round(x*17),451+(int)round(y*17));
-  for(int j=-1;j<=1;j+=2)jStroke(240+(int)round(9*x),451+(int)round(9*y),
-   240+(int)round(13*x-5*j*y),451+(int)round(13*y+5*j*x));
+  jStroke(300,451,300+(int)round(x*17),451+(int)round(y*17));
+  for(int j=-1;j<=1;j+=2)jStroke(300+(int)round(9*x),451+(int)round(9*y),
+   300+(int)round(13*x-5*j*y),451+(int)round(13*y+5*j*x));
  }
  for(int i=0;i<4;i++){
    int dx=i==0?1:i==2?-1:0,dy=i==1?1:i==3?-1:0;
    for(int j=3;j<17;j++){
     int w=j<9?j/2:j<14?5:18-j;
-    for(int k=1;k<=w*2;k++)px(400+j*dx-k*dy,451+j*dy+k*dx,0xf4f5f7);
+    for(int k=1;k<=w*2;k++)px(500+j*dx-k*dy,451+j*dy+k*dx,0xf4f5f7);
    }
  }
- box(398,449,5,5,0xf4f5f7);
+ box(498,449,5,5,0xf4f5f7);
  for(int j=-1;j<=1;j+=2){
-  jStroke(560-15*j,451-7*j,560+15*j,451-7*j);
-  jStroke(560+15*j,451-7*j,560+9*j,451-13*j);
-  jStroke(560+15*j,451-7*j,560+9*j,451-j);
+  jStroke(700-15*j,451-7*j,700+15*j,451-7*j);
+  jStroke(700+15*j,451-7*j,700+9*j,451-13*j);
+  jStroke(700+15*j,451-7*j,700+9*j,451-j);
  }
 }
 // Half-degree set points, from 16 to 30 °C. Keep the two zones independent.
@@ -106,17 +106,93 @@ static unsigned jAirColor(int temp){
 }
 static void jVent(int x,int y,int dx,int dy,int zone){
  unsigned c=jAirColor(jTemp[zone]);
- int count=abs(dy);
+ // Sample along the flow rather than along y alone. The footwell vents
+ // are nearly horizontal, so vertical scanlines left visible gaps.
+ int count=(abs(dx)+abs(dy))*2;
  for(int k=0;k<count;k++){
-   int mid=x+dx*k*(2*count-k)/(count*count), yy=y+(dy>0?k:-k), r=4+(9+jFan)*k/count;
-   for(int d=-r;d<=r;d++){
-     int edge=abs(d)*100/r;
-     int a=(100+jFan*20)*(count-k)*(100-edge)/(100*count);
-     if(edge>=42&&edge<=62)a+=135*(count-k)/count;
-     alpha_px(mid+d,yy,edge<14?fade(c,0xffffff,145):c,a>255?255:a);
+   int cx=x+dx*k*(2*count-k)/(count*count),cy=y+dy*k/count;
+   int spread=4+(7+jFan)*k/count;
+   int alpha=(225+4*jFan)*(count-k)/count;
+   for(int line=-1;line<=1;line++){
+     int xx=cx+(abs(dy)>=abs(dx)?line*spread:0);
+     int yy=cy+(abs(dy)<abs(dx)?line*spread:0);
+     for(int v=-3;v<=3;v++)for(int u=-3;u<=3;u++){
+       int d=u*u+v*v;
+       if(d<=9)alpha_px(xx+u,yy+v,c,alpha*(10-d)/85);
+     }
+     alpha_px(xx,yy,fade(c,0xffffff,line?40:130),alpha);
+     alpha_px(xx+1,yy,fade(c,0xffffff,55),alpha*3/4);
    }
  }
 }
+#ifdef CLIMATE19
+static void jCabin(void){
+ sprite(ui_cabin19,142,66,-1);
+ if(!jFan)return;
+ // Positions on the 1254 x 637 cabin image, before scaling.
+ static const int vents[3][6][5]={
+  {{232,281,-85,222,0},{583,275,-110,218,0},{697,275,109,218,1},{1007,281,82,222,1}},
+  {{482,489,-120,67,0},{777,489,116,67,1}},
+  {{390,207,-37,-151,0},{484,212,-19,-145,0},{579,212,-6,-83,0},
+   {686,212,6,-83,1},{782,212,17,-145,1},{874,209,31,-148,1}}};
+ for(int i=0;i<6;i++){
+   const int *v=vents[jFlow][i];if(!v[0])break;
+   jVent(142+516*v[0]/1254,66+262*v[1]/637,516*v[2]/1254,262*v[3]/637,v[4]);
+ }
+}
+static void jClimate(void){
+ grad(0,0,800,393,0x131418,0x030407);
+ vc(400,11,"Climatronic",2,0xffffff);box(0,65,800,1,0x55595d);
+ bButton(685,10,100,45,jFan?"ON":"OFF",0);
+ if(jFan)box(686,52,98,3,accents[bstyle]);
+ jCabin();
+ for(int i=0;i<2;i++){
+   int x=i?747:52;char t[28];
+   if(jTemp[i]==33||jTemp[i]==53)strcpy(t,jTemp[i]==33?"LOW":"HIGH");
+   else snprintf(t,sizeof t,"%d,%d°",jTemp[i]/2,jTemp[i]%2*5);
+   box(x-52,66,105,262,0x08090b);
+   bButton(x-40,104,80,58,"+",0);vc(x,175,t,2,jAirColor(jTemp[i]));bButton(x-40,232,80,58,"-",0);
+ }
+ box(0,327,800,1,0x444444);
+ bButton(169,338,72,45,"-",0);sprite(ui_fan,253,347,0xffffff);
+ for(int i=0;i<7;i++){
+   unsigned col=i<jFan?accents[bstyle]:0x35363c;
+   grad(292+38*i,348,26,24,i<jFan?fade(col,0xffffff,58):col,col);
+ }
+ bButton(559,338,72,45,"+",0);
+ const B8Sprite flow[]={ui_frontVW,ui_feetVW,ui_windVW};
+ const B8Sprite icons[]={b8_mini_pick,ui_clima,ui_fan,ui_sim,flow[jFlow]};
+ const char *names[]={"Menu","A/C","AUTO","SYNC","Saída de ar"};
+ const int on[]={0,jAC&&jFan,jAuto&&jFan,jSync,0};
+ for(int i=0;i<5;i++){
+   item(i,5,names[i],(B8Sprite){0},on[i]);
+   if(i==4){
+     sprite(icons[i],655,452-icons[i].h/2,0xffffff);
+     vc(741,435,jFlow==0?"Frente":jFlow==1?"Pés":"Vidro",1,0xffffff);
+   }else sprite(icons[i],80+160*i-icons[i].w/2,452-icons[i].h/2,0xf7f7f8);
+   if(on[i])box(i*160+1,477,158,3,accents[bstyle]);
+ }
+}
+static void jClimateTap(int x,int y){
+ if(y>=393){
+   if(x<160){bShow(0);return;}
+   if(x<320){jAC=!jAC;if(!jFan)jFan=3;}
+   else if(x<480){jAuto=!jAuto||!jFan;if(jAuto){jAC=1;jFan=3;jFlow=0;}}
+   else if(x<640){jSync=!jSync;if(jSync)jTemp[1]=jTemp[0];}
+   else{jFlow=(jFlow+1)%3;jAuto=0;if(!jFan)jFan=3;}
+ }else if(y<66&&x>=685&&x<785)jFan=jFan?0:3;
+ else if(y>=328){
+   if(x>=169&&x<241){if(jFan)jFan--;jAuto=0;}
+   else if(x>=286&&x<552){jFan=1+(x-286)/38;jAuto=0;}
+   else if(x>=559&&x<631){if(jFan<7)jFan++;jAuto=0;}
+ }else if((x<105||x>=695)&&((y>=104&&y<162)||(y>=232&&y<290))){
+   int s=x>=695;jTemp[s]+=y<162?1:-1;
+   if(jTemp[s]>53)jTemp[s]=53;if(jTemp[s]<33)jTemp[s]=33;
+   if(s)jSync=0;if(jSync)jTemp[1]=jTemp[0];
+ }
+ bShow(18);
+}
+#else
 static void jCabin(int x,int y){
  sprite(b8_cabin,x,y,-1);
  if(!jFan)return;
@@ -145,16 +221,15 @@ static void jClimate(void){
  for(int i=0;i<7;i++)grad(272+38*i,314,33,40,i<jFan?0xffffff:0x333337,i<jFan?accents[bstyle]:0x1c1d1f);
  bButton(548,305,72,59,"+",0);
  bButton(637,305,143,59,jFlow==0?"Frente":jFlow==1?"Pés":"Vidro",0);
- item(0,5,"Menu",b8_mini_pick,0);item(1,5,"A/C",(B8Sprite){0},jAC&&jFan);item(2,5,"AUTO",(B8Sprite){0},jAuto&&jFan);
- item(3,5,"SYNC",(B8Sprite){0},jSync);item(4,5,"Cores",b8_sun,0);jClimateSymbols();
+ item(0,4,"Menu",b8_mini_pick,0);item(1,4,"A/C",(B8Sprite){0},jAC&&jFan);item(2,4,"AUTO",(B8Sprite){0},jAuto&&jFan);
+ item(3,4,"SYNC",(B8Sprite){0},jSync);jClimateSymbols();
 }
 static void jClimateTap(int x,int y){
  if(y>=393){
-   if(x<160){bShow(0);return;}
-   if(x<320){jAC=!jAC;if(!jFan)jFan=3;}
-   else if(x<480){jAuto=!jAuto||!jFan;if(jAuto){jAC=1;jFan=3;jFlow=0;}}
-   else if(x<640){jSync=!jSync;if(jSync)jTemp[1]=jTemp[0];}
-   else {bShow(13);return;}
+   if(x<200){bShow(0);return;}
+   if(x<400){jAC=!jAC;if(!jFan)jFan=3;}
+   else if(x<600){jAuto=!jAuto||!jFan;if(jAuto){jAC=1;jFan=3;jFlow=0;}}
+   else {jSync=!jSync;if(jSync)jTemp[1]=jTemp[0];}
  }else if(y>=293){
    if(x<175)jFan=jFan?0:3;
    else if(x<261){if(jFan)jFan--;jAuto=0;}
@@ -168,6 +243,7 @@ static void jClimateTap(int x,int y){
  }
  bShow(18);
 }
+#endif
 static int band=0,memoryMode=0,station=947,stations[15]={887,921,947,985,1017,1033,1051,1079};
 static void jRadio(void){
  bBase();char s[24];
@@ -182,7 +258,7 @@ static void jRadio(void){
  }
  for(int i=0;i<3;i++)box(151+168*i,352,161,4,i==band?accents[bstyle]:0x42444a);
  item(0,5,"Menu",b8_mini_pick,0);item(1,5,"Anterior",(B8Sprite){0},0);item(2,5,"Próxima",(B8Sprite){0},0);
- item(3,5,memoryMode?"Cancelar":"Memorizar",(B8Sprite){0},memoryMode);item(4,5,"Rádio 5532",b8_mini_speaker,0);
+ item(3,5,memoryMode?"Cancelar":"Memorizar",(B8Sprite){0},memoryMode);item(4,5,"Som",b8_mini_speaker,0);
  bArrow(239,451,-1);bArrow(399,451,1);
  if(memoryMode){jStroke(550,441,570,461);jStroke(570,441,550,461);}
  else {
@@ -193,14 +269,14 @@ static void jRadio(void){
 static void jRadioTap(int x,int y){
  if(y>=393){
   if(x<160){bShow(0);return;}
-  if(x<320)band=(band+2)%3;else if(x<480)band=(band+1)%3;else if(x<640)memoryMode=!memoryMode;else {bLaunch("RADIO");return;}
+  if(x<320)band=(band+2)%3;else if(x<480)band=(band+1)%3;else if(x<640)memoryMode=!memoryMode;else {bLaunch("SOUND");return;}
  }else if(y>315){if(x>=151&&x<655)band=(x-151)/168;}
  else if(y>=166&&x>=15&&x<785){int n=band*5+(x-15)/154;if(memoryMode||!stations[n]){stations[n]=station;memoryMode=0;}else station=stations[n];}
  else if(x<140||x>660){station+=x<140?-1:1;if(station>1080)station=875;if(station<875)station=1080;}
  bShow(19);
 }
 static const char*widgets[]={"Veículo","Rádio FM","Clima","Condução","Turbo","Óleo","Potência","Giro","Velocidade","Consumo","Água","Força G"};
-static const int destWidget[]={1,19,18,4,3,3,3,3,8,2,3,3};
+static const int destWidget[]={1,19,18,4,3,3,3,3,2,2,3,3};
 static int pages[30][4],counts[30],nPages,current,editing[4],nEditing,isNew;
 static void newPage(int add){
  if(add&&nPages==30){bShow(20);return;}
@@ -227,13 +303,14 @@ static void jPages(void){
    grad(x,y,w,h,0x26282e,0x040509);bBorder(x,y,w,h,0x5a5e64);shine(x,y+h-1,w,120);
    vt(x+14,y+5,widgets[k],0,0xe1e2e5);
    double r=response_factor(),v[]={0,station/10.,jTemp[0]/2.,0,load*.0165*r+speed/360.,86+load*.23*r,load*1.18*r,800+speed*(14+4*r)+load*25*r,speed,speed/fuel_rate(),88+load*.08,hypot((load-30)*.0075,(speed-60)*.005)};
-   const char*units[]={"","MHz","°C","","bar","°C","kW","rpm","km/h","km/l","°C","g"};
+   v[6]=displayPower(v[6]);v[8]=displayDistance(v[8]);v[9]=displayDistance(v[9]);
+   const char*units[]={"","MHz","°C","","bar","°C",powerUnit(),"rpm",speedUnit(),unitMask&4?"mi/l":"km/l","°C","g"};
    if(!k&&h>200)sprite(b8_panelCar,x+w/2-121,y+69,-1);
    else if(!k||k==3)vc(x+w/2,y+h/2-6,k?modes[profile]:"Jetta TSI",2,0xffffff);
    else if(k==2&&(jTemp[0]==33||jTemp[0]==53))vc(x+w/2,y+h/2-8,jTemp[0]==33?"LOW":"HIGH",2,0xffffff);
    else {char num[24];bNum(num,24,v[k],k==4||k==11?2:k==9||k<=2?1:0);snprintf(str,sizeof str,"%s %s",num,units[k]);vc(x+w/2,y+h/2-8,str,2,0xffffff);}
  }
- item(0,4,"Menu",b8_mini_pick,0);item(1,4,"Editar",b8_mini_gear,0);item(2,4,"Adicionar página",b8_mini_flag,0);item(3,4,"Simular",b8_mini_car,0);
+ item(0,4,"Menu",b8_mini_pick,0);item(1,4,"Editar",b8_mini_gear,0);item(2,4,"Adicionar página",b8_mini_flag,0);item(3,4,"Ajustes",b8_mini_gear,0);
 }
 static void jPagesTap(int x,int y){
  if(bpage==21){
@@ -249,7 +326,7 @@ static void jPagesTap(int x,int y){
   }bShow(21);return;
  }
  if(!nPages){newPage(1);return;}
- if(y>=393){if(x<200)bShow(0);else if(x<600)newPage(x>=400);else bShow(8);return;}
+ if(y>=393){if(x<200)bShow(0);else if(x<600)newPage(x>=400);else bShow(22);return;}
  if(y<110){current=(current+nPages+(x<400?-1:1))%nPages;bShow(20);return;}
  int n=counts[current],idx=n==1?0:n==3?(x<400?0:(y<250?1:2)):(x>=400)+2*(n==4&&y>=250);
  if(idx<n)bShow(destWidget[pages[current][idx]]);

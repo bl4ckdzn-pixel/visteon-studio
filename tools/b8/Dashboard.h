@@ -2,7 +2,22 @@
 #include <string.h>
 typedef struct { unsigned offset; int w,h; } B8Sprite;
 #include "b8_assets.h"
+#ifdef VST_PQ_DIALS
+#include "ui_assets.h"
+#endif
 static uint8_t *art;
+static unsigned developerTaps;
+static int settingsOffset;
+#ifdef VST_PQ_DIALS
+static int settingsClip, parentPanel[50];
+static int nested(int p){
+ switch(p){
+ case 6:case 14:case 15:case 18:case 24:case 29:case 31:case 32:case 33:case 35:
+ case 38:case 40:case 41:case 43:case 44:case 45:case 46:case 47:case 48:case 49:return 1;
+ default:return 0;
+ }
+}
+#endif
 static int bpage, bstyle, option, individual[3]={2,2,2}, dialset[3]={1,0,2}, carColor;
 static const char *modes[]={"Eco","Comfort","Normal","Sport","Individual"};
 static const char *bnames[]={"Menu","Estado do veículo","Desde a partida","Monitor de desempenho","Modo de condução","Individual","Ajustes do veículo","Instrumentos","Simulador","Menu","Car-Net","Navegação","Trânsito","Cores da tela","Tela de inicialização","Laptimer","Home","Abertura"};
@@ -36,7 +51,12 @@ static void sprite(B8Sprite s,int x,int y,int mask){
   if(mask>=0){alpha_px(x+i,y+j,mask,p[3]);continue;}
   int a=255-p[3];unsigned c=a?get(x+i,y+j):0;
   unsigned r=p[0]+(c>>16)*a/255,g=p[1]+((c>>8)&255)*a/255,b=p[2]+(c&255)*a/255;
-  px(x+i,y+j,r<<16|g<<8|b);
+  unsigned rgb=r<<16|g<<8|b;
+#ifdef VST_PQ_DIALS
+  if(s.offset==b8_ring.offset && b>r+32 && g>r+12)
+    rgb=fade(0x010101*r,accents[bstyle],b-r);
+#endif
+  px(x+i,y+j,rgb);
  }
 }
 static void grad(int x,int y,int w,int h,int a,int b){
@@ -60,38 +80,100 @@ static void shineColor(int x,int y,int w,int strength,unsigned hue){
 }
 static void shine(int x,int y,int w,int strength){shineColor(x,y,w,strength,accents[bstyle]);}
 static void bArrow(int x,int y,int dir){
+#ifdef VST_PQ_DIALS
+ sprite(dir<0?ui_back:ui_next,x-12,y-12,-1);
+#else
  for(int i=-10;i<=10;i++)box(x+dir*(5-abs(i))-1,y+i,3,1,0xf4f4f4);
+#endif
 }
 static void bBorder(int x,int y,int w,int h,unsigned c){
  box(x,y,w,1,c);box(x,y+h-1,w,1,c);box(x,y,1,h,c);box(x+w-1,y,1,h,c);
 }
 static int modeInfo;
+static int facePQ[3]={0,1,0};
+#ifdef VST_PQ_DIALS
+// Widget layers come from the same HTML as the desktop preview. Each strip
+// has an independently rendered state. The guest owns navigation and values.
+static void drawPart(HTMLPart part){
+ if(part.offset>B8_BYTES||part.runs>(B8_BYTES-part.offset)/6)return;
+ const unsigned char *p=art+part.offset;
+ int at=0;
+ for(unsigned i=0;i<part.runs;i++,p+=6){
+  int count=p[0]+(p[1]<<8)+((p[2]&127)<<16);
+  if(at+count>part.w*part.h)return;
+  if(p[2]&128){at+=count;continue;}
+  unsigned rgb=p[3]+(p[4]<<8)+(p[5]<<16);
+  // Only recolor accent pixels in control artwork. Leave photography,
+  // logos, warning colors and the face artwork in their original palette.
+  int r=rgb>>16,g=(rgb>>8)&255,b=rgb&255;
+  if(part.y>=393){
+    // Common neutral surface for all pre-rendered footers, with a subtle
+    // tint on selected controls. Preserve the luminance of white glyphs.
+    int low=r<g?r:g;if(b<low)low=b;
+    int high=r>g?r:g;if(b>high)high=b;
+    if(high-low>14&&low<40)rgb=fade(0x06070a,accents[bstyle],high>95?28:high/3);
+    else if(high<40)rgb=0x06070a;
+  }else if(rgb==0xe6ad3f)rgb=accents[bstyle];
+  else if((bpage==24||bpage==25||bpage==28||bpage==45||bpage==46||bpage==47||bpage==48)
+    && (bpage!=25||part.y>=300||b>135) && b>r+7 && g>r && 10*(g-r)>4*(b-r) && 10*(g-r)<9*(b-r))
+     rgb=fade(0x010101*r,accents[bstyle],(b-r)*255/233);
+  int x=at%part.w,y=at/part.w;
+  at+=count;
+  while(count--){
+    int py=y+part.y;
+    if(!settingsClip||(py>=104&&py<393)){
+      unsigned color=rgb;
+      if(py>=381&&py<393&&b>r+4&&b>g&&b<100&&bpage!=1&&bpage!=39)
+        color=fade(0x06070a,accents[bstyle],(b-r)/2);
+      px(x+part.x,py,color);
+    }
+    if(++x==part.w){x=0;y++;}
+  }
+ }
+}
+#endif
 static void bBase(void){
  grad(0,0,800,480,0x131418,0x030407);
+#ifdef VST_PQ_DIALS
+ int tm=((uiTime+(int)last)/60)%1440;
+ drawPart(html_status[profile]);
+ drawPart(html_hour[tm/60]);drawPart(html_minute[tm%60]);
+#else
  grad(0,0,800,40,0x101115,0x040508);
  box(0,40,800,1,0x343538);
  // Running virtual clock, like the rest of the trip computer.
- int tm=(14*60+9+(int)(last/60.))%1440;
+ int tm=((uiTime+(int)last)/60)%1440;
  char t[16];snprintf(t,sizeof t,"%02d:%02d",tm/60,tm%60);
  sprite(b8_mini_car,14,3,0xf2f3f5);
- vc(400,2,t,1,0xfafafa);
+ vt(59,3,modes[profile],1,0xffffff);vc(400,2,t,1,0xfafafa);
  vt(686,2,"21,0 °C",1,0xf8f8fa);
+#endif
 }
 static void top(void){
  bBase();
+#ifdef VST_PQ_DIALS
+ if(bpage==3){
+   grad(0,42,800,351,0x030305,0x000000);
+   bBorder(15,47,60,40,0x55585b);bArrow(45,67,-1);
+   bBorder(725,47,60,40,0x55585b);bArrow(755,67,1);
+   vc(400,47,bnames[3],1,0xffffff);
+   return;
+ }
+#endif
  bBorder(16,49,61,53,0x737479);bArrow(47,75,-1);
  vc(400,52,bnames[bpage],2,0xffffff);
  bBorder(724,49,60,53,0x737479);bArrow(754,75,1);
 }
 static void item(int n,int count,const char*name,B8Sprite ic,int sel){
  int x=n*800/count,w=(n+1)*800/count-x;
+ box(x,395,w,85,0x06070a);
  if(n)box(x,405,1,62,0x57595d);
- if(sel)grad(x+1,395,w-2,84,fade(0x060709,accents[bstyle],44),0x040406);
+ if(sel)grad(x+1,395,w-2,84,fade(0x06070a,accents[bstyle],24),fade(0x06070a,accents[bstyle],10));
  vc(x+w/2,399,name,0,0xffffff);sprite(ic,x+w/2-19,433,0xf7f7f8);
 }
 static void bFooter(void){
- box(0,393,800,1,fade(0x6c6d70,accents[bstyle],166));shine(0,393,800,105);
- item(0,5,"Menu",b8_mini_pick,0);item(1,5,"Veículo",b8_mini_car,bpage==1);
+ box(0,393,800,1,fade(0x6c6d70,accents[bstyle],166));
+ item(0,5,"Menu",b8_mini_pick,0);item(1,5,(bpage==1||bpage==2||bpage==3||bpage==40||bpage==41)?"Seleção":"Veículo",b8_mini_car,bpage==1);
  item(2,5,"Viagem",b8_mini_gas,bpage==2);item(3,5,"Sport",b8_mini_flag,bpage==3||bpage==7);
  item(4,5,"Ajustes",b8_mini_gear,bpage==6||bpage==8);
 }
@@ -101,7 +183,7 @@ static void bHome(void){
  "Som","Viagem","Sport","Modos","Cores","Ajustes","Home","Configuração"};
  B8Sprite ico[]={b8_radio,b8_media,b8_net,b8_connect,b8_phone,b8_auto,b8_navigation,b8_traffic,
  b8_sound,b8_journey,b8_performance,b8_sport,b8_lighting,b8_welcome,b8_instruments,b8_setup};
-#ifdef STUDIO_HD
+#if defined(STUDIO_HD) || defined(VST_PQ_DIALS)
  labels[13]="Manutenção";labels[15]="Ajustes";
 #endif
  for(int i=0;i<8;i++){
@@ -118,7 +200,7 @@ static void bHome(void){
   static const unsigned colors[]={0xf14728,0xf14728,0x3980ea,0xf14728,
       0x35bc8a,0xf2b438,0x3980ea,0x3980ea,
       0xf14728,0xf2b438,0xf2b438,0xf2b438,0x91979e,0xf2b438,0x91979e,0x91979e};
-  unsigned hue=fade(0,menuTone<0?colors[j]:tones[menuTone],102+brightness*17);
+  unsigned hue=fade(0,menuTone==-1?colors[j]:menuTone==-2?vivid[bstyle]:tones[menuTone],102+brightness*17);
   box(x,y+109,150,3,hue);
   shineColor(x+1,y+111,148,222,hue);
   vc(cx,y+119,labels[j],1,0xf9f9fa);
@@ -127,7 +209,7 @@ static void bHome(void){
  for(int f=0;f<2;f++) {
    int selected=(f==(bpage==9));
    for(int u=-6;u<=6;u++)for(int v=-6;v<=6;v++)
-     if(u*u+v*v<=34)px(388+24*f+u,450+v,selected?(menuTone<0?0xffbf37:tones[menuTone]):0x636365);
+     if(u*u+v*v<=34)px(388+24*f+u,450+v,selected?(menuTone==-1?0xffbf37:accents[bstyle]):0x636365);
  }
   bArrow(bpage==9?40:760,450,bpage==9?-1:1);
 }
@@ -141,35 +223,97 @@ static void bRow(int i,const char*label,const char*value,B8Sprite ic){
  vt(99,y+15,label,1,0xffffff);
  vt(722-measure(value,1),y+15,value,1,0xe1e3e5);bArrow(749,y+30,1);
 }
+#ifdef VST_PQ_DIALS
+#include "pq_dials.h"
+// Use the same local assets for the compact Home and gauge controls.
+static void smallIcon(B8Sprite s,int cx,int cy,int w,int quarter,int mask){
+ if(!s.w||!s.h||w<=0||s.offset+4u*s.w*s.h>B8_BYTES)return;
+ int h=(s.h*w+s.w/2)/s.w;
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int i=(2*x+1)*s.w/(2*w),j=(2*y+1)*s.h/(2*h);
+   const uint8_t *p=art+s.offset+4*(j*s.w+i);
+   if(!p[3])continue;
+   int dx=x-w/2,dy=y-h/2;
+   int xx=cx+(quarter==1?-dy:quarter==2?-dx:quarter==3?dy:dx);
+   int yy=cy+(quarter==1?dx:quarter==2?-dy:quarter==3?-dx:dy);
+   if(mask>=0){alpha_px(xx,yy,mask,p[3]);continue;}
+   unsigned a=255-p[3],c=get(xx,yy);
+   unsigned r=p[0]+(c>>16)*a/255,g=p[1]+((c>>8)&255)*a/255,b=p[2]+(c&255)*a/255;
+   px(xx,yy,(r<<16)|(g<<8)|b);
+ }
+}
+static void pqTexture(const unsigned char *src,int size,int cx,int cy,double angle){
+ const double ca=cos(angle)/.93,sa=sin(angle)/.93;
+ for(int y=-size/2;y<(size+1)/2;y++)for(int x=-size/2;x<(size+1)/2;x++){
+   int u=(int)(x*ca+y*sa+size/2+.5),v=(int)(y*ca-x*sa+size/2+.5);
+   if(u<0||v<0||u>=size||v>=size)continue;
+   const unsigned char *p=src+4*(v*size+u);
+   if(p[3])alpha_px(cx+x,cy+y,(p[0]<<16)|(p[1]<<8)|p[2],p[3]);
+ }
+}
+#endif
 static void bDial(int n,int kind){
  int x=10+n*264;double r=response_factor(),v1=load*.0165*r+speed/360.;
- double vv[]={v1,86+load*.23*r,load*1.18*r,800+speed*(14+4*r)+load*25*r,88+load*.08};
- double max[]={2.5,160,160,8000,130};
- const char*name[]={"Pressão do turbo","Óleo","Potência","Rotação","Arrefecimento"};
- const char*unit[]={"bar","°C","kW","rpm","°C"};
- B8Sprite ic[]={b8_mini_turbo,b8_mini_oil,b8_mini_flag,b8_mini_stopwatch,b8_mini_coolant};
+ double rpm=800+speed*(14+4*r)+load*25*r,kw=load*1.18*r;
+ double vv[]={v1,86+load*.23*r,kw,rpm,88+load*.08,0,kw*60000/(2*3.14159265359*rpm),speed,load,fuel_rate()};
+ double max[]={2.5,160,200,8000,130,1.5,500,280,100,40};
+ const char*name[]={"Pressão do turbo","Óleo","Potência","Rotação","Arrefecimento","Força G","Torque","Velocidade","Carga do motor","Consumo"};
+ const char*unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
  int cy=230,cx=x+125;
+#ifdef VST_PQ_DIALS
+ cx=138+262*n;cy=241;
+ smallIcon(ui_next,cx,108,27,3,-1);
+ smallIcon(ui_next,cx+118,375,27,1,-1);
+#endif
    if(kind==5){
+#ifdef VST_PQ_DIALS
+     smallIcon(b8_gForce,cx,cy,220,0,-1);
+#else
      sprite(b8_gForce,cx-119,cy-119,-1);
+#endif
      double lateral=(load-30)*.0075,longitudinal=(speed-60)*.005;
      char grav[24];bNum(grav,24,sqrt(lateral*lateral+longitudinal*longitudinal),2);
      vc(cx,cy-39,grav,3,0xffffff);vc(cx,cy+24,"g",1,0xffffff);
      int mx=cx+(int)(lateral*170.),my=cy-74+(int)(longitudinal*39.);
      for(int yy=-5;yy<=5;yy++)for(int xx=-5;xx<=5;xx++)if(xx*xx+yy*yy<=25)px(mx+xx,my+yy,0xfe3723);
-     vc(cx,355,"Força G",1,0xdde1e7);return;
+     vc(cx,cy+120,"Força G",0,0xdde1e7);return;
    }
 
- sprite(kind==3?b8_redscale:b8_scale,x,cy-125,-1);
- double v=vv[kind],a=(135.+270.*fmin(1.,v/max[kind]))*3.14159265359/180.;
+ int face=facePQ[n];
+ double v=vv[kind],a=(-135.+270.*fmin(1.,v/max[kind]))*3.14159265359/180.;
+#ifdef VST_PQ_DIALS
+ if(face==2)pqTexture(pqDial,231,cx,cy,0);
+ else smallIcon(face==1?b8_redscale:b8_scale,cx,cy,232,0,-1);
+ pqTexture(pqHand,254,cx,cy,a);
+#else
+ sprite(face==1?b8_redscale:b8_scale,x,cy-125,-1);
+ a+=3.14159265359/2;
  double co=cos(a),si=sin(a);
  for(int py=-110;py<=110;py++)for(int xx=-110;xx<=110;xx++){
    double t=co*xx+si*py;if(t<68.||t>109.)continue;
    double width=4.7-(t-68.)*.08-fabs(co*py-si*xx);
    if(width>0)alpha_px(cx+xx,cy+py,width>1.9?0xff7554:0xf51c07,(unsigned)(fmin(width,1.)*255));
  }
- char num[32];bNum(num,32,v,kind==0?2:0);
- if(kind!=0&&kind!=2)sprite(ic[kind],cx-19,159,0xe3e6ed);vc(cx,(kind==0||kind==2)?192:200,num,3,0xffffff);
- vc(cx,249,unit[kind],1,0xe5e9f1);vc(cx,355,name[kind],1,0xe2e4e8);
+#endif
+ // The needle follows the base value regardless of display units.
+ double shown=kind==2?displayPower(v):kind==6?displayTorque(v):kind==7?displayDistance(v):v;
+ char num[32];bNum(num,sizeof num,shown,kind==0?2:(kind==6&&(unitMask&2))||kind==9?1:0);
+ int size=measure(num,2)<=103?2:1;vc(cx,cy-(size==2?37:31),num,size,0xffffff);
+ vc(cx,cy+7,unit[kind],0,0xe5e9f1);
+ const char *label=jText(name[kind]);
+ B8Sprite icon=kind==1?b8_mini_oil:kind==4?b8_mini_coolant:(B8Sprite){0};
+#ifdef VST_PQ_DIALS
+ if(kind==2)icon=b8_mini_engine;
+ int extra=icon.w?32:0;
+ int left=cx-(measure(label,0)+extra)/2;
+ if(icon.w)smallIcon(icon,left+13,374,27,0,0xffffff);
+ vt(left+extra,361,label,0,0xffffff);
+#else
+ int z=measure(label,1)+(icon.w?44:0)>248?0:1;
+ int left=cx-(measure(label,z)+(icon.w?44:0))/2;
+ if(icon.w)sprite(icon,left,354,0xffffff);
+ vt(left+(icon.w?44:0),z?355:359,label,z,0xffffff);
+#endif
 }
 
 
@@ -183,18 +327,12 @@ static void bLaunch(const char*);
 #include "Jetta.h"
 static int inspection=0;
 static unsigned alerts12=1u<<5; // Demonstration only. Oil service initially highlighted.
-#ifndef STUDIO_HD
-#include "PartAtlas.h"
-#endif
 static void transparentCar(int x,int y,int part){
  if(part<0||part>=6)return;
 #ifdef STUDIO_HD
  // Browser mode supplies the original full-resolution textures.
  sprite(b8_sedan,x,y,-1);
 #else
- const unsigned char*data=inspectionParts[part];
- const unsigned char*metal=inspectionParts[6];
- unsigned remain=metal[0],vMetal=metal[1];metal+=2;
  const unsigned char*body=art+b8_inspection.offset;
  const int warn=(alerts12>>part)&1;
  static const uint32_t finish[2][6]={
@@ -205,58 +343,123 @@ static void transparentCar(int x,int y,int part){
     const unsigned k=i<15?i/3:4;
     tone[i]=fade(finish[warn][k],finish[warn][k+1],(i-3*k)*85);
  }
- unsigned n=0;
- for(;data[0]&&n<468u*223u;data+=2){
-   unsigned len=data[0],v=data[1];
-   for(unsigned j=0;j<len&&n<468u*223u;j++,n++,body+=4){
-     const int xx=x+(int)(n%468u),yy=y+27+(int)(n/468u);
-     if(!remain&&*metal){remain=*metal++;vMetal=*metal++;}
-     const unsigned ghost=remain?vMetal:0;
-     if(remain)remain--;
-     if(xx<0||xx>=800||yy<0||yy>=480)continue;
+ for(int w=0;w<223;w++){
+   for(int u=0;u<468;u++,body+=4){
+     const int xx=x+u,yy=y+27+w;
+     if(xx<0||xx>=800||yy<0||yy>=480||!body[3])continue;
      const unsigned luma=(body[0]+2u*body[1]+body[2])>>2;
      if(body[3])alpha_px(xx,yy,0x010101u*luma,body[3]*3/4);
-     if(part==0||part==1||part==4){
+     if(part==2||part==3){
+       // Follow the two visible sidewalls in the body photograph itself.
+       // The detached wheel atlas uses a different camera angle.
+       int rear=u>340;
+       int dx=u-(rear?419:224),dy=w-(rear?137:179);
+       dx+=dy/9;
+       int radial=dx*dx*1000/(rear?900:1444)+dy*dy*1000/(rear?1600:2209);
+       int rimX=dx-(rear?9:10);
+       int rim=rimX*rimX*1000/(rear?289:484)+dy*dy*1000/(rear?900:1156);
+       if(part==3){
+         // Discs lie behind the spokes, concentric with the two visible hubs.
+         if(rim>=38&&rim<=630)alpha_px(xx,yy,tone[5+luma/25],luma>140?95:218);
+       }else if(radial<=965&&rim>=980)
+         alpha_px(xx,yy,tone[4+luma/24],body[3]*4/5);
+     }else if(part==0||part==1||part==4){
        const int channel=part==0?1:part==1?2:0;
        int peak=body[channel],a=body[(channel+1)%3],b=body[(channel+2)%3];
        int delta=peak-(a>b?a:b);
-       if(n%468<195&&n/468>90&&n/468<185&&delta>5)
+       int area=part==4?(u>=156&&u<=191&&w>=99&&w<=128):(u<195&&w>90&&w<185);
+       if(area&&delta>5)
          alpha_px(xx,yy,tone[peak/16],delta>35?245:(delta-5)*8);
      }else{
-       if(ghost)alpha_px(xx,yy,0x010101u*(30+(ghost&15)*15),(ghost>>4)*3);
-       if(v)alpha_px(xx,yy,tone[v&15],(v>>4)*17);
+       // Oil is indicated in the lower area of the engine in this view.
+       int dx=u-106+(w-164)/3,dy=w-164;
+       int green=(int)body[1]-((int)body[0]+body[2])/2;
+       if(abs(dx)<32&&abs(dy)<15&&green>3)
+         alpha_px(xx,yy,tone[5+luma/26],green>15?230:green*14);
      }
    }
  }
 #endif
 }
+#ifdef VST_PQ_DIALS
+// Use the very same top view as ParkPilot. Rotate the nose from left to up.
+// Side is the driver's perspective looking forward, independent of steering.
+static void tirePanel(int warn){
+ const B8Sprite s=ui_roof;
+ const int height=252,width=(s.h*height+s.w/2)/s.w;
+ const int left=530-width/2,top=100;
+ if(art && s.offset+4u*s.w*s.h<=B8_BYTES){
+   for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+     // Average four premultiplied samples before compositing narrow trim.
+     unsigned mix[4]={0};
+     for(int j=1;j<=3;j+=2)for(int k=1;k<=3;k+=2){
+       int sx=(4*y+j)*s.w/(4*height),sy=s.h-1-(4*x+k)*s.h/(4*width);
+       const uint8_t *p=art+s.offset+4*(sy*s.w+sx);
+       for(int ch=0;ch<4;ch++)mix[ch]+=p[ch];
+     }
+     if(!mix[3])continue;
+     unsigned a=1020-mix[3],c=get(left+x,top+y);
+     unsigned r=(mix[0]+(c>>16)*a/255)/4;
+     unsigned g=(mix[1]+((c>>8)&255)*a/255)/4;
+     unsigned b=(mix[2]+(c&255)*a/255)/4;
+     px(left+x,top+y,(r<<16)|(g<<8)|b);
+   }
+ }
+ static const char *const labels[]={"Dianteiro esquerdo","Dianteiro direito","Traseiro esquerdo","Traseiro direito"};
+ for(int i=0;i<4;i++){
+   int right=i%2,cx=right?699:360,cy=i<2?154:300;
+   vc(cx,cy-48,labels[i],0,0xd0d3d9);
+   int end=right?left+width-8:left+8;
+   box(right?end:cx+55,cy,abs(end-(right?cx-55:cx+55)),1,0x858a90);
+   box(end-2,cy-2,5,5,0xe1e4ea);
+   if(havePSI){
+     char v[12];snprintf(v,sizeof v,"%d",tirePSI[i]);
+     int x=cx-(measure(v,3)+7+measure("PSI",0))/2;
+     vt(x,cy-25,v,3,0xffffff);
+     vt(x+measure(v,3)+7,cy+3,"PSI",0,0xc9cdd3);
+   }else vc(cx,cy-24,"--",3,0x9b9fa4);
+ }
+ // Never infer a safe pressure or a per-wheel alarm from a generic flag.
+ vc(530,361,havePSI?(warn?"Atenção aos pneus":"Pressões simuladas"):"Pressão individual indisponível",
+    0,(warn&&havePSI)?0xffcf0a:0xc4c6ca);
+}
+#endif
 static void jControls(void){
  bBase();
- const char *entries[]={"Climatronic","Inicialização","Idioma","Adicionar página","Páginas","Cores da tela","Simulador","Veículo","Som"};
+ const char *entries[]={"Climatronic","Inicialização","Idioma","Adicionar página","Páginas","Cores da tela","Manutenção","Veículo","Som"};
  if(bpage==22){
-   vc(400,54,"Ajustes",2,0xffffff);
+   vc(400,54,"Ajustes",2,0xffffff);bButton(608,48,176,54,"Unidades",0);
    for(int i=0;i<9;i++)bButton(15+(i%3)*259,111+i/3*92,250,81,i==2?(jLang==0?"Idioma   PT-BR":jLang==1?"English":"Español"):entries[i],0);
  }else{
    vc(400,50,"Manutenção",2,0xffffff);
+#ifdef VST_PQ_DIALS
+   if(inspection==2)tirePanel((alerts12>>2)&1);
+   else
+#endif
    transparentCar(289,89,inspection);
-   static const char *const components[]={"Motor","Câmbio","Rodas","Freios","Bateria","Óleo"};
+   static const char *const components[]={"Motor","Câmbio","Pneus","Freios","Bateria","Óleo"};
    for(int i=0;i<6;i++){
      int y=107+i*47;
      grad(12,y,247,45,i==inspection?0x525357:0x17191d,0x090a0b);
      vt(32,y+6,components[i],1,0xffffff);
      if(i==inspection)box(12,y,4,45,accents[bstyle]);
      for(int dy=-6;dy<=6;dy++)for(int dx=-6;dx<=6;dx++)if(dx*dx+dy*dy<=36)
-       px(235+dx,y+22+dy,alerts12&(1u<<i)?0xffcf0a:0x16ec73);
+       px(235+dx,y+22+dy,alerts12&(1u<<i)?0xffcf0a:(i==2?0x9399a1:0x16ec73));
    }
-   int warn=(alerts12>>inspection)&1;
-   grad(267,346,525,46,0x161920,0x040608);
-   if(inspection==0)vt(279,350,"EA888 Gen 3",1,0xe1e2e6);
-   if(inspection==1)vt(279,350,"DSG 6 DQ250",1,0xe1e2e6);
-   vc(inspection<=1?667:530,350,warn?(inspection==5?"Atenção   850 km":"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
+   if(inspection!=2){
+     int warn=(alerts12>>inspection)&1;
+     grad(267,346,525,46,0x161920,0x040608);
+     if(inspection==0)vt(279,350,"EA888 Gen 3",1,0xe1e2e6);
+     if(inspection==1)vt(279,350,"DSG 6 DQ250",1,0xe1e2e6);
+     vc(inspection<=1?667:530,350,warn?(inspection==5?((unitMask&4)?"Atenção   528 mi":"Atenção   850 km"):"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
+   }
  }
  bFooter();
 }
-static void bDraw(void){
+#ifdef VST_PQ_DIALS
+#include "JettaUI.h"
+#endif
+static void drawPanel(void){
 #ifdef STUDIO_HD
  inkCount=0;
 #endif
@@ -266,6 +469,20 @@ static void bDraw(void){
  if(firstUntil>0) {
    if(last<firstUntil){startArt(0);return;}
    firstUntil=0;
+ }
+#ifdef VST_PQ_DIALS
+ if(bpage==1||bpage==13||bpage==24||bpage==2||bpage==11||bpage==12||bpage==16||bpage==22||bpage>=25){render16();return;}
+#endif
+ if(bpage==24){
+   bBase();vc(400,54,"Unidades",2,0xffffff);bButton(16,48,135,54,"Voltar",0);
+   const char*labels[]={"Potência","Torque","Distância"};
+   const char*options[]={"CV","kW","Nm","kgfm","km","mi"};
+   for(int i=0;i<3;i++){
+     int y=116+89*i;
+     vt(38,y+17,labels[i],1,0xffffff);
+     for(int j=0;j<2;j++)bButton(372+j*202,y,188,66,options[i*2+j],((unitMask>>i)&1)==j);
+   }
+   bFooter();return;
  }
  if(bpage==22||bpage==23){jControls();return;}
  if(bpage==18){jClimate();return;}
@@ -300,18 +517,18 @@ static void bDraw(void){
    for(int i=0;i<14;i++)box(46+i,142-i,3,3,0x16ec73);
    }else vt(41,119,"!",1,0xffcf0a);
    vt(83,120,(alerts12&1)?"Motor":"Motor OK",1,(alerts12&1)?0xffcf0a:0xffffff);
-   vt(83,158,"Revisão   850 km",0,(alerts12&32)?0xffcf0a:0xffffff);
+   vt(83,158,(unitMask&4)?"Revisão   528 mi":"Revisão   850 km",0,(alerts12&32)?0xffcf0a:0xffffff);
    bButton(26,233,243,53,"Manutenção",0);
    bBorder(26,304,243,53,0x727479);
    sprite(b8_mini_flag,37,313,0xfcfcff);
    vt(82,314,"Modo de condução",0,0xffffff);
  }else if(bpage==2){
    double flow=fuel_rate();
-   bNum(a,40,dist,2);bNum(b,40,flow>0?speed/flow:0,1);bNum(c,40,fuel>0?dist/fuel:0,1);bNum(d,40,fuel,2);
-   vt(57,123,a,2,0xffffff);vt(166,133,"km",1,0xffffff);
+   bNum(a,40,displayDistance(dist),2);bNum(b,40,flow>0?displayDistance(speed/flow):0,1);bNum(c,40,fuel>0?displayDistance(dist/fuel):0,1);bNum(d,40,fuel,2);
+   vt(57,123,a,2,0xffffff);vt(166,133,distanceUnit(),1,0xffffff);
    vt(57,168,d,1,0xffffff);vt(166,168,"l",1,0xffffff);
-   char speedbuf[24];snprintf(speedbuf,sizeof speedbuf,"%d km/h",speed);vc(400,142,speedbuf,2,0xffffff);
-   vt(578,123,c,2,0xffffff);vt(690,133,"km/l",1,0xffffff);
+   char speedbuf[24];snprintf(speedbuf,sizeof speedbuf,"%.0f %s",displayDistance(speed),speedUnit());vc(400,142,speedbuf,2,0xffffff);
+   vt(578,123,c,2,0xffffff);vt(690,133,(unitMask&4)?"mi/l":"km/l",1,0xffffff);
    vt(578,168,"Instantâneo",0,0xd4d5d9);vt(699,166,b,1,0xffffff);
    grad(0,355,800,30,0x303238,0x5c5e66);
    for(int x=-185;x<=185;x++)for(int y=-8;y<=8;y++){
@@ -338,9 +555,9 @@ static void bDraw(void){
      int sel=profile==i,cx=105+i*147,w=130,x=cx-w/2,y=109;
      for(int r=0;r<130;r++)for(int u=x;u<x+w;u++)
         alpha_px(u,y+r,sel?0x060708:0x0a0d12,sel?190:148+r/3);
-     bBorder(x,y,w,130,sel?0xffd119:0xe0e2e6);
+     bBorder(x,y,w,130,0xe0e2e6);
      sprite(icons[i],cx-35,125,sel?0xffdb13:0xffffff);
-     box(x+10,190,w-20,1,sel?0xffd119:0xb2b6bd);
+     box(x+10,190,w-20,1,0xb2b6bd);
      vc(cx,197,modes[i],i==4?0:1,sel?0xffe15b:0xffffff);
      if(sel)box(x,y+125,w,5,0xffd119);
    }
@@ -371,9 +588,9 @@ static void bDraw(void){
    bRow(0,"Modo de condução",modes[profile],b8_mini_flag);
    bRow(1,"Cores da tela",colors[bstyle],b8_sun);
    bRow(2,"Climatronic","Ajustar",b8_mini_car);
-   bRow(3,"Parâmetros da simulação",paused?"Pausada":"Ativa",b8_mini_stopwatch);
+   bRow(3,"Ajustes do sistema","",b8_mini_gear);
  }else if(bpage==8){
-   snprintf(a,40,"%d km/h",speed);snprintf(b,40,"%d %%",load);
+   snprintf(a,40,"%.0f %s",displayDistance(speed),speedUnit());snprintf(b,40,"%d %%",load);
    for(int i=0;i<2;i++){
      int y=120+i*82;
      vt(43,y+16,i?"Carga do motor":"Velocidade",1,0xefefef);
@@ -385,7 +602,19 @@ static void bDraw(void){
  }
  bFooter();
 }
+static void bDraw(void){
+ drawPanel();
+#ifdef VST_PQ_DIALS
+ if(!art||!fb||firstUntil>last)return;
+ if(bpage==18){bBorder(15,7,60,46,0x54555a);bArrow(45,30,-1);}
+ if(bpage!=0&&bpage!=9&&bpage!=13&&bpage!=17&&bpage!=34&&bpage!=36&&bpage!=42)
+   box(0,393,800,2,accents[bstyle]);
+#endif
+}
 static void bShow(int p){
+#ifdef VST_PQ_DIALS
+ if(p!=bpage&&nested(p)&&bpage!=34&&!(nested(bpage)&&parentPanel[bpage]==p))parentPanel[p]=bpage;
+#endif
  if(p!=13)choosingTone=0;
  bpage=p;if(p!=4)modeInfo=0;updateHue();
  if(p==2)fprintf(stderr,"VST-B8: TRIP %.6f %.6f\n",dist,fuel);
@@ -393,8 +622,13 @@ static void bShow(int p){
  bDraw();
 }
 static void bLaunch(const char *key){
+#ifdef VST_PQ_DIALS
+ if(!strcmp(key,"SETUP"))settingsOffset=0;
+ bShow(!strcmp(key,"MEDIA")?U_MEDIA:!strcmp(key,"PHONE")?U_PHONE:!strcmp(key,"SOUND")?U_AUDIO:!strcmp(key,"APP")?U_APP:!strcmp(key,"RADIO")?19:22);
+#else
  active=0;radio=1;memcpy(fb,saved,fsize);
  fprintf(stderr,"VST-GUEST: native menu CLOSE\nVST-B8: KEY %s\n",key);
+#endif
 }
 static void bTouch(int x,int y){
  if(!active){
@@ -411,6 +645,34 @@ static void bTouch(int x,int y){
  tick();
  if(x<0||x>=800||y<0||y>=480)return;
  firstUntil=0;
+#ifdef VST_PQ_DIALS
+ if(bpage==22&&y<5&&x>=720){
+   settingsOffset+=(x-760)*8;
+   if(settingsOffset<0)settingsOffset=0;
+   if(settingsOffset>462)settingsOffset=462;
+   bShow(22);return;
+ }
+ if(nested(bpage)&&x<92&&((bpage==18&&y>=6&&y<58)||(bpage!=18&&y>=42&&y<103))){
+   bShow(parentPanel[bpage]);return;
+ }
+ if(uiTouch(x,y))return;
+#endif
+ if(bpage==22&&x>=608&&y>=48&&y<103){developerTaps=0;bShow(24);return;}
+ if(bpage==24&&y<393){
+   if(y>=48&&y<103&&x>=16&&x<=151){bShow(22);return;}
+   if(y>=116&&y<383&&(y-116)%89<66&&x>=372&&x<762&&(x-372)%202<188){
+     int i=(y-116)/89,j=(x-372)/202;
+     unitMask=(unitMask&~(1u<<i))|(j<<i);
+     fprintf(stderr,"VST-B8: UNITS %u\n",unitMask);bShow(24);
+   }
+   return;
+ }
+ // Bench-only entry. Never expose simulated speed on normal settings pages.
+ if(bpage==22&&y>=42&&y<108&&x>=200&&x<600){
+   if(++developerTaps==7){developerTaps=0;bShow(8);}
+   return;
+ }
+ developerTaps=0;
  if(bpage==22&&y<393){
    if(y<111||x<15)return;
    int r=(y-111)/92,c=(x-15)/259;
@@ -419,7 +681,7 @@ static void bTouch(int x,int y){
    if(pick==2){jLang=(jLang+1)%3;fprintf(stderr,"VST-B8: LANG %d\n",jLang);bShow(22);return;}
    if(pick==3||(pick==4&&!nPages)){newPage(1);return;}
    if(pick==8){bLaunch("SOUND");return;}
-   const int target[]={18,14,22,21,20,13,8,1,0};
+   const int target[]={18,14,22,21,20,13,23,1,0};
    bShow(target[pick]);return;
  }
  if(bpage==23&&y<393){
@@ -465,6 +727,9 @@ static void bTouch(int x,int y){
     }
     if(y<32)return;
     int j=x/200+4*(y>=227)+8*(bpage==9);
+#ifdef VST_PQ_DIALS
+    if(j==13){inspection=5;bShow(23);return;}
+#endif
     static const int dest[]={19,-1,10,-1,-1,1,11,12, -1,2,3,4,13,22,16,-1};
     static const char *key[]={"RADIO","MEDIA","","APP","PHONE","","","", "SOUND","","","","","","","SETUP"};
     if(dest[j]>=0){if(dest[j]==5)profile=4;bShow(dest[j]);return;}
@@ -505,12 +770,21 @@ static void bTouch(int x,int y){
  int row=(y-112)/68;
  if(bpage==1&&y>=295&&y<367&&x<286){bShow(4);return;}
  if(bpage==2&&y>=278&&y<335&&x>=544&&x<767){dist=0;fuel=0;fprintf(stderr,"VST-B8: RESET\n");}
- if(bpage==3){int n=x/267;dialset[n]=(dialset[n]+(y<159?5:1))%6;}
+ if(bpage==3){
+   int n=x/267;
+   if(y>=106&&y<350&&dialset[n]!=5){
+#ifdef VST_PQ_DIALS
+     facePQ[n]=(facePQ[n]+1)%3;
+#else
+     facePQ[n]=(facePQ[n]+1)%2;
+#endif
+   }else dialset[n]=(dialset[n]+(y<106?9:1))%10;
+ }
  if(bpage==6&&y>=112){
    if(row==0){bShow(4);return;}
    if(row==1){bShow(13);return;}
    if(row==2){bShow(18);return;}
-   if(row==3){bShow(8);return;}
+   if(row==3){bShow(22);return;}
  }else if(bpage==8){
    int delta=x>=365&&x<448?-10:x>=665&&x<748?10:0;
    if(y>=120&&y<182)speed+=delta;
