@@ -15,8 +15,15 @@ import AppKit
 @MainActor @Observable
 final class EmulatorEngine {
     // MARK: Paths (Arquivos) — durable copies bundled under the project's emulator/.
-    var forkDir = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/emulator/rcd330-fw"
-    var firmwareTar = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/emulator/firmware/std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar"
+    private static let projectRoot: String = {
+        let files = FileManager.default
+        let adjacent = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        let candidates = [adjacent, URL(fileURLWithPath: files.currentDirectoryPath),
+                          files.homeDirectoryForCurrentUser.appendingPathComponent("Documents/CODE/visteon-studio")]
+        return (candidates.first { files.isReadableFile(atPath: $0.appendingPathComponent("tools/emu_daemon.py").path) } ?? adjacent).path
+    }()
+    var forkDir = EmulatorEngine.projectRoot + "/emulator/rcd330-fw"
+    var firmwareTar = EmulatorEngine.projectRoot + "/emulator/firmware/std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar"
     /// Optional VIP (RH850) firmware override; empty = the firmware's own vipImage.bin.
     var vipImage = ""
     /// Optional original guest root filesystem; supplied by the owner.
@@ -26,7 +33,7 @@ final class EmulatorEngine {
     var sdImage = ""
     /// Optional external coding JSON; empty = build one from the Coding fields below.
     var codingFileOverride = ""
-    var daemon = "/Users/gabrielmtinto/Documents/CODE/visteon-studio/tools/emu_daemon.py"
+    var daemon = EmulatorEngine.projectRoot + "/tools/emu_daemon.py"
     var brewPath = "/opt/homebrew/bin"
 
     // MARK: Coding
@@ -71,6 +78,21 @@ final class EmulatorEngine {
     private var audioBootPending = 0
     private var lastRadioTry: Date?
     private var b8MenuPending = false
+    // UI17 unpacks its graphics asynchronously. A stationary FM screen can
+    // stop swapping buffers before the guest has had a chance to bind them.
+    struct RadioRefresh {
+        private var since: TimeInterval?
+        private var attempts = 0
+        private let deadlines: [TimeInterval] = [8, 20, 40, 65, 95, 130]
+        mutating func step(now: TimeInterval, page: Int?, pending: Bool, ready: Bool) -> Int? {
+            guard pending, !ready, page == 249 else { since = nil; return nil }
+            guard let since else { self.since = now; return nil }
+            guard attempts < deadlines.count, now - since >= deadlines[attempts] else { return nil }
+            attempts += 1
+            return attempts.isMultiple(of: 2) ? -1 : 1
+        }
+    }
+    private var radioRefresh = RadioRefresh()
     private var b8SoundRequested: Date?
     private var b8IsRadio = false
     // BR10 presents the FM screen briefly during a native transition. Wait
@@ -127,10 +149,25 @@ final class EmulatorEngine {
         ["BR6","BR7","BR8","BR9","BR10"].contains { firmwareTar.hasSuffix("-\($0)-QEMU-APENAS.tar") }
     }
 
+    @ObservationIgnored lazy var jettaPlayback = JettaPlayback()
+    var devicePage: DevicePage?
+    // Volatile and opt-in. The simulated values only go to the QEMU test guest.
+    var demoTires = false
+    var jetta20: Bool { firmwareTar.hasSuffix("UI20-JETTA-BR10-QEMU-APENAS.tar") }
+    var jetta19: Bool { jetta20 || firmwareTar.hasSuffix("UI19-JETTA-BR10-QEMU-APENAS.tar") }
+    var delayedAtlas: Bool { jetta19 || firmwareTar.hasSuffix("UI18-JETTA-BR10-QEMU-APENAS.tar") || firmwareTar.hasSuffix("UI17-JETTA-BR10-QEMU-APENAS.tar") }
+    var jetta16: Bool { delayedAtlas || firmwareTar.hasSuffix("UI16-JETTA-BR10-QEMU-APENAS.tar") }
+    static let jettaKeys = ["RADIO","MEDIA","PHONE","APP","SETUP","MENU","SOUND","POWER","PT"]
+    private func jettaKey(_ key: String) {
+        guard vehiclePanelOpen, welcome == nil, let i = Self.jettaKeys.firstIndex(of:key) else { return }
+        forwardInput("tap \(40 + i*80) 2")
+    }
+
     func showB8Menu() {
         guard b8Selected, running, guestUIVisible else { return }
         b8SoundRequested = nil
         if vehiclePanelOpen {
+            if jetta16 { jettaKey("MENU"); return }
             if b8Page != 0 { tap(x: 62, y: 432) }
         } else if br10 {
             menuReturn = MenuReturn()
@@ -149,6 +186,7 @@ final class EmulatorEngine {
     @discardableResult
     func selectBrazilianPortuguese() async -> Bool {
         guard b8Selected, b8Page == 0, running, !languageProgress, let session = logFile else { return false }
+        if jetta16 { jettaKey("PT"); return true }
         languageProgress = true
         defer { languageProgress = false }
         func valid() -> Bool { running && !Task.isCancelled && session == logFile }
@@ -220,10 +258,16 @@ final class EmulatorEngine {
         var e = ProcessInfo.processInfo.environment
         e["PATH"] = brewPath + ":" + (e["PATH"] ?? "/usr/bin:/bin")
         e["QEMU_VIP_PORT"] = String(vipPort)
+        if jetta20 && demoTires { e["VST_TIRE_PSI"] = "32,33,31,32" }
         if supportsVisualOptions {
             let saved = UserDefaults.standard.string(forKey:"mib2.visual") ?? "008600"
             let value = e["VS_B8"] == "1" ? "008600" : saved
-            e["VST_LANG"] = String(min(2,max(0,UserDefaults.standard.integer(forKey:"mib2.language"))))
+            e["VST_LANG"] = e["VS_B8"] == "1" ? "0" : String(min(2,max(0,UserDefaults.standard.integer(forKey:"mib2.language"))))
+            e["VST_UNITS"] = e["VS_B8"] == "1" ? "0" : String(UserDefaults.standard.integer(forKey:"mib2.units") & 7)
+            if jetta19 {
+                let tone = UserDefaults.standard.object(forKey:"mib2.theme") as? Int ?? -1
+                e["VST_THEME"] = String(e["VS_B8"] == "1" ? -1 : min(23,max(-2,tone)))
+            }
             e["VST_VISUAL"] = Self.validVisual(value) ? value : "008600"
         }
         return e
@@ -272,8 +316,10 @@ final class EmulatorEngine {
         lastVisitToDarkScreen = nil
         frame = nil
         guestUIVisible = false
+        radioRefresh = RadioRefresh()
         bootStarted = Date()
         bootStage = "Preparando os arquivos da emulação…"
+        devicePage = nil
         vehiclePanelOpen = false
         currentPage = nil
         welcome = nil
@@ -282,7 +328,7 @@ final class EmulatorEngine {
         audioBootPending = 0
         lastRadioTry = nil
         menuReturn = MenuReturn()
-        b8MenuPending = b8Selected
+        b8MenuPending = b8Selected && !jetta20
         b8IsRadio = false
         b8SoundRequested = nil
         pageLogOffset = 0
@@ -381,6 +427,8 @@ final class EmulatorEngine {
     }
 
     private func finishSession() {
+        devicePage = nil
+        if jetta16 { jettaPlayback.stop() }
         pollTask?.cancel()
         pollTask = nil
         pendingBridge = nil
@@ -447,7 +495,7 @@ final class EmulatorEngine {
         refreshing = true
         defer { if bridge === active { refreshing = false } }
         let path = ppmOut
-        if skipSafe, safeTicks < 60 {
+        if !jetta20, skipSafe, safeTicks < 60 {
             safeTicks += 1
             _ = await active.command("safe 0")
             guard running, bridge === active, !Task.isCancelled else { return }
@@ -456,7 +504,7 @@ final class EmulatorEngine {
         guard running, bridge === active, !Task.isCancelled else { return }
         let previousPage = currentPage
         updatePageFromLog()
-        if b8Selected && b8MenuPending && (currentPage == nil || (wakeAttempted && currentPage == 38 && !guestUIVisible)) && !vehiclePanelOpen,
+        if !jetta20 && b8Selected && b8MenuPending && (currentPage == nil || (wakeAttempted && currentPage == 38 && !guestUIVisible)) && !vehiclePanelOpen,
            let began = hmiBegan, audioBootPending < 2 {
             let now = Date()
             let delay = now.timeIntervalSince(began)
@@ -470,8 +518,11 @@ final class EmulatorEngine {
         if reply == "OK", let raw = FileManager.default.contents(atPath: path),
            let img = Self.decodePPM(raw) {
             frame = img
-            if !guestUIVisible && Self.hasLitPixels(raw) { guestUIVisible = true }
-            if !guestUIVisible, b8MenuPending, !vehiclePanelOpen,
+            if !guestUIVisible && (!jetta20 || vehiclePanelOpen) && Self.hasLitPixels(raw) { guestUIVisible = true }
+            if jetta20, !guestUIVisible, let start = bootStarted, Date().timeIntervalSince(start) > 90 {
+                bootStage = "Sem imagem da UI20. Confira os eventos JETTA20 em Ver log."
+            }
+            if !jetta20, !guestUIVisible, b8MenuPending, !vehiclePanelOpen,
                firmwareTar.hasSuffix("-BR10-QEMU-APENAS.tar"), let start = bootStarted {
                 let now = Date()
                 if darkSince == nil { darkSince = now }
@@ -525,6 +576,12 @@ final class EmulatorEngine {
                 let radioCandidate = b8MenuPending || currentPage == 249 || currentPage == 232 || currentPage == nil ||
                     (currentPage == 250 && previousPage == 250)
                 b8IsRadio = !vehiclePanelOpen && radioCandidate && Self.hasRadioBadge(raw)
+                if delayedAtlas,
+                   let step = radioRefresh.step(now: ProcessInfo.processInfo.systemUptime,
+                       page: currentPage, pending: b8MenuPending && guestUIVisible && !vehiclePanelOpen && !b8IsRadio,
+                       ready: seenReady) {
+                    knob(step)
+                }
                 if br10 && b8MenuPending && !vehiclePanelOpen {
                     switch menuReturn.observe(ProcessInfo.processInfo.systemUptime, badge:b8IsRadio, page:currentPage) {
                     case .tapBadge:
@@ -563,6 +620,15 @@ final class EmulatorEngine {
 
     /// Track actual ShowPage events, reading only appended log bytes. Unknown
     /// pages are never fragmented by the executive presentation.
+    static func benchPage(in line: String) -> Int? {
+        guard let prefix = line.range(of: "VST-B8: PAGE ") else { return nil }
+        let tail = line[prefix.upperBound...]
+        let digits = tail.prefix(while: { $0.isNumber })
+        guard tail.dropFirst(digits.count).hasPrefix(" MODE "),
+              let page = Int(digits), (0...49).contains(page) else { return nil }
+        return page
+    }
+
     private func updatePageFromLog() {
         guard let url = logFile, let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
@@ -580,6 +646,7 @@ final class EmulatorEngine {
             if text.contains("VST-B8: READY") { seenReady = true }
             if !guestUIVisible {
                 if text.contains("Starting headless") { bootStage = "Inicializando o QEMU…" }
+                if text.contains("JETTA20: starting display") { bootStage = "Preparando o visor ARM…" }
                 if text.contains("Linux version") { bootStage = "Carregando o sistema da central…" }
                 if text.contains("HMI main start") { bootStage = "Iniciando a interface da central…" }
                 if text.contains("VPageManager::ShowPage") { bootStage = "Aguardando a primeira imagem…" }
@@ -606,12 +673,39 @@ final class EmulatorEngine {
                     b8Page = nil
                 }
                 guard b8Selected else { continue }
+                if jetta16 && vehiclePanelOpen && ProcessInfo.processInfo.environment["VS_B8"] != "1" {
+                    if let r = line.range(of:"VST-B8: MIX ") {
+                        let mix = line[r.upperBound...].split(whereSeparator: { $0.isWhitespace }).compactMap { Int($0) }
+                        jettaPlayback.mix(mix)
+                    }
+                    if let r = line.range(of:"VST-B8: AUDIO ") {
+                        let command = line[r.upperBound...].split(whereSeparator: { $0.isWhitespace })
+                        if command.count == 2, let value = Int(command[1]) {
+                            jettaPlayback.command(String(command[0]),value)
+                        }
+                    }
+                }
+                if ProcessInfo.processInfo.environment["VS_B8"] != "1", let r = line.range(of: "VST-B8: UNITS "),
+                   let flags = Int(line[r.upperBound...].prefix(1)), (0...7).contains(flags) {
+                    UserDefaults.standard.set(flags, forKey: "mib2.units")
+                }
                 if ProcessInfo.processInfo.environment["VS_B8"] != "1", let r = line.range(of: "VST-B8: LANG "), let language = Int(line[r.upperBound...].prefix(1)), (0...2).contains(language) {
                     UserDefaults.standard.set(language,forKey:"mib2.language")
                 }
-                if let r = line.range(of: "VST-B8: PAGE "), let page = Int(line[r.upperBound...].prefix(while: { $0.isNumber })), (0...23).contains(page) {
+                if let page = Self.benchPage(in:line) {
+                    if page != 31 { devicePage = nil }
                     if page != 0 { welcome = nil }
                     if welcome == nil { b8Page = page }
+                }
+                if jetta20, b8Page == 31, let r = line.range(of: "VST-B8: DEVICES "),
+                   let action = Int(line[r.upperBound...].prefix(1)) {
+                    devicePage = DevicePage(rawValue: action)
+                }
+                if jetta19, let r = line.range(of:"VST-B8: THEME "),
+                   ProcessInfo.processInfo.environment["VS_B8"] != "1",
+                   let tone = Int(line[r.upperBound...].trimmingCharacters(in:.whitespacesAndNewlines)),
+                   (-2...23).contains(tone) {
+                    UserDefaults.standard.set(tone,forKey:"mib2.theme")
                 }
                 if let r = line.range(of: "VST-B8: VISUAL "),
                    supportsVisualOptions,
@@ -646,6 +740,7 @@ final class EmulatorEngine {
         Task { [weak self] in
             let response = await active.command(command)
             guard let self, self.running, self.bridge === active else { return }
+            if self.jetta20 && response == "OK" { await self.refresh() }
             self.inputWarning = response == "OK" ? nil : "Controle: \(response ?? "ponte desconectada")"
         }
     }
@@ -658,12 +753,19 @@ final class EmulatorEngine {
         forwardInput("tap 28 444")
     }
 
+    // Reserved final slot in the virtual key strip. Each step moves eight pixels.
+    func scrollSettings(_ steps:Int) {
+        guard jetta19, vehiclePanelOpen, b8Page == 22, welcome == nil, steps != 0 else { return }
+        forwardInput("tap \(760+min(39,max(-39,steps))) 2")
+    }
+
     /// Inject a touch at display coordinate (0..799, 0..479).
     func tap(x: Int, y: Int) {
         guard (0..<800).contains(x), (0..<480).contains(y) else { return }
         // A tap on the welcome image skips it without selecting a hidden tile.
         if welcome != nil { redrawWelcome(); return }
         if br10 && guestUIVisible && b8MenuPending { b8MenuPending = false }
+        let y = jetta16 ? max(8,y) : y
         forwardInput("tap \(x) \(y)")
         // This arrow always selects page 2, even if the first touch just arrived.
         // Only repeat this idempotent home action, never a toggle or an edit.
@@ -681,6 +783,7 @@ final class EmulatorEngine {
 
     /// Press a faceplate button over the VIP control port.
     func button(_ name: String) {
+        if jetta16 && vehiclePanelOpen { jettaKey(name); return }
         guard Self.buttons.contains(name) else { return }
         if br10 && name != "RADIO" && guestUIVisible { b8MenuPending = false }
         forwardInput("btn \(name)")

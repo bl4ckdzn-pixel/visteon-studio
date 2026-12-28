@@ -4,6 +4,64 @@ import XCTest
 
 final class RadioFrameTests: XCTestCase {
     @MainActor
+    func testPageRecordRejectsSplitDigits() {
+        XCTAssertEqual(EmulatorEngine.benchPage(in:"VST-B8: PAGE 41 MODE 2 SPEED 65 LOAD 35"),41)
+        XCTAssertNil(EmulatorEngine.benchPage(in:"VST-B8: PAGE 4qemu-system-rh850: warning"))
+        XCTAssertNil(EmulatorEngine.benchPage(in:"VST-B8: PAGE 50 MODE 0"))
+    }
+    func testGuestGestures() {
+        func swipe(_ page: Int, _ x: CGFloat, _ y: CGFloat) -> Int? {
+            MIBSwipe.target(page:page,x:410,y:202,dx:x,dy:y)?.0
+        }
+        XCTAssertNil(swipe(0,-45,0))
+        XCTAssertEqual(swipe(0,-290,0),747)
+        XCTAssertEqual(swipe(9,210,0),40)
+        XCTAssertNil(swipe(9,-250,0))
+        XCTAssertEqual(swipe(2,-210,0),750)
+        XCTAssertEqual(swipe(2,210,0),45)
+        XCTAssertEqual(swipe(3,0,109),410)
+        XCTAssertNil(swipe(22,0,110))
+        XCTAssertNil(swipe(0,-90,85))
+    }
+
+    func testCompactDockTouches() throws {
+        for page in [1, 2, 3, 11, 16, 18, 22, 25, 40, 41, 49] {
+            let dock = try XCTUnwrap(MIBBarLayout(page:page))
+            XCTAssertEqual(dock.hit(392),392)
+            XCTAssertNil(dock.hit(412))
+            XCTAssertEqual(dock.hit(432),432)
+        }
+        for page in [0,9] {
+            let dock = try XCTUnwrap(MIBBarLayout(page:page))
+            XCTAssertNil(dock.hit(430))
+            XCTAssertEqual(dock.hit(460),452)
+        }
+        for page in [13,17,34,36,42,249] {
+            XCTAssertNil(MIBBarLayout(page:page))
+        }
+    }
+
+
+    @MainActor
+    func testLateGraphicsRefreshOnlyOnIdleRadio() async {
+        var refresh = EmulatorEngine.RadioRefresh()
+        XCTAssertNil(refresh.step(now:0, page:249, pending:true, ready:false))
+        XCTAssertNil(refresh.step(now:7, page:249, pending:true, ready:false))
+        XCTAssertNil(refresh.step(now:8, page:232, pending:true, ready:false))
+        XCTAssertNil(refresh.step(now:10, page:249, pending:true, ready:false))
+        XCTAssertEqual(refresh.step(now:18, page:249, pending:true, ready:false),1)
+        XCTAssertNil(refresh.step(now:19, page:249, pending:true, ready:false))
+        XCTAssertEqual(refresh.step(now:30, page:249, pending:true, ready:false),-1)
+        XCTAssertNil(refresh.step(now:51, page:249, pending:true, ready:true))
+        XCTAssertNil(refresh.step(now:75, page:249, pending:false, ready:false))
+        var stalled = EmulatorEngine.RadioRefresh()
+        let attempts = (0...300).compactMap { t in
+            stalled.step(now:Double(t), page:249, pending:true, ready:false)
+        }
+        XCTAssertEqual(attempts,[1,-1,1,-1,1,-1])
+    }
+
+    @MainActor
     func testMenuReturnWaitsForConfirmedFrames() async {
         var r = EmulatorEngine.MenuReturn()
         XCTAssertNil(r.observe(0, badge:true, page:249))

@@ -1,8 +1,51 @@
 import XCTest
+import SwiftUI
 import Foundation
 @testable import VisteonStudio
 
 final class PassatB8Tests: XCTestCase {
+    @MainActor
+    func testUI20PhoneAnimation() throws {
+        let engine = EmulatorEngine()
+        XCTAssertFalse(engine.demoTires)
+        let base = URL(fileURLWithPath: engine.forkDir).deletingLastPathComponent()
+        XCTAssertTrue(PhoneSequence5532.load(emulator:base.appendingPathComponent("absent")).isEmpty)
+        guard FileManager.default.fileExists(atPath:base.appendingPathComponent("redux-lab/gallery-5532/09-animacoes").path)
+        else { throw XCTSkip("Galeria privada da 5532 ausente") }
+        let frames = PhoneSequence5532.load(emulator:base)
+        XCTAssertEqual(frames.count,23)
+        XCTAssertNotEqual(frames.first?.tiffRepresentation,frames.last?.tiffRepresentation)
+    }
+
+    @MainActor
+    func testUI20Gallery() throws {
+        // Only these guest frames can be exported. Never include desktop overlays,
+        // keyboard input, Bluetooth results, local tracks or session files.
+        guard ProcessInfo.processInfo.environment["VS_GALLERY"] == "1" else { throw XCTSkip("UI20 opt-in") }
+        let root = URL(fileURLWithPath: EmulatorEngine().forkDir).deletingLastPathComponent().deletingLastPathComponent()
+        let source = root.appendingPathComponent("docs/b8-lab/qemu20")
+        let gallery = source.appendingPathComponent("gallery")
+        try FileManager.default.createDirectory(at:gallery, withIntermediateDirectories:true)
+        let scenes: [(Int, String, Bool)] = [
+            (0,"01-menu",false),(9,"page-two",false),(1,"state",true),(41,"think-blue",true),
+            (18,"climate",false),(22,"system",false),(22,"settings-scroll",false),
+            (23,"tires",false),(23,"boot-tires",false),(23,"battery",false),(23,"brakes",false),(23,"oil",false),
+            (4,"modes",false),(26,"phone",false),(31,"bluetooth",false),
+            (3,"sport",false),(16,"widgets",false),(11,"map",false),(28,"equalizer",false)
+        ]
+        for (page, label, small) in scenes {
+            let raw = try Data(contentsOf:source.appendingPathComponent(label + ".ppm"))
+            XCTAssertTrue(EmulatorEngine.hasLitPixels(raw))
+            let frame = try XCTUnwrap(EmulatorEngine.decodePPM(raw))
+            let screen = MIBScreen(frame:frame, page:page, scale:1, compact:.constant(small), tap:{_,_ in})
+            let image = try XCTUnwrap(ImageRenderer(content:screen).cgImage)
+            XCTAssertEqual(image.width,800)
+            XCTAssertEqual(image.height,480)
+            let png = try XCTUnwrap(NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]))
+            try png.write(to:gallery.appendingPathComponent(label+".png"),options:.atomic)
+        }
+    }
+
     func testAppleWindowFilter() {
         XCTAssertTrue(CarPlayWindowPreview.accepts(owner:"com.apple.dt.Devices",title:"CarPlay Simulator - iPhone",count:1))
         XCTAssertFalse(CarPlayWindowPreview.accepts(owner:"another.application",title:"CarPlay Simulator",count:1))
@@ -70,10 +113,14 @@ final class PassatB8Tests: XCTestCase {
         e.refreshSeconds = 0.55
         e.vipPort = 4478
         e.firmwareTar = ProcessInfo.processInfo.environment["VS_B8_IMAGE"] ?? URL(fileURLWithPath:e.forkDir).deletingLastPathComponent()
-            .appendingPathComponent("variants/5532-passat-b8-UI14-JETTA-BR10-QEMU-APENAS.tar").path
+            .appendingPathComponent("variants/5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar").path
         // Reproduce a slow launch (e.g. macOS file access dialog) without
         // changing the actual runner or granting any system permissions.
         let originalFork = e.forkDir
+        let ui16 = e.jetta16
+        let ui19 = e.jetta19
+        let ui18 = ui19 || e.firmwareTar.hasSuffix("UI18-JETTA-BR10-QEMU-APENAS.tar")
+        let ui17 = ui18 || e.firmwareTar.hasSuffix("UI17-JETTA-BR10-QEMU-APENAS.tar")
         let delayed = ProcessInfo.processInfo.environment["VS_TEST_SLOW_START"] == "1"
         let wrapper = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { if delayed { try? FileManager.default.removeItem(at:wrapper) } }
@@ -101,8 +148,17 @@ final class PassatB8Tests: XCTestCase {
         }
         let initialDir = try XCTUnwrap(e.logFile).deletingLastPathComponent()
         var dir: URL { e.logFile?.deletingLastPathComponent() ?? initialDir }
+        let folder: String
+        if e.jetta20 { folder = "qemu20" }
+        else if ui19 { folder = "qemu19" }
+        else if ui18 { folder = "qemu18" }
+        else if ui17 { folder = "qemu17" }
+        else if ui16 { folder = "qemu16" }
+        else if ProcessInfo.processInfo.environment["VS_ART"] == "1" { folder = "br11/guest" }
+        else if delayed { folder = "qemu10-delayed" }
+        else { folder = ProcessInfo.processInfo.environment["VS_B8_SHORT"] == "1" ? "qemu10-startup" : "qemu14" }
         let out = URL(fileURLWithPath:e.forkDir).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent(ProcessInfo.processInfo.environment["VS_ART"] == "1" ? "docs/b8-lab/br11/guest" : delayed ? "docs/b8-lab/qemu10-delayed" : (ProcessInfo.processInfo.environment["VS_B8_SHORT"] == "1" ? "docs/b8-lab/qemu10-startup" : "docs/b8-lab/qemu14"))
+            .appendingPathComponent("docs/b8-lab").appendingPathComponent(folder)
         try FileManager.default.createDirectory(at:out,withIntermediateDirectories:true)
         func wait(_ label:String, page:Int? = nil, native:Int? = nil, maxTime:Double=18) async throws {
             let limit = Date().addingTimeInterval(maxTime)
@@ -143,12 +199,136 @@ final class PassatB8Tests: XCTestCase {
             e.tap(x:x,y:y)
             try await wait(name,page:page)
         }
-        try await wait("01-menu",page:0,maxTime:280)
+        try await wait("01-menu",page:0,maxTime:e.jetta20 ? 115 : 280)
+        if e.jetta20 {
+            XCTAssertEqual(initialDir,dir)
+            let log = String(decoding:try Data(contentsOf:dir.appendingPathComponent("boot.log")), as:UTF8.self)
+            XCTAssertEqual(log.components(separatedBy:"JETTA20: first frame").count,2)
+            XCTAssertTrue(log.contains("JETTA20: touch ready"))
+            for name in ["vip.log","arm.log"] {
+                XCTAssertTrue(FileManager.default.fileExists(atPath:dir.appendingPathComponent(name).path))
+            }
+            XCTAssertFalse(log.contains("qemu-system-rh850: warning"))
+            XCTAssertFalse(log.contains("HMI main start"))
+            XCTAssertFalse(log.contains("VPageManager::ShowPage"))
+            XCTAssertFalse(log.contains("Segmentation fault"))
+            XCTAssertNil(e.currentPage)
+            print("UI20 MENU",Date().timeIntervalSince(e.bootStarted ?? Date()))
+            if ProcessInfo.processInfo.environment["VS_BOOT_ONLY"] == "1" {
+                try await tap(747,450,"boot-second",9)
+                try await tap(300,310,"boot-maintenance",23)
+                try await tap(115,222,"boot-tires",23)
+                return
+            }
+        }
         try await Task.sleep(nanoseconds:2_700_000_000)
         try await wait("menu-mib",page:0)
         let switched = await e.selectBrazilianPortuguese()
         XCTAssertTrue(switched)
         try await wait("menu-pt",page:0)
+        if ui18 {
+            try await tap(747,450,"page-two",9)
+            try await tap(300,310,"maintenance",23)
+            if ui19 { try await tap(115,222,"tires",23) }
+            if e.jetta20 {
+                try await tap(115,271,"brakes",23)
+                try await tap(115,318,"battery",23)
+                try await tap(115,365,"oil",23)
+                e.button("PHONE")
+                try await wait("phone",page:26)
+                try await tap(395,230,"search",31)
+                XCTAssertEqual(e.devicePage,.search)
+                e.devicePage = nil
+                try await tap(40,68,"back-phone",26)
+                e.button("SETUP")
+                try await wait("system",page:22)
+                try await tap(260,304,"bluetooth",31)
+                try await tap(370,175,"paired",31)
+                XCTAssertEqual(e.devicePage,.paired)
+                e.devicePage = nil
+                try await tap(370,249,"history",31)
+                XCTAssertEqual(e.devicePage,.recent)
+                e.devicePage = nil
+                try await tap(40,68,"back-system",22)
+                e.button("MENU")
+                try await wait("home20",page:0)
+                try await tap(747,450,"more20",9)
+                try await tap(695,131,"modes",4)
+            }
+            e.button("MENU")
+            try await wait("main",page:0)
+            try await tap(747,450,"page-two-again",9)
+            try await tap(700,315,"settings18",22)
+            if ui19 {
+                e.scrollSettings(36)
+                try await wait("settings-scroll",page:22)
+            } else { try await tap(747,72,"settings-more",22) }
+            try await tap(390,247,"climate",18)
+            try await tap(ui19 ? 560 : 740,452,"sync",18)
+            if ui19 {
+                try await tap(44,30,"back-settings",22)
+                e.scrollSettings(-36)
+                try await wait("settings-top",page:22)
+            }
+            try await tap(87,450,"menu18",0)
+            try await tap(304,309,"state",1)
+            try await tap(65,433,"selection18",39)
+            try await tap(190,239,"think-blue",41)
+            if ProcessInfo.processInfo.environment["VS_BAR18"] == "1" { return }
+            e.button("MENU")
+            try await wait("main18",page:0)
+        }
+        if ui16 {
+            try await tap(747,450,"menu2",9)
+            try await tap(492,135,"sport",3)
+            try await tap(660,223,"faces",37)
+            try await tap(660,223,"sport-fine",3)
+            XCTAssertNotEqual(try Data(contentsOf:out.appendingPathComponent("sport.ppm")),try Data(contentsOf:out.appendingPathComponent("sport-fine.ppm")))
+            try await tap(725,433,"settings",22)
+            try await tap(380,183,"units",24)
+            try await tap(652,147,"kw",24)
+            try await tap(652,236,"kgfm",24)
+            try await tap(652,325,"miles",24)
+            try await tap(561,437,"return-setup",22)
+            if !ui19 {
+                try await tap(747,72,"setup-more",22)
+                try await tap(747,72,"setup-last",22)
+                try await tap(747,72,"setup-first",22)
+            }
+            try await tap(311,240,"equalizer",28)
+            try await tap(208,140,"bass-1",28)
+            try await tap(513,421,"balance",47)
+            try await tap(308,202,"balance-pad",47)
+            try await tap(706,429,"volume",48)
+            try await tap(224,312,"volume-low",48)
+            try await tap(86,433,"home-2",0)
+            try await tap(747,450,"second",9)
+            try await tap(492,135,"sport-kw",3)
+            for i in 0..<4 { try await tap(664,370,"metric-\(i)",3) }
+            try await tap(405,430,"trip-miles",2)
+            try await tap(80,433,"home-again",0)
+            try await tap(691,133,"app-connect",27)
+            try await tap(408,303,"carplay-info",35)
+            for (key,target) in [("MEDIA",25),("PHONE",26),("SOUND",28),("SETUP",22),("APP",27),("POWER",34),("POWER",27),("RADIO",19),("MENU",0)] {
+                e.button(key)
+                try await wait("key-"+key+"-"+String(target),page:target)
+            }
+            try await tap(745,449,"other",9)
+            try await tap(490,319,"widgets",16)
+            try await tap(264,190,"map",11)
+            try await tap(223,424,"destinations",32)
+            try await tap(264,246,"map-2",11)
+            e.button("MENU")
+            try await wait("menu-again",page:0)
+            try await tap(304,309,"car",1)
+            try await tap(ui17 ? 65 : 224,433,"selection",39)
+            try await tap(175,151,"offroad",40)
+            try await tap(34,66,"selection2",39)
+            try await tap(190,239,"eco",41)
+            try await tap(30,62,"selection3",39)
+            try await tap(ui17 ? 158 : 580,ui17 ? 367 : 332,"parkpilot",42)
+            return
+        }
         if ProcessInfo.processInfo.environment["VS_PARTS"] == "1" {
             try await tap(302,330,"ea-vehicle",1)
             try await tap(162,255,"ea-inspect",23)
@@ -235,7 +415,7 @@ final class PassatB8Tests: XCTestCase {
         try await tap(599,313,"49-gticheia",17)
         try await tap(399,213,"50-volta",14)
         try await tap(498,220,"normal",14)
-        try await tap(498,220,"51-gabriel",14)
+        try await tap(498,220,"51-demo",14)
         try await tap(599,313,"52-abertura",17)
         try await tap(401,198,"fechar",14)
         try await tap(49,68,"voltar",9)

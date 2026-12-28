@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class StudioModel {
-    var section: Section = StudioEdition.name == "Visteon Studio MIB2" ? .mib2Studio : (StudioEdition.startsInMIB ? .emulator : .overview)
+    var section: Section = StudioEdition.startsInMIB ? .emulator : .overview
     private(set) var project = StudioProject.standard()
     var screenID: UUID
     var widgetID: UUID?

@@ -14,7 +14,7 @@ struct EmulatorView: View {
     @State private var showLightMIB = false
     @State private var ptFailed = false
     @AppStorage("emulator.passatB8") private var preferPassat = (StudioEdition.startsInMIB)
-    private let passatRelative = "variants/5532-passat-b8-UI14-JETTA-BR10-QEMU-APENAS.tar"
+    private let passatRelative = "variants/5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar"
     @State private var showConfig = false
     @State private var vehicleMode = false
     @State private var vehicleLab = VehicleLab()
@@ -36,15 +36,32 @@ struct EmulatorView: View {
         engine.firmwareTar == emulatorBase.appendingPathComponent(executiveRelative).path
     }
 
+    @State private var interactive = false
+    @State private var compactBar = false
     var body: some View {
+        VStack(spacing: 8) {
+            Picker("Modo", selection: $interactive) {
+                Text("Jetta UI17 · HTML interativo").tag(true)
+                Text("Jetta UI20 · ARM / QEMU").tag(false)
+            }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:480).disabled(engine.running)
+            if interactive {
+                JettaInteractivePanel(directory: emulatorBase.deletingLastPathComponent().appendingPathComponent("dist"))
+            } else {
+                if engine.running { Text("Pare a emulação para trocar de modo.").font(.caption) }
+                firmwarePanel
+            }
+        }
+    }
+
+    private var firmwarePanel: some View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "cpu")
-                Text("Emulador QEMU · firmware da central")
+                Text(engine.jetta20 ? "Jetta UI20 · bancada ARM independente" : "Emulador QEMU · firmware da central")
                     .font(.callout).foregroundStyle(.orange)
                 Spacer()
                 Button { showLightMIB = true } label: {
-                    Label("MIB2 Studio", systemImage:"rectangle.on.rectangle")
+                    Label("Prévia HTML", systemImage:"rectangle.on.rectangle")
                 }
                  .help("Personalize a prévia independente. As opções visuais salvas serão aplicadas na próxima inicialização do QEMU.")
                 Button { wirelessLab = true } label: {
@@ -56,7 +73,7 @@ struct EmulatorView: View {
             }
 
             HStack(spacing: 10) {
-                preset("MIB2 • B8 / Golf / Jetta", relative: passatRelative)
+                preset("Jetta UI20 • ARM", relative: passatRelative)
                 preset("Original", relative: originalRelative)
                 preset("Executivo B8", relative: executiveRelative)
                 preset("Redesign nativo", relative: redesignRelative)
@@ -90,7 +107,7 @@ struct EmulatorView: View {
                         }.controlSize(.small).disabled(engine.b8Page != 0 || engine.languageProgress)
                         .help("Na grade inicial, seleciona português nas configurações da central emulada.")
                     }
-                    Text(ptFailed && engine.running ? "Volte ao MENU e tente novamente." : engine.running ? "MENU volta ao início. Toque em PT-BR para trocar o idioma dos novos menus. Leituras simuladas." : "Jetta MK6.5 · Cores da tela, Climatronic e páginas personalizadas. O QEMU abre o menu após iniciar.")
+                    Text(ptFailed && engine.running ? "Volte ao MENU e tente novamente." : engine.running ? "MENU volta ao início. Em Ajustes, toque em Idioma para trocar a língua. Leituras simuladas." : "Jetta MK6.5 · Cores da tela, Climatronic e páginas personalizadas. O QEMU abre o menu após iniciar.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -177,7 +194,7 @@ struct EmulatorView: View {
         }
         .padding(20)
         .onAppear {
-            if preferPassat && FileManager.default.fileExists(atPath: emulatorBase.appendingPathComponent(passatRelative).path) {
+            if preferPassat || StudioEdition.name == "Visteon Studio MIB2" {
                 engine.firmwareTar = emulatorBase.appendingPathComponent(passatRelative).path
             } else if preferPerformance && FileManager.default.fileExists(atPath: emulatorBase.appendingPathComponent(performanceRelative).path) {
                 engine.firmwareTar = emulatorBase.appendingPathComponent(performanceRelative).path
@@ -254,15 +271,26 @@ struct EmulatorView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else if let img = engine.frame {
                     MIBScreen(frame:img, page:engine.vehiclePanelOpen && !engine.languageProgress &&
-                              engine.firmwareTar.hasSuffix(passatRelative) ? engine.b8Page : nil, scale:scale) {
+                              engine.firmwareTar.hasSuffix(passatRelative) ? engine.b8Page : nil, scale:scale, compact:$compactBar, scroll:engine.scrollSettings) {
                         engine.tap(x:$0,y:$1)
                     }
                     .clipShape(RoundedRectangle(cornerRadius:8))
                     .allowsHitTesting(!engine.languageProgress)
+                    if engine.jetta20, engine.b8Page == 31, let request = engine.devicePage {
+                        JettaDevices(page: request, emulator: emulatorBase) { engine.devicePage = nil }
+                            .id(request).scaleEffect(scale)
+                            .frame(width: w, height: 351 * scale).offset(y: -22.5 * scale)
+                    }
+                    if engine.jetta16 && engine.vehiclePanelOpen && (engine.b8Page == 25 || engine.b8Page == 45) {
+                        JettaLocalAudio(playback:engine.jettaPlayback,compact:compactBar,queue:engine.b8Page == 45) {
+                            engine.button("MEDIA")
+                        }.frame(width:800,height:480).foregroundStyle(.white)
+                         .scaleEffect(scale).frame(width:w,height:h).clipped()
+                    }
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: engine.running ? "hourglass" : "display").font(.system(size: 40)).foregroundStyle(.secondary)
-                        Text(engine.running ? "Aguardando o primeiro frame…" : "Pressione Iniciar para bootar o firmware real.")
+                        Text(engine.running ? "Aguardando o primeiro frame…" : "Pressione Iniciar para executar a variante selecionada.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -277,14 +305,14 @@ struct EmulatorView: View {
     private var controls: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(EmulatorEngine.buttons, id: \.self) { b in
+                ForEach(engine.jetta16 ? Array(EmulatorEngine.jettaKeys.prefix(8)) : EmulatorEngine.buttons, id: \.self) { b in
                     Button(b.capitalized) {
                         showExecutiveMenu = false
                         vehicleMode = false
                         engine.button(b)
                     }
                         .buttonStyle(.bordered).controlSize(.small)
-                        .disabled(engine.languageProgress || ((performanceActive || engine.b8Selected) && engine.vehiclePanelOpen))
+                        .disabled(engine.languageProgress || (engine.jetta16 ? !engine.vehiclePanelOpen : ((performanceActive || engine.b8Selected) && engine.vehiclePanelOpen)))
                 }
             }
             HStack(spacing: 10) {
@@ -354,6 +382,11 @@ struct EmulatorView: View {
                 }
                 if engine.firmwareTar.hasSuffix(passatRelative) {
                     Text("MIB2 · 800 × 480 · Proporção original 5∶3").font(.caption)
+                    if engine.jetta20 {
+                        Toggle("Simular pressão dos pneus (PSI)", isOn: $engine.demoTires)
+                            .disabled(engine.running)
+                            .help("Ative antes de iniciar para ver quatro valores fictícios em Manutenção › Pneus.")
+                    }
                 } else {
                     Toggle("Preencher a área (em vez de ajustar com bordas)", isOn: $engine.fillScreen)
                         .font(.caption)
@@ -422,20 +455,104 @@ struct MIBBarLayout {
     static let delay: TimeInterval = 3
     let home: Bool
     init?(page: Int?) {
-        guard let page, (0...23).contains(page), page != 17 else { return nil }
+        // Palette, opening, standby, readings and ParkPilot have no navigation dock.
+        guard let page, (0...49).contains(page), ![13,17,34,36,42].contains(page) else { return nil }
         home = page == 0 || page == 9
     }
     var full: CGFloat { home ? 60 : 87 }
-    var rest: CGFloat { home ? 44 : 52 }
+    var rest: CGFloat { home ? 44 : 64 }
+    var cut: CGFloat { 480 - full }
+    var travel: CGFloat { full - rest }
+    func hit(_ y: CGFloat) -> CGFloat? {
+        if y < cut { return y }
+        guard y >= cut + travel else { return nil }
+        return home ? y - travel / 2 : y
+    }
 }
 
-private struct MIBScreen: View {
+/// A vertical drag and a wheel event both send relative movement to the guest.
+/// Keep ordinary taps on the existing 800 x 480 coordinate path.
+private struct SettingsScroll: NSViewRepresentable {
+    let scroll: (Int) -> Void
+    let tap: (Int,Int) -> Void
+    func makeNSView(context:Context) -> Surface { Surface() }
+    func updateNSView(_ view:Surface,context:Context) {
+        view.moveList = scroll
+        view.selectRow = tap
+    }
+    final class Surface: NSView {
+        override var isFlipped: Bool { true }
+        var moveList: ((Int)->Void)?
+        var selectRow: ((Int,Int)->Void)?
+        private var down = CGPoint.zero
+        private var dragging = false
+        private var pending: CGFloat = 0
+        private var flush: Task<Void,Never>?
+        private var scale: CGFloat { max(bounds.width/800,0.01) }
+        private func enqueue(_ pixels:CGFloat) {
+            pending += pixels
+            guard flush == nil else { return }
+            flush = Task { [weak self] in
+                defer { self?.flush = nil }
+                while let self, self.window != nil {
+                    try? await Task.sleep(for:.milliseconds(105))
+                    guard self.window != nil, abs(self.pending)>=4 else { break }
+                    let steps = max(-39,min(39,Int((self.pending/8).rounded())))
+                    self.pending -= CGFloat(steps*8)
+                    self.moveList?(steps)
+                }
+            }
+        }
+        override func scrollWheel(with e:NSEvent) {
+            enqueue(-e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1/scale : 58))
+        }
+        override func mouseDown(with e:NSEvent) {
+            down = convert(e.locationInWindow,from:nil)
+            dragging = false
+        }
+        override func mouseDragged(with e:NSEvent) {
+            let pos = convert(e.locationInWindow,from:nil)
+            guard dragging || abs(down.y-pos.y)>4 else { return }
+            dragging = true
+            enqueue((down.y-pos.y)/scale)
+            down = pos
+        }
+        override func mouseUp(with e:NSEvent) {
+            let pos = convert(e.locationInWindow,from:nil)
+            if !dragging && bounds.contains(pos) && abs(pending)<4 {
+                selectRow?(Int(pos.x/scale),104+Int(pos.y/scale))
+            }
+        }
+    }
+}
+
+enum MIBSwipe {
+    static func target(page: Int?, x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) -> (Int,Int)? {
+        guard (0..<800).contains(x), y >= 42, y < 393 else { return nil }
+        if page == 3, abs(dy) >= 48, abs(dy) > 1.4 * abs(dx), y >= 106 {
+            return (min(799,Int(x)),365)
+        }
+        guard abs(dx) >= 68, abs(dx) > 1.4 * abs(dy) else { return nil }
+        switch (page, dx < 0) {
+        case (0, true): return (747,450)
+        case (9, false): return (40,450)
+        case (2, let forward): return (forward ? 750 : 45,72)
+        default: return nil
+        }
+    }
+}
+
+struct MIBScreen: View {
     let frame: CGImage
     let page: Int?
     let scale: CGFloat
+    @Binding var compact: Bool
+    var scroll: ((Int) -> Void)? = nil
     let tap: (Int, Int) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduce
-    @State private var compact = false
+    // A single, non-spring transition in the desktop compositor. This is
+    // a preview timing only. Never change timing tables in an OEM image.
+    private var panelMotion: Animation? { reduce ? nil : .easeInOut(duration: 0.30) }
     @State private var lastInput: TimeInterval = 0
     private func interact() {
         lastInput = ProcessInfo.processInfo.systemUptime
@@ -449,31 +566,74 @@ private struct MIBScreen: View {
             .resizable().interpolation(.high).frame(width:width,height:height)
         ZStack(alignment:.bottom) {
             if let bar = layout {
-                let short = compact ? bar.rest : bar.full
-                picture
-                    .scaleEffect(x: 1, y: (480-short)/(480-bar.full), anchor: .top)
-                    .frame(width:width,height:height).clipped()
-                    .animation(reduce ? nil : .easeInOut(duration:0.23),value:compact)
-                picture.offset(y:bar.home ? (bar.full-short)*0.5*scale : 0)
-                    .frame(width:width,height:short * scale,alignment:.bottom)
-                    .clipped()
-                    .overlay(alignment:.top) {
-                        if compact { Color.white.opacity(0.27).frame(height:max(1,scale)) }
+                let delta = compact ? bar.travel : 0
+                ZStack(alignment:.top) {
+                    // Only the vehicle has a continuous floor. Other screens can
+                    // end in text, a map or separators that must never stretch.
+                    if page == 1, let floor = frame.cropping(to:CGRect(x:0,y:bar.cut-1,width:800,height:1)) {
+                        Image(decorative:floor,scale:1).resizable().interpolation(.none)
+                            .frame(width:width,height:(bar.travel+2)*scale)
+                            .offset(y:(bar.cut-1)*scale)
+                    } else {
+                        (bar.home ? Color.black : Color(red:0.024,green:0.028,blue:0.04))
+                            .frame(width:width,height:height)
                     }
-                    .animation(reduce ? nil : .easeInOut(duration:0.23),value:compact)
+                    if bar.home {
+                        ZStack {
+                            picture.frame(width:width,height:bar.cut*scale,alignment:.top)
+                                .clipped().id(page)
+                                .transition(.move(edge:page == 9 ? .trailing : .leading))
+                        }
+                        .clipped()
+                        .animation(panelMotion,value:page)
+                    } else {
+                        picture.frame(width:width,height:bar.cut*scale,alignment:.top).clipped()
+                    }
+                    let inset: CGFloat = compact && !bar.home ? 10 : 0
+                    let margin: CGFloat = compact && !bar.home ? 6 : 0
+                    ZStack(alignment:.top) {
+                        Color(red:0.024,green:0.028,blue:0.04)
+                        picture.offset(y:bar.home ? delta*scale/2 : 0)
+                            .frame(width:width,height:(bar.full-delta-inset-margin)*scale,alignment:.bottom)
+                            .clipped().offset(y:inset*scale)
+                        if !bar.home, let edge = frame.cropping(to:CGRect(x:0,y:bar.cut,width:800,height:1)) {
+                            Image(decorative:edge,scale:1).resizable()
+                                .frame(width:width,height:scale)
+                        }
+                    }
+                    .frame(width:width,height:(bar.full-delta)*scale)
+                    .clipped().offset(y:(bar.cut+delta)*scale)
+                }
+                .frame(width:width,height:height,alignment:.top)
+                .clipped()
+                .animation(panelMotion,value:compact)
             } else { picture }
         }
         .frame(width:width,height:height)
         .contentShape(.rect)
         .onContinuousHover { if case .active = $0, layout != nil { interact() } }
+        .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { gesture in
+            guard let target = MIBSwipe.target(page: page,
+                x: gesture.startLocation.x/scale, y: gesture.startLocation.y/scale,
+                dx: gesture.translation.width/scale, dy: gesture.translation.height/scale) else { return }
+            interact()
+            tap(target.0, target.1)
+        })
         .onTapGesture { loc in
             var y=loc.y/scale
             if let bar=layout, compact {
-                if y < 480-bar.rest { y *= (480-bar.full)/(480-bar.rest) }
-                else if bar.home { y -= (bar.full-bar.rest)/2 }
+                guard let mapped = bar.hit(y) else { interact(); return }
+                y = mapped
             }
             interact()
             tap(min(799,max(0,Int(loc.x/scale))),min(479,max(0,Int(y))))
+        }
+        .overlay(alignment:.top) {
+            if page == 22, let scroll {
+                SettingsScroll(scroll:{ interact(); scroll($0) },tap:{ interact(); tap($0,$1) })
+                    .frame(width:width,height:289*scale)
+                    .offset(y:104*scale)
+            }
         }
         .task(id:page) {
             interact()
@@ -484,6 +644,54 @@ private struct MIBScreen: View {
                 do { try await Task.sleep(for:.seconds(left>0 ? left : MIBBarLayout.delay)) }
                 catch { return }
             }
+        }
+    }
+}
+
+/// Only the Mac knows local track names and playback time. Never forward paths to QEMU.
+private struct JettaLocalAudio: View {
+    let playback: JettaPlayback
+    let compact: Bool
+    let queue: Bool
+    let showMedia: () -> Void
+    private func stamp(_ seconds:Double) -> String {
+        String(format:"%d:%02d",Int(seconds)/60,Int(seconds)%60)
+    }
+    var body: some View {
+        if queue && !playback.files.isEmpty {
+            ScrollView {
+                VStack(spacing:0) {
+                    ForEach(playback.files.indices,id: \.self) { i in
+                        Button {
+                            playback.select(i)
+                            showMedia()
+                        } label: {
+                            Text(playback.files[i].lastPathComponent).lineLimit(1)
+                                .font(.system(size:22)).padding(.horizontal,20)
+                                .frame(maxWidth:.infinity,minHeight:55,alignment:.leading)
+                                .background(i==playback.index ? Color.blue.opacity(0.36) : Color(white:0.09))
+                        }.buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+            }.frame(width:764,height:278).background(Color.black).position(x:400,y:251)
+        } else if let title=playback.track, !queue {
+            TimelineView(.periodic(from:.now,by:0.5)) { _ in
+                let pos=playback.position
+                let dur=playback.duration
+                ZStack(alignment:.topLeading) {
+                    Text(playback.message.isEmpty ? title : playback.message)
+                        .lineLimit(1).truncationMode(.middle).font(.system(size:27))
+                        .frame(width:498,height:56).background(Color(white:0.055)).position(x:278,y:160)
+                    Text(playback.playing ? "Pausar" : "Reproduzir").font(.system(size:17))
+                        .frame(width:112,height:27).background(Color(white:0.055)).position(x:514,y:418).opacity(compact ? 0 : 1)
+                    HStack(spacing:9) {
+                        Text(stamp(pos)).frame(width:68)
+                        ProgressView(value:min(1,pos/max(0.001,dur))).tint(.blue).frame(width:466)
+                        Text(stamp(dur)).frame(width:68)
+                    }.font(.system(size:19)).frame(width:625,height:46).background(Color.black).position(x:475,y:348)
+                }.frame(width:800,height:480)
+            }.allowsHitTesting(false)
         }
     }
 }
