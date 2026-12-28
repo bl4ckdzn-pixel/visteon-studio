@@ -51,9 +51,14 @@ static void dpInstrumentArrows(int cx){
 static void dpPhotoIcon(int x,int y){
  sprite(dpArtPhotos,x-19,y-19,0xffffff);
 }
+static void smallIcon(B8Sprite s,int cx,int cy,int w,int quarter,int mask);
+static B8Sprite dpProfileIcon(void){
+ static const B8Sprite icons[]={dpMode0,dpMode1,dpMode2,dpMode3,dpMode4};
+ return icons[profile];
+}
 static void dpMenu(void){
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
-  "TV","Imagens","Ajustes",0,"Som",0,0,0};
+  "TV","Imagens","Ajustes","Modo de condução","Som",0,0,0};
  const B8Sprite icon[]={dpArtRadio,dpArtMedia,dpArtOnline,dpArtConnect,dpArtPhone,dpArtCar,dpArtNav,dpArtTraffic,
   dpArtTV,dpArtPhoto,dpArtSetup,{0},dpArtSound,{0},{0},{0}};
  box(0,0,800,480,0);
@@ -64,7 +69,12 @@ static void dpMenu(void){
   // Preserve the top edge used by the host's first-frame check.
   box(x,y,150,1,0x78797e);
   for(int j=0;j<108;j++){int c=fade(0x555557,0x141415,j*2);px(x,y+j,c);px(x+149,y+j,c);}
-  sprite(icon[n],x,y,-1);
+  if(n==11){
+   // The profile artwork has extra transparent space below the road.
+   smallIcon(dpProfileIcon(),cx,y+68,70,0,0);
+   smallIcon(dpProfileIcon(),cx,y+66,70,0,0xddddde);
+  }
+  else sprite(icon[n],x,y,-1);
   unsigned hue=dpAccent();
   box(x,y+107,150,1,hue);shineColor(x,y+108,150,184,hue);
   vc(cx,y+119,labels[n],0,0xffffff);

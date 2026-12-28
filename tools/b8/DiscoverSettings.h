@@ -1,10 +1,10 @@
 // A single row table supplies label, appearance and tap destination. Hardware
 // absent from the local bench stays gray, including factory online services.
 enum {DP_DISABLED=-1,DP_TOGGLE=-2,DP_SLIDE=-3,DP_OPTION=-4,DP_DEVICE=-5,DP_SCAN=-6,
-      DP_REMOVE=-7,DP_FOLDERS=-8,DP_RESET_TRIP=-9,DP_LANGUAGE=-10,DP_TIME=-12,DP_UNIT=-13};
+      DP_REMOVE=-7,DP_FOLDERS=-8,DP_RESET_TRIP=-9,DP_LANGUAGE=-10,DP_TIME=-12,DP_UNIT=-13,DP_PAIR=-14};
 typedef struct {const char *title; int action,which;} DpRow;
 static const DpRow dpSystem[]={
- {"Tela",U_SCREEN_SETUP},{"Data e hora",DP_CLOCK},{"Idioma",DP_LANGUAGE},
+ {"Tela",DP_PAIR,U_SCREEN_SETUP},{"Data e hora",DP_PAIR,DP_CLOCK},{"Idioma",DP_LANGUAGE},
  {"Idiomas adicionais do teclado",U_KEYS},{"Unidades",24},
  {"Transferência de dados de dispositivos móveis",DP_TOGGLE,0},{"Comando de voz",DP_VOICE},
  {"Remover com segurança",DP_REMOVE},{"Configurações de fábrica",U_RESET},{"Bluetooth",U_BT},
@@ -83,6 +83,11 @@ static void dpRows(const DpList *list){
   const DpRow *row=list->rows+i+dpFirst();const char *s=row->title;int id=row->which;
   switch(row->action){
   case DP_DISABLED:row22(i,s,PLAIN22,NULL,0,0);break;
+  case DP_PAIR:{
+   int y=rowY22(i);
+   dpGray(26,y,356);text22(46,y,316,s,0x171717);
+   dpGray(389,y,356);text22(409,y,316,id==U_SCREEN_SETUP?"Personalizar HOME":"Tela de inicialização",0x171717);
+   break;}
   case DP_TOGGLE:check22(i,s,dpOpts[id]);break;
   case DP_REMOVE:remove22(i);break;
   case DP_FOLDERS:check22(i,s,folders22);break;
@@ -107,6 +112,13 @@ static void dpRowTap(const DpList *list,int r,int x){
  const DpRow *row=list->rows+r+dpFirst();int id=row->which;
  switch(row->action){
  case DP_DISABLED:return;
+ case DP_PAIR:
+   if(x<382)page16(id);
+   else if(x>=389){
+    if(id==U_SCREEN_SETUP){editSlot=DP_HOME_OVERVIEW;bShow(U_HOME_EDIT);}
+    else bShow(14);
+   }
+   return;
  case DP_TOGGLE:
    dpOpts[id]=!dpOpts[id];dpClock12=dpOpts[8];tone22=dpOpts[3];vwApps=dpOpts[0];reminder22=dpOpts[7];
    if(id==1||id==4||id==2)fprintf(stderr,"VST-B8: DISPLAY %d%d%d\n",dpOpts[1],dpOpts[4],dpOpts[2]);

@@ -28,9 +28,10 @@ canvas{position:absolute;display:block;inset:0;width:100%;height:100%;pointer-ev
 #glass[data-bar="60"] #dock{clip-path:inset(87.5% 0 0)}
 #glass[data-bar="60"].rest #dock{clip-path:inset(89.2% 0 0);transform:translateY(1.67%)}
 #glass[data-bar="0"] #dock{display:none}
-#edge{clip-path:inset(81.875% 0 17.917%);transition:transform .3s ease-in-out}
+#edge{top:81.875%;height:0.41667%;transition:transform .3s ease-in-out}
 #glass:not([data-bar="87"]) #edge{display:none}
-.rest #edge{transform:translateY(4.7917%)}
+.rest #edge{transform:translateY(1150%)}
+#glass.still #dock,#glass.still #edge{transition:none}
 #note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c0cee3;padding:8%;pointer-events:none}
 #note:empty{display:none}
 footer{margin-top:20px;color:#a7b1c0;font-size:14px}
@@ -74,7 +75,7 @@ footer{margin-top:10px}
 <button data-vol="-1" aria-label="Diminuir volume"><svg viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
 </aside>
 <div id="glass" data-bar="0" role="application" aria-label="Tela da central, 800 por 480" tabindex="0">
-<canvas id="main" width="800" height="480"></canvas><canvas id="dock" width="800" height="480"></canvas><canvas id="edge" width="800" height="480"></canvas>
+<canvas id="main" width="800" height="480"></canvas><canvas id="dock" width="800" height="480"></canvas><canvas id="edge" width="800" height="2"></canvas>
 <div id="note">Carregando a central…</div></div>
 </div>
 <section id="panel" aria-label="Painel físico simulado">
@@ -111,6 +112,15 @@ const bars=new Set([1,2,3,11,12,15,19,20,21,23,25,26,27,40,41,70,72]);
 let api,down,bar=0,rest=false,timer,started,prev=-1,pending=0;
 const player=new Audio(),files=[],msg=new TextDecoder();
 let track=0,blobURL,volume=.65,muted=false;
+const prefsKey='visteon.discover.personal';
+function loadPreferences(){
+ try{
+  const value=localStorage.getItem(prefsKey);
+  if(value&&/^[0-3][0-6]{3}[A-Z0-9_-]{0,16}$/.test(value)){
+   new Uint8Array(api.memory.buffer,api.preferences(),21).set(new TextEncoder().encode(value+'\0'));
+  }
+ }catch{} // Private web views may deny local storage on file URLs.
+}
 function syncAudio(){
  if(!api||!isFinite(player.duration))return;
  api.audio(+!player.paused,Math.round(player.currentTime*1000),Math.round(player.duration*1000),track+1);
@@ -145,6 +155,8 @@ function write(fd,vec,count,done){
  mem.setUint32(done,bytes,true);
  const a=text.match(/VST-B8: AUDIO (\w+) (\d+)/);
  if(a)queueMicrotask(()=>audioCommand(a[1],+a[2]));
+ const prefs=text.match(/VST-B8: PERSONAL ([0-3][0-6]{3}[A-Z0-9_-]{0,16})(?:\s|$)/);
+ if(prefs)try{localStorage.setItem(prefsKey,prefs[1])}catch{}
  return 0;
 }
 async function unzip(str){
@@ -155,27 +167,51 @@ async function unzip(str){
 function paint(){
  const addr=api.buffer(3),rgb=new Uint8Array(api.memory.buffer,addr,api.bytes(3));
  for(let i=0,j=0;i<rgb.length;){out[j++]=rgb[i++];out[j++]=rgb[i++];out[j++]=rgb[i++];out[j++]=255}
- main.putImageData(frame,0,0);
  const p=api.state(0);
  panelLights(p);
- bar=api.state(1)||!api.state(3)?0:p===0||p===9?60:bars.has(p)?87:0;
- glass.dataset.bar=bar;
- if(bar){dock.putImageData(frame,0,0);edge.putImageData(frame,0,0,0,393,800,1)}
+ const oldBar=bar;
+ bar=api.state(22)||api.state(1)||!api.state(3)?0:p===0||p===9?60:bars.has(p)?87:0;
+ if(!oldBar&&bar)wake();
+ if(glass.dataset.bar!==String(bar)){
+  // Only animate proximity within the same page. Do not interpolate the
+  // MENU crop into the vehicle toolbar or leave an occluded view halfway.
+  glass.classList.add('still');
+  glass.dataset.bar=bar;
+  if(!document.hidden){void glass.offsetWidth;glass.classList.remove('still')}
+ }
+ // The seam belongs to a single moving layer. Avoid sampling the fixed
+ // red line through an antialiased clip when the canvas is scaled.
+ if(bar){
+  main.putImageData(frame,0,0,0,0,800,480-bar);
+  main.fillStyle='black';main.fillRect(0,480-bar,800,bar);
+  dock.putImageData(frame,0,0);
+  if(bar===87){
+   edge.putImageData(frame,0,-393,0,393,800,1);
+   edge.putImageData(frame,0,-392,0,393,800,1);
+   dock.clearRect(0,393,800,2);
+  }
+ }else main.putImageData(frame,0,0);
+ const level=api.state(20);
+ if(level!==Math.round(volume*100)){
+  volume=level/100;muted=level===0;
+  player.volume=volume;player.muted=muted;
+  document.querySelector('[data-vol="0"]').setAttribute('aria-pressed',String(muted));
+ }
  if(prev!==p){
-  if((prev===79||prev===18||prev===49)&&bar)wake();
   prev=p;pending=0;
   $('help').textContent=({
    0:'Clique nos ícones ou deslize para a segunda página.',9:'Toque no ponto da esquerda para voltar à primeira página.',
-   16:'Segure um painel para personalizá-lo ou deslize para mudar de função.',
+   16:'Segure um painel ou abra Configurações do sistema para personalizar a HOME.',
    1:'Abra Seleção para acessar Sport ou Ajustes para escolher o modo de condução.',
    2:'Use as setas para mudar de memória. Segure os dados para ver a opção de zerar.',
    3:'Use as setas dos relógios ou deslize na vertical. Aguarde 3 segundos para ampliar o mostrador central.',
    19:'Deslize para mudar de banco ou toque em uma das seis memórias.',
    25:'Use Fonte para alternar entre USB, Bluetooth e AUX. O USB aceita áudio local.',
    39:'Selecione uma função ou toque fora da lista para fechar.',
+   47:'Toque em um banco ou arraste o ponto azul. As setas ajustam o balanço e Centralizar restaura os dois eixos.',
    49:'A tela anterior volta quatro segundos após o último comando do painel.',
    18:'Use o painel para combinar as saídas de ar. A tela anterior volta após quatro segundos.',
-   79:'Apenas os bancos aquecidos ficam iluminados. A tela anterior volta em quatro segundos.',
+   79:'As barras indicam a intensidade de cada lado. Ao desligar o último banco, a confirmação permanece por 1,6 segundo.',
    62:'A busca é ilustrativa. O navegador não consulta seu Bluetooth.',
    70:'Toque na foto para avançar ou inicie a apresentação no rodapé.'
   })[p]||(api.state(2)>6?'Arraste a lista, use a roda do mouse ou toque na barra lateral.':'Use MENU para os aplicativos ou HOME para o mapa e os painéis.');
@@ -212,18 +248,31 @@ glass.onwheel=e=>{
  if(!api||api.state(2)<=6)return;
  e.preventDefault();wake();scrollByPixels(e.deltaY*(e.deltaMode===1?24:e.deltaMode===2?340:480/glass.clientHeight));
 };
+function dragBalance(e,release=false){
+ if(!down.fader||api.state(0)!==47)return false;
+ const {x,y}=point(e);
+ if(!down.moved&&Math.hypot(x-down.x,y-down.y)<6)return false;
+ down.moved=true;
+ // One redraw per detent. Captured drags can leave the glass without
+ // activating the fine-tune keys or the header on release.
+ const u=Math.max(100,Math.min(700,Math.trunc(x))),v=Math.max(80,Math.min(460,Math.trunc(y)));
+ const detent=Math.floor((u-100)/30+.5)*21+Math.floor((v-80)/19+.5);
+ if(release||down.detent!==detent){down.detent=detent;send(u,v)}
+ return true;
+}
 glass.onpointerdown=e=>{
  if(!api||e.button!==0||down)return;
  stopDemo();
  let p=point(e);
  down={...p,id:e.pointerId,at:performance.now(),p:api.state(0),last:p.y,scroll:false,compact:rest,bar};
+ down.fader=down.p===47&&p.y>=62&&!((p.x<96||p.x>=704)&&Math.abs(Math.trunc(p.y)-270)<=36);
  if(e.isTrusted)glass.setPointerCapture(e.pointerId);
  wake();
 };
 glass.onpointermove=e=>{
  if(!api)return;
  if(!down){wake();return}
- if(e.pointerId!==down.id||down.y<63||api.state(2)<=6)return;
+ if(e.pointerId!==down.id||dragBalance(e)||down.y<63||api.state(2)<=6)return;
  const {y}=point(e);
  if(down.scroll||Math.abs(y-down.last)>7){
   down.scroll=true;scrollByPixels(down.last-y);down.last=y;
@@ -232,13 +281,14 @@ glass.onpointermove=e=>{
 glass.onlostpointercapture=glass.onpointercancel=e=>{if(down?.id===e.pointerId){down=null;wake()}};
 glass.onpointerup=e=>{
  if(!down||down.id!==e.pointerId)return;
+ if(dragBalance(e,true)){down=null;wake();return}
  const d=down;down=null;wake();
  const end=point(e);
  if(d.scroll||d.p!==api.state(0)||end.x<0||end.x>=800||end.y<0||end.y>=480)return;
  let {x,y,p}=d;
  const dx=end.x-x,dy=end.y-y,held=performance.now()-d.at;
  if(Math.hypot(dx,dy)<16){
-  if(p===16&&x>=544&&y>=42&&held>=550)return send(y<261?747:788,9);
+  if(p===16&&y>=42&&held>=550)return send(x<544?701:y<261?747:788,9);
   if(p===2&&y>105&&y<390&&held>=700)return send(788,9);
   if(d.compact&&y>=480-d.bar){
    if(y<(d.bar===60?436:416))return;
@@ -247,7 +297,7 @@ glass.onpointerup=e=>{
   return send(x,Math.max(8,y));
  }
  if(!api.state(4)||y<42)return;
- if(p===16&&x>=544&&Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy))return send(y<261?747:788,dx<0?20:32);
+ if(p===16&&Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy))return send(x<544?701:y<261?747:788,dx<0?20:32);
  if(y>=393)return;
  if((p===3||p===40)&&y>=106&&Math.abs(dy)>48&&Math.abs(dy)>1.4*Math.abs(dx))return send(x,dy<0?108:375);
  if(Math.abs(dx)<68||Math.abs(dx)<1.4*Math.abs(dy))return;
@@ -259,9 +309,10 @@ glass.onpointerup=e=>{
 };
 document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{stopDemo();wake();send(+b.dataset.key,2)});
 document.querySelectorAll('[data-vol]').forEach(b=>b.onclick=()=>{
+ if(!api)return;
+ stopDemo();wake();
  let d=+b.dataset.vol;
- if(d===0)muted=!muted;else{volume=Math.min(1,Math.max(0,volume+d*.05));muted=false}
- player.volume=volume;player.muted=muted;
+ send(d>0?713:d<0?652:700,2);
  $('info').textContent=muted?'Áudio silenciado':'Volume '+Math.round(volume*100)+'%';
 });
 document.addEventListener('keydown',e=>{
@@ -297,9 +348,9 @@ const routes={
  "climatizacao-auto":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2]]],
  "climatizacao-sem-ac":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2]]],
  "climatizacao-traseiro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[240,2]]],
- "climatizacao-off-traseiro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[240,2],[220,2]]],
+ "climatizacao-off-traseiro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[220,2],[240,2]]],
  "climatizacao-desligada":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[220,2]]],
- "climatizacao-ac":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2]]],
+ "climatizacao-ac":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[180,2]]],
  "climatizacao-sync":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[275,2],[275,2],[275,2],[380,2]]],
  "climatizacao-forte":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[330,2],[330,2],[330,2],[330,2]]],
  "climatizacao-fraco":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[275,2],[275,2],[275,2]]],
@@ -309,7 +360,7 @@ const routes={
  "bancos":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2],[305,2]]],
  "bancos-niveis":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2],[305,2],[305,2]]],
  "banco-passageiro":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[305,2],[305,2]]],
- "bancos-desligados":[1,[[306,310],[255,2],[255,2],[255,2],[255,2]]],
+ "bancos-desligados":[79,[[306,310],[255,2],[255,2],[255,2],[255,2]]],
  "viagem":[2,[[306,310],[73,440],[138,248]]],
  "sport-repouso":[3,[[306,310],[73,440],[138,76]]],
  "lap":[15,[[306,310],[73,440],[138,76],[753,67]]],
@@ -343,6 +394,10 @@ const routes={
  "13-som":[54,[[520,2]]],
  "equalizador":[28,[[520,2],[238,169]]],
  "balanco":[47,[[520,2],[227,227]]],
+ "modo-de-conducao":[4,[[744,445],[670,124]]],
+ "editar-home":[33,[[360,2],[562,98]]],
+ "inicializacao":[14,[[360,2],[562,166]]],
+ "volume-mais":[0,[[713,2]]],
  "12-volume":[55,[[520,2],[240,98]]],
  "voz":[77,[[520,2],[240,98],[630,165]]],
  "06-telefone":[26,[[140,320]]],
@@ -393,7 +448,7 @@ const panelButtons=Array.from(document.querySelectorAll('#panel [data-key]'));
 const elapsed=()=>(performance.now()-started)/1000;
 function keyPress(k){
  // Timestamp hardware changes even if the web view throttled the display.
- if(k<=540)api.step(elapsed());
+ if(k<=540||k>=640)api.step(elapsed());
  api.press(k,2);
 }
 const state=k=>api.state(k);
@@ -443,7 +498,10 @@ $('playDemo').onclick=()=>playing?stopDemo():showDemo(scene<0?tourStart:scene+1,
 $('beforeDemo').onclick=()=>showDemo(scene>0?scene-1:scenes.length-1,false);
 $('afterDemo').onclick=()=>showDemo(scene<0?tourStart:scene+1,false);
 $('scenes').onchange=e=>+e.target.value>=0?showDemo(+e.target.value,false):stopDemo();
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stopDemo()});
+document.addEventListener('visibilitychange',()=>{
+ glass.classList.toggle('still',document.hidden);
+ if(document.hidden&&playing)stopDemo();
+});
 
 function openView(id){
  if(!Object.hasOwn(routes,id))return;
@@ -454,18 +512,24 @@ function openView(id){
 async function boot(data){
  const module=await WebAssembly.instantiate(await unzip(data[0]),{wasi_snapshot_preview1:{fd_close:()=>8,fd_seek:()=>8,fd_write:write}});
  const engine=module.instance.exports;engine._initialize();
- for(let k=0;k<3;k++){
+ for(let k=0;k<4;k++){
   const a=await unzip(data[k+1]);
-  if(engine.bytes(k)!==a.length)throw Error('Recursos incompatíveis');
-  const dst=engine.buffer(k);
+  const index=k===3?4:k;
+  if(engine.bytes(index)!==a.length)throw Error('Recursos incompatíveis');
+  const dst=engine.buffer(index);
   new Uint8Array(engine.memory.buffer,dst,a.length).set(a);
  }
  api=engine;
+ loadPreferences();
  const now=new Date();api.start(now.getHours()*3600+now.getMinutes()*60+now.getSeconds());
+ if(!location.hash&&!document.body.hasAttribute('data-tour'))api.welcome();
  openView(location.hash.slice(1));
  started=performance.now();paint();$('note').textContent='';wake();
  if(!location.hash&&document.body.hasAttribute('data-tour'))showDemo(tourStart,true);
- setInterval(()=>{if((!document.hidden||[18,49,79].includes(state(0)))&&api.step(elapsed()))paint()},50);
+ // Finish timed indications even if an embedded web view is occluded.
+ setInterval(()=>{
+  if((!document.hidden||state(22)||state(21)||[18,49,79].includes(state(0)))&&api.step(elapsed()))paint();
+ },50);
 }
 boot(/*ASSETS*/[]).catch(e=>{$('note').textContent='Não foi possível iniciar a central. Abra o arquivo no Safari ou Chrome atualizado.';console.error(e)});
 </script>

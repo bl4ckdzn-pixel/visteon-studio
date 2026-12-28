@@ -10,6 +10,9 @@ static const char *powerUnit(void){return (unitMask&1)?"kW":"CV";}
 static const char *torqueUnit(void){return (unitMask&2)?"kgfm":"Nm";}
 static const char *colors[]={"Azul","Vermelho","Verde","Laranja","Branco","Turquesa","Roxo","Rosa","Dourado","Azul-claro"};
 static int automatic,brightness=8,splash,tiles,manualHue;
+#ifdef VST_UI23
+#include "DiscoverPersonal.h"
+#endif
 static double firstUntil;
 static int firstLaunch=1;
 static const char*starts[]={"Volkswagen","GTI","R","R-Line","GTE","Alltrack","Demo 01"};
@@ -52,7 +55,17 @@ static void visualInit(void){
    if(units&&units[10]>='0'&&units[10]<='7')unitMask=units[10]-'0';
    char *theme=strstr(buf,"vst.theme=");
    if(theme){int t=atoi(theme+10);if(t>=-2&&t<24)menuTone=t;}
-   char*p=strstr(buf,"vst.mib=");if(p)visualRead(p+8);char *lang=strstr(buf,"vst.lang=");if(lang&&lang[9]>=48&&lang[9]<=50)jLang=lang[9]-48;}
+   char*p=strstr(buf,"vst.mib=");if(p)visualRead(p+8);
+   char *lang=strstr(buf,"vst.lang=");if(lang&&lang[9]>=48&&lang[9]<=50)jLang=lang[9]-48;
+#ifdef VST_UI23
+   char *personal=strstr(buf,"vst.personal=");
+   if(personal){
+    personal+=sizeof("vst.personal=")-1;
+    personal[strcspn(personal," \r\n")]=0;
+    dpPersonalRead(personal);
+   }
+#endif
+  }
  }
 #endif
 }

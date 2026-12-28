@@ -226,7 +226,8 @@ static void dpKey(int x,int y,int width,const char *label){
 #endif
 static void editName22(void){
 #ifdef VST_UI23
- title22("Nome Bluetooth");
+ title22(dpEditingGreeting?"Nome do perfil":"Nome Bluetooth");
+ if(dpEditingGreeting&&!*draft22)vt(55,77,"Digite seu nome",1,0x85878a);
  vt(42,75,draft22,1,0xffffff);
  box(45+measure(draft22,1),77,2,33,dpAccent());
  for(int row=0;row<4;row++){
@@ -378,7 +379,11 @@ static void type22(int x,int y){
  }else if(y>=398&&y<463&&x>=dpKeyBar[0]&&x<dpKeyBar[3]){
   if(x<dpKeyBar[1]){if(n)draft22[n-1]=0;}
   else if(x<dpKeyBar[2]){if(n&&n<16){draft22[n]=' ';draft22[n+1]=0;}}
-  else if(n){strcpy(name22,draft22);bShow(U_BT);return;}
+  else if(dpEditingGreeting){
+   while(n&&draft22[n-1]==' ')draft22[--n]=0;
+   strcpy(dpDriver,draft22);
+   dpPersonalSave();bShow(14);return;
+  }else if(n){strcpy(name22,draft22);bShow(U_BT);return;}
  }
 #else
  if(y>=149&&y<359&&(y-149)%70<62&&n<16){

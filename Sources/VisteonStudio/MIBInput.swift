@@ -23,12 +23,23 @@ struct MIBInput: NSViewRepresentable {
                        y: (pos.y - bounds.minY) * 480 / bounds.height)
     }
 
+    // The entire cabin accepts a drag, except for the two fine-adjustment
+    // keys. Restrict destinations to the ±10 limits, clear of those keys.
+    private func faderField(_ start: CGPoint) -> Bool {
+        guard discover, page == 47, start.y >= 62 else { return false }
+        return !((start.x < 96 || start.x >= 704) && abs(Int(start.y) - 270) <= 36)
+    }
+
+    private func faderPoint(_ p: CGPoint) -> CGPoint {
+        CGPoint(x: min(700, max(100, p.x)), y: min(460, max(80, p.y)))
+    }
+
     func release(from start: CGPoint, to end: CGPoint, held: TimeInterval) {
         let dx = end.x - start.x, dy = end.y - start.y
         let x = Int(start.x), y = Int(start.y)
         if hypot(dx,dy) < 16 {
-            if discover && page == 16 && held >= 0.55 && x >= 544 && y >= 42 {
-                tap(y < 261 ? 747 : 788, 9)
+            if discover && page == 16 && held >= 0.55 && y >= 42 {
+                tap(x < 544 ? 701 : y < 261 ? 747 : 788, 9)
             } else if discover && page == 2 && held >= 0.7 && y > 105 && y < 390 {
                 tap(788,9)
             } else if compact, let bar {
@@ -39,10 +50,15 @@ struct MIBInput: NSViewRepresentable {
             }
             return
         }
+        if faderField(start) {
+            let p = faderPoint(end)
+            tap(Int(p.x), Int(p.y))
+            return
+        }
         guard gestures else { return }
-        if discover && page == 16 && start.x >= 544 && start.y >= 42 &&
+        if discover && page == 16 && start.y >= 42 &&
             abs(dx) > 56 && abs(dx) > abs(dy) {
-            tap(start.y < 261 ? 747 : 788, dx < 0 ? 20 : 32)
+            tap(x < 544 ? 701 : start.y < 261 ? 747 : 788, dx < 0 ? 20 : 32)
         } else if let target = MIBSwipe.target(page: page, x: start.x, y: start.y, dx: dx, dy: dy) {
             tap(target.0,target.1)
         }
@@ -66,6 +82,7 @@ struct MIBInput: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
 
         private var press: (point: CGPoint, time: TimeInterval, input: MIBInput)?
+        private var lastFader: (point: CGPoint, time: TimeInterval)?
         private var scrolling = false
         private var lastY: CGFloat = 0
         private var pending: CGFloat = 0
@@ -73,6 +90,7 @@ struct MIBInput: NSViewRepresentable {
 
         private func reset() {
             press = nil
+            lastFader = nil
             pending = 0
             flush?.cancel()
             flush = nil
@@ -114,28 +132,52 @@ struct MIBInput: NSViewRepresentable {
         }
         func begin(at pos: CGPoint, time: TimeInterval) {
             press = nil
+            lastFader = nil
             guard let p = input.point(pos,in:bounds) else { return }
             press = (p,time,input)
             lastY = p.y
             scrolling = false
             input.interact()
         }
-        func move(to pos: CGPoint) {
-            guard let down = press, isList(down.point),
-                  let p = input.point(pos,in:bounds),
-                  scrolling || abs(lastY - p.y) > 7 else { return }
+        private func dragPoint(_ pos: CGPoint, from start: CGPoint) -> CGPoint? {
+            // Keep tracking a captured fader even if the pointer leaves the image.
+            guard input.faderField(start), bounds.width > 0, bounds.height > 0 else {
+                return input.point(pos, in:bounds)
+            }
+            return CGPoint(x:(pos.x - bounds.minX) * 800 / bounds.width,
+                           y:(pos.y - bounds.minY) * 480 / bounds.height)
+        }
+        func move(to pos: CGPoint, time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+            guard let down = press, let p = dragPoint(pos, from:down.point) else { return }
+            if down.input.faderField(down.point) {
+                // Throttle intermediate QMP taps. The final position is always
+                // sent by end() if it differs from the most recent sample.
+                if let lastFader, time - lastFader.time < 0.10 { return }
+                guard lastFader != nil || hypot(p.x-down.point.x,p.y-down.point.y) >= 16 else { return }
+                let target = down.input.faderPoint(p)
+                if let lastFader, lastFader.point == target { return }
+                lastFader = (target,time)
+                down.input.tap(Int(target.x),Int(target.y))
+                return
+            }
+            guard isList(down.point), scrolling || abs(lastY - p.y) > 7 else { return }
             scrolling = true
             enqueue(lastY - p.y)
             lastY = p.y
         }
         func end(at pos: CGPoint, time: TimeInterval) {
-            defer { press = nil }
-            guard let down = press, let end = input.point(pos,in:bounds), !scrolling else { return }
+            defer { press = nil; lastFader = nil }
+            guard let down = press, let end = dragPoint(pos, from:down.point), !scrolling else { return }
             input.interact()
+            if let lastFader {
+                let target = down.input.faderPoint(end)
+                if lastFader.point != target { down.input.tap(Int(target.x),Int(target.y)) }
+                return
+            }
             down.input.release(from:down.point,to:end,held:time - down.time)
         }
         override func mouseDown(with e:NSEvent) { begin(at:position(e),time:e.timestamp) }
-        override func mouseDragged(with e:NSEvent) { move(to:position(e)) }
+        override func mouseDragged(with e:NSEvent) { move(to:position(e),time:e.timestamp) }
         override func mouseUp(with e:NSEvent) { end(at:position(e),time:e.timestamp) }
     }
 }

@@ -140,28 +140,52 @@ static void dpEQ(void){
  }
  dpGray(26,409,748);vc(400,422,"Restaurar padrão",1,0x151515);
 }
+// The console sits on the balance axis. Keep the full front and rear
+// seats, tinting only this layer so the heating view stays in colour.
+static void dpBalanceCabin(void){
+ const B8Sprite s=dpCabinBalance;
+ for(int y=0;y<s.h;y++)for(int x=0;x<s.w;x++){
+  const uint8_t *p=art+s.offset+4*(y*s.w+x);
+  if(!p[3])continue;
+  int grey=(54*p[0]+183*p[1]+19*p[2])/p[3];
+  int edge=x<s.w/2?x:s.w-1-x;
+  int opacity=p[3]*(edge<32?edge:32)*140/(255*32);
+  alpha_px(400-s.w/2+x,62+y,0x010101*grey,opacity);
+ }
+}
+enum { DP_BAL_X=400, DP_BAL_Y=270, DP_BAL_DX=30, DP_BAL_DY=19 };
 static void dpBalance(void){
  dpTitle("Balanço - Fader");
- grad(201,82,398,303,0x252629,0x090a0b);bBorder(201,82,398,303,0x777777);
- for(int j=-4;j<=4;j++){
-  box(400+j*38,86,1,295,j?0x313131:0x777777);
-  box(205,233+j*28,391,1,j?0x313131:0x777777);
+ bBorder(490,6,210,49,0xc2c3c5);
+ vc(595,13,"Centralizar",1,0xffffff);
+ grad(0,62,800,208,0x050507,0x212224);
+ grad(0,270,800,210,0x212224,0x050507);
+ dpBalanceCabin();
+ // Grid, cursor and touch map share the same scale, including the end stops.
+ for(int j=-10;j<=10;j+=2){
+  int a=j?23:72;
+  for(int y=80;y<=460;y++)alpha_px(DP_BAL_X+j*DP_BAL_DX,y,0xffffff,a);
+  for(int x=100;x<=700;x++)alpha_px(x,DP_BAL_Y+j*DP_BAL_DY,0xffffff,a);
  }
- smallIcon(dpRoof,400,233,244,1,-1);
- int x=400+bands[3]*18,y=233+bands[4]*13;
- box(x,84,1,299,mediaColor());box(203,y,394,1,mediaColor());
- dpDot(x,y,13,0xffffff);dpDot(x,y,10,mediaColor());
- bArrow(141,233,-1);bArrow(659,233,1);
- dpGray(26,409,748);vc(400,421,"Centralizar",1,0x111111);
+ int x=DP_BAL_X+bands[3]*DP_BAL_DX,y=DP_BAL_Y+bands[4]*DP_BAL_DY;
+ box(x-1,62,2,418,mediaColor());box(84,y-1,633,2,mediaColor());
+ dpDot(x,y,18,0x141619);dpDot(x,y,16,0xffffff);dpDot(x,y,13,mediaColor());
+ bArrow(48,DP_BAL_Y,-1);bArrow(752,DP_BAL_Y,1);
 }
 static void dpMixTap(int x,int y){
- if(y>=408){
-  if(bpage==U_BALANCE)bands[3]=bands[4]=0;
-  else if(bpage==U_VOLUME)audioLevel=65;
+ if(bpage==U_BALANCE){
+  if(y<62){
+   if(x<482||x>=708)return;
+   bands[3]=bands[4]=0;
+  }else if((x<96||x>=704)&&abs(y-DP_BAL_Y)<=36){
+   bands[3]=bound16(bands[3]+(x<96?-1:1));
+  }else{
+   bands[3]=bound16((int)round((double)(x-DP_BAL_X)/DP_BAL_DX));
+   bands[4]=bound16((int)round((double)(y-DP_BAL_Y)/DP_BAL_DY));
+  }
+ }else if(y>=408){
+  if(bpage==U_VOLUME)audioLevel=65;
   else bands[0]=bands[1]=bands[2]=0;
- }else if(bpage==U_BALANCE&&y>=80&&y<390){
-  if(x<200||x>600)bands[3]=bound16(bands[3]+(x<200?-1:1));
-  else{bands[3]=bound16((int)round((x-400)/18.));bands[4]=bound16((int)round((y-233)/13.));}
  }else if(bpage==U_AUDIO&&y>=110&&y<=350&&x>=31&&x<769){
   int i=(x-31)/246,dx=x-(154+246*i);
   if(dx<44)bands[i]=bound16((int)round((233-y)/10.));
@@ -428,7 +452,7 @@ static int dpDetailTap(int x,int y){
  }
  if(bpage==5||bpage==8||bpage==14||bpage==U_AUDIO||bpage==U_BALANCE||bpage==U_VOLUME||
     bpage==U_HELP||bpage==U_READINGS||bpage==U_ABOUT||bpage==U_EXTRA||bpage==U_DEST){
-  if(y<63&&x>=701){bShow(dpStack[bpage]);return 1;}
+  if(y<63&&x>=(bpage==U_BALANCE?708:701)){bShow(dpStack[bpage]);return 1;}
   switch(bpage){
   case 5:
    if(r>=0&&r<3)individual[r]=(individual[r]+1)%4;
@@ -443,8 +467,9 @@ static int dpDetailTap(int x,int y){
    bShow(8);break;
   }
   case 14:
-   if(y>=188&&y<=252&&x>=462){if(x<=536||x>=691)splash=(splash+(x<=536?6:1))%7;visualSave();bShow(14);}
-   else if((x<436&&y>113&&y<370)||(x>=461&&y>=270&&y<=354))bShow(17);
+   if(y>=188&&y<=252&&x>=462){if(x<=536||x>=691)splash=(splash+(x<=536?6:1))%7;visualSave();dpPersonalSave();bShow(14);}
+   else if(x>=463&&x<762&&y>=324&&y<382){strcpy(draft22,dpDriver);bShow(U_NAME);}
+   else if((x>=22&&x<432&&y>=121&&y<367)||(x>=463&&x<762&&y>=257&&y<315))bShow(17);
    break;
   case U_AUDIO:case U_BALANCE:case U_VOLUME:dpMixTap(x,y);break;
   case U_HELP:if(r==5)bShow(U_INFO);break;

@@ -97,69 +97,74 @@ static void dpWheel(size_t stride){
   memcpy(fb+at,saved+at,(2*half+1)*bytes);
  }
 }
-// A single 46 px status line. The positions are stable during fan,
-// SYNC and compressor transitions. No button on the glass controls HVAC.
+// The strip is read-only. Lay out just the functions that are running,
+// with the heated seats pinned to the side of their respective occupant.
 static int dpAirMoving(double now){
  return dpAirAt<dpChangeAt+.58 || now<dpChangeAt+.58;
 }
-// Centre the visible glyphs, allowing for the asymmetric transparent
-// margins in the original icons. The last three centres are 64 px apart.
 static void dpIndicator(B8Sprite glyph,int x,int y,int anchorX,int anchorY,unsigned ink){
- sprite(glyph,x-anchorX,y-anchorY,ink);
+ dpAirSymbol(glyph,x-anchorX,y-anchorY,ink);
 }
 static void dpAirStatus(int fan16,int mix,double stamp){
- const unsigned amber=0xffc342,white=0xf3f5fa,dim=0x74777d;
+ const unsigned amber=0xffc342,white=0xf3f5fa;
  const int cy=457,baseline=cy-14;
- int on=jFan?(dpOldFan?255:mix):(dpOldFan?255-mix:0);
  box(0,434,800,2,dpAccent());
+ // A short pulse in the separator acknowledges the change even when the
+ // last indicator disappears. The confirmation stays above the strip.
+ if(mix<255&&(dpOldFan!=jFan||dpOldSync!=jSync||dpOldAC!=jAC)){
+  int half=400*(255-mix)/255;
+  box(400-half,434,2*half,2,fade(white,dpAccent(),mix));
+ }
  for(int i=0;i<2;i++)if(dpHeat[i]){
   dpIndicator(i?dpArtClimateHeatRight:dpArtClimateHeatLeft,i?772:28,cy,i?36:35,23,amber);
   dpHeatScale(i,i?729:71,cy,10);
  }
- // Front airflow and the rear heating element are independent. Leave
- // both pictograms in place even when the blower has been turned off.
- int rear=dpRearUntil>stamp;
- int front=jFan&&(dpFlow&DP_GLASS);
- dpIndicator(dpArtRecirc,550,cy,26,21,dpRecirc?amber:0x90949a);
- dpIndicator(dpArtFrontGlass,614,cy,19,17,front?amber:0x90949a);
- dpIndicator(dpArtRearGlass,678,cy,19,20,rear?amber:0x90949a);
- int sync=dpOldSync==jSync?(jSync?255:0):jSync?mix:255-mix;
- const int syncX=466;
- // Fade the readouts into the OFF indication only when the blower stops.
- if(on<128){
-  vc(400,baseline+(on*5)/128,"OFF",0,fade(white,0,on*2));
-  // A SYNC change with the blower stopped still needs visible feedback.
-  if(!dpOldFan&&dpOldSync!=jSync){
-   vc(syncX,baseline,"SYNC",0,fade(dim,white,sync));
-   if(sync)box(syncX-37*sync/255,436,74*sync/255,3,amber);
+ // Reserve an icon slot only for an active outlet. Rear glass heating
+ // works independently of the fan, as do the seat elements above.
+ struct {int active;B8Sprite art;int ax,ay,width;} icons[]={
+  {jFan&&(dpFlow&DP_FACE),ui_frontVW,17,14,54},
+  {jFan&&(dpFlow&DP_FEET),ui_feetVW,17,14,54},
+  {jFan&&dpRecirc,dpArtRecirc,26,21,70},
+  {jFan&&(dpFlow&DP_GLASS),dpArtFrontGlass,19,17,56},
+  {dpRearUntil>stamp,dpArtRearGlass,19,20,54}
+ };
+ const int count=sizeof icons/sizeof icons[0];
+ int meter=51+(12*fan16+8)/16;
+ int width=jFan?(jAuto?78:0)+(jAC?60:0)+meter+(jSync?78:0):0;
+ for(int i=0;i<count;i++)if(icons[i].active)width+=icons[i].width;
+ int x=400-width/2;
+ if(jFan){
+  if(jAuto){vc(x+39,baseline,"AUTO",0,white);x+=78;}
+  if(jAC){
+   vc(x+30,baseline,"A/C",0,white);
+   int half=dpOldAC?24:24*mix/255;
+   box(x+30-half,436,2*half,3,amber);
+   x+=60;
   }
-  return;
- }
- int brightness=2*on-255;
- unsigned ink=fade(0,white,brightness);
- int ac=dpOldAC==jAC?(jAC?255:0):jAC?mix:255-mix;
- vc(143,baseline,jAuto?"AUTO":"Manual",0,ink);
- vc(232,baseline,jAC?"A/C":"A/C OFF",0,fade(0,fade(0xababaf,white,ac),brightness));
- if(ac)box(232-31*ac/255,436,62*ac/255,3,fade(0,amber,brightness));
- dpIndicator(dpArtFan,302,cy,19,19,ink);
- for(int i=0;i<7;i++){
-  int h=5+3*i;
-  if(dpOldFan!=jFan&&mix<255){
-   int pulse=16-abs(fan16-8-i*16);
-   if(pulse>0)h+=pulse/3;
+  dpIndicator(dpArtFan,x+21,cy,19,19,white);
+  for(int i=0;i<7&&16*i<fan16;i++){
+   int h=5+3*i,pulse=16-abs(fan16-8-i*16);
+   if(dpOldFan!=jFan&&mix<255&&pulse>0)h+=pulse/3;
+   box(x+43+12*i,cy+12-h,9,h,fade(0,white,16*(fan16-i*16)));
   }
-  unsigned bar=fade(0x46494e,white,16*(fan16-i*16));
-  box(328+12*i,cy+12-h,9,h,fade(0,bar,brightness));
+  x+=meter;
+  if(jSync){
+   vc(x+39,baseline,"SYNC",0,white);
+   int half=dpOldSync?32:32*mix/255;
+   box(x+39-half,436,2*half,3,amber);
+   x+=78;
+  }
  }
- vc(syncX,baseline,"SYNC",0,fade(0,fade(dim,white,sync),brightness));
- if(sync)box(syncX-37*sync/255,436,74*sync/255,3,fade(0,amber,brightness));
+ for(int i=0;i<count;i++)if(icons[i].active){
+  dpIndicator(icons[i].art,x+icons[i].width/2,cy,icons[i].ax,icons[i].ay,amber);
+  x+=icons[i].width;
+ }
 }
 static void dpZoneText(int mix){
  for(int i=0;i<2;i++){
   int cx=i?721:79;
   char temp[24];
-  if(jTemp[i]==33||jTemp[i]==53)strcpy(temp,jTemp[i]==33?"LO":"HI");
-  else snprintf(temp,sizeof temp,"%d,%d °C",jTemp[i]/2,jTemp[i]%2*5);
+  dpTemperatureText(temp,jTemp[i]);
   vc(cx,7,temp,1,jFan?0xffffff:0xabaeb5);
   if(mix<255&&dpOldTemp[i]!=jTemp[i]&&dpOldSync==jSync){
    int dir=jTemp[i]>dpOldTemp[i]?1:-1,rise=dir*(mix-128)/17;
@@ -180,6 +185,7 @@ static void dpAirFrame(double stamp,int fresh){
  int fan16=16*dpOldFan+(jFan-dpOldFan)*16*mix/255;
  dpAirStatus(fan16,mix,stamp);
  dpZoneText(mix);
+ dpControlNotice(434,stamp,fan16);
  double dt=stamp-dpAirAt;dpAirAt=stamp;
  if(!jFan)return;
  const DpCabin *c=&dpDashboard;

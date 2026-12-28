@@ -74,6 +74,11 @@ final class EmulatorEngine {
     nonisolated static func validVisual(_ s:String) -> Bool {
         s.utf8.count == 6 && s.range(of: #"^[0-9][01][0-9][0-6][01][0-2]$"#,options:.regularExpression) != nil
     }
+    nonisolated static func validDiscoverPanels(_ value: String) -> Bool {
+        let bytes = Array(value.utf8)
+        return (4...20).contains(bytes.count) && bytes[1] != bytes[2] &&
+            value.range(of: #"\A[0-3][0-6]{3}[A-Z0-9_-]{0,16}\z"#, options: .regularExpression) != nil
+    }
     private var hmiBegan: Date?
     private var audioBootPending = 0
     private var lastRadioTry: Date?
@@ -296,6 +301,11 @@ final class EmulatorEngine {
                 e["VST_THEME"] = String(e["VS_B8"] == "1" ? -1 : min(23,max(-2,tone)))
             }
             e["VST_VISUAL"] = Self.validVisual(value) ? value : "008600"
+            if jetta23, e["VS_B8"] != "1",
+               let prefs = UserDefaults.standard.string(forKey:"mib2.discoverPanels"),
+               Self.validDiscoverPanels(prefs) {
+                e["VST_PERSONAL"] = prefs
+            }
         }
         return e
     }
@@ -757,6 +767,12 @@ final class EmulatorEngine {
                 }
                 if ProcessInfo.processInfo.environment["VS_B8"] != "1", let r = line.range(of: "VST-B8: LANG "), let language = Int(line[r.upperBound...].prefix(1)), (0...2).contains(language) {
                     UserDefaults.standard.set(language,forKey:"mib2.language")
+                }
+                if jetta23, !testing, let range = line.range(of:"VST-B8: PERSONAL ") {
+                    let prefs = String(line[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if Self.validDiscoverPanels(prefs) {
+                        UserDefaults.standard.set(prefs,forKey:"mib2.discoverPanels")
+                    }
                 }
                 if jetta23, let range = line.range(of:"VST-B8: DISPLAY ") {
                     let state = Array(line[range.upperBound...])

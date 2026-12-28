@@ -9,8 +9,23 @@ static void pqImage21(const uint8_t *src,int size,int cx,int cy){
  }
 }
 
-// Sample only the pointer's rotated bounding box. Interpolate RGB multiplied
-// by alpha so transparent white pixels cannot create a halo around the hand.
+// PQ textures have straight alpha. Interpolate with alpha-weighted RGB
+// so scaling a dial or rotating a pointer cannot leave a white fringe.
+static inline void pqSample21(const uint8_t *src,int size,int u,int v,int x,int y){
+ int fx=(u>>8)&255,fy=(v>>8)&255;
+ const uint8_t *p=src+4*((v>>16)*size+(u>>16));
+ unsigned sum=0,red=0,green=0,blue=0;
+ for(int i=0;i<4;i++){
+  const uint8_t *t=p+4*((i&1)+(i/2)*size);
+  unsigned weight=(i&1?fx:256-fx)*(i&2?fy:256-fy)*t[3];
+  sum+=weight;red+=weight*t[0];green+=weight*t[1];blue+=weight*t[2];
+ }
+ if(!sum)return;
+ uint32_t rgb=(red/sum)<<16|(green/sum)<<8|(blue/sum);
+ alpha_px(x,y,rgb,(sum+32768)>>16);
+}
+
+// The rotating pointer occupies only a small part of its bounding box.
 static void pqHand21(int cx,int cy,double angle){
  const int c=(int)lround(cos(angle)*65536.),s=(int)lround(sin(angle)*65536.);
  // Texture 01764 is non-empty only at [118,136) x [35,80).
@@ -20,17 +35,7 @@ static void pqHand21(int cx,int cy,double angle){
   int u=(253*65536+dx*c+dy*s)/2,v=(253*65536+dy*c-dx*s)/2;
   for(int x=start;x<=bx+27;x++,u+=c,v-=s){
    if(u<117*65536||u>=136*65536||v<34*65536||v>=80*65536)continue;
-   int fx=(u>>8)&255,fy=(v>>8)&255;
-   const uint8_t *p=pqHand+4*((v>>16)*254+(u>>16));
-   unsigned sum=0,red=0,green=0,blue=0;
-   for(int i=0;i<4;i++){
-    const uint8_t *t=p+4*((i&1)+(i/2)*254);
-    unsigned weight=(i&1?fx:256-fx)*(i&2?fy:256-fy)*t[3];
-    sum+=weight;red+=weight*t[0];green+=weight*t[1];blue+=weight*t[2];
-   }
-   if(!sum)continue;
-   uint32_t rgb=(red/sum)<<16|(green/sum)<<8|(blue/sum);
-   alpha_px(x,y,rgb,(sum+32768)>>16);
+   pqSample21(pqHand,254,u,v,x,y);
   }
  }
 }

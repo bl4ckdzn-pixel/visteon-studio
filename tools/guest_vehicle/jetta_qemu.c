@@ -118,10 +118,14 @@ int main(void){
      while(read(input.fd,&t,sizeof t)==sizeof t)dirty|=touchEvent(t);
 #ifdef VST_UI21
 #ifdef VST_UI23
-   }else if(dpIsClimate()&&!volumeUntil){
+   }else if(dpIsClimate()){
      double stamp=trip_now();
+     if(stamp>=volumeUntil)volumeUntil=0;
      if((int)stamp/60!=(int)last/60)bDraw();
-     else{tick();dpAirFrame(stamp,0);}
+     else{
+       tick();dpAirFrame(stamp,0);
+       if(volumeUntil>0)drawVolume21(stamp);
+     }
      memcpy(display,fb,fsize);
      continue;
 #endif

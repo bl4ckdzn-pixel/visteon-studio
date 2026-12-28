@@ -486,6 +486,9 @@ KERNEL_APPEND="console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
 # Only the isolated MIB2 test guest reads this bounded display preference.
 if [[ ( "$FW_SRC" == *-BR[6789]-QEMU-APENAS.tar || "$FW_SRC" == *-BR10-QEMU-APENAS.tar ) && "${VST_VISUAL:-}" =~ ^[0-9][01][0-9][0-6][01][0-2]$ ]]; then
     KERNEL_APPEND="$KERNEL_APPEND vst.mib=$VST_VISUAL"
+    if [[ "$FW_SRC" == *UI23-JETTA-BR10-QEMU-APENAS.tar && "${VST_PERSONAL:-}" =~ ^[0-3][0-6]{3}[A-Z0-9_-]{0,16}$ ]]; then
+        KERNEL_APPEND="$KERNEL_APPEND vst.personal=$VST_PERSONAL"
+    fi
     if [[ ( "$FW_SRC" == *UI19-JETTA-BR10-QEMU-APENAS.tar || "$FW_SRC" == *UI2[0123]-JETTA-BR10-QEMU-APENAS.tar ) && "${VST_THEME:-}" =~ ^(-[12]|[0-9]|1[0-9]|2[0-3])$ ]]; then
         KERNEL_APPEND="$KERNEL_APPEND vst.theme=$VST_THEME"
     fi

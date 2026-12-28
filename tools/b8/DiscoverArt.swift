@@ -50,13 +50,14 @@ append("Front", sheet, CGRect(x:60,y:76,width:1150,height:490), width:640)
 append("Profile", sheet, CGRect(x:22,y:742,width:1216,height:416), width:646)
 append("Rear", image("JettaRear"), CGRect(x:72,y:66,width:1630,height:796), width:640)
 append("Roof", image("JettaRoof"), CGRect(x:98,y:60,width:1580,height:776), width:410)
-// Each screen has its own camera. The front image fits 772 × 386 at
-// its native 2:1 ratio. Only the seat display uses the overhead image.
+// Heat shows only the front cushions. Balance fills the area below the
+// title with both rows, keeping the original aspect ratio in each crop.
 let front = image("Jetta2016GTIFront")
 let top = image("Jetta2016GTITop")
 precondition(top.width == 1254 && top.height == 1254)
 append("CabinFront", front, CGRect(x:0,y:0,width:front.width,height:front.height), width:772)
 append("CabinSeats", top, CGRect(x:0,y:316,width:1254,height:536), width:800)
+append("CabinBalance", top, CGRect(x:0,y:318,width:1254,height:936), width:560)
 // Use the local PQ originals at native size. Their order is the same as modes[].
 // Skin 0 contains development placeholders with visible labels.
 let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

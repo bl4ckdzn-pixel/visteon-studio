@@ -270,7 +270,7 @@ static void pqTexture(const unsigned char *src,int size,int cx,int cy,double ang
 #endif
 static void bDial(int n,int kind){
 #ifdef VST_UI23
- if(facePQ[n]==3){dpDial(n,kind);return;}
+ dpDial(n,kind);return;
 #endif
  int x=10+n*264;double r=response_factor(),v1=load*.0165*r+speed/360.;
  double rpm=800+speed*(14+4*r)+load*25*r,kw=load*1.18*r;

@@ -2,6 +2,7 @@
 // vehicle page, reset the trip view or change the navigation stack.
 static int dpOldFan=3,dpOldTemp[2]={42,42},dpOldSync=1,dpOldAC=1;
 static double dpChangeAt=-1,dpAirAt,dpAirPhase;
+#include "DiscoverNotice.h"
 static int dpIsClimate(void){return bpage==U_COMFORT||bpage==18;}
 static int dpPanelVisible(void){return bpage==DP_SEATS||dpIsClimate();}
 static void dpPanelPage(int p){
@@ -64,6 +65,7 @@ static void dpSeats(void){
    alpha_px(cx+dx,230+dy,fade(0xfe2f00,0xff8415,b/2),a>190?190:a);
   }
  }
+ dpControlNotice(430,last,0);
 }
 // AUTO is a bench approximation using the two set points and a simulated
 // 22 °C cabin. A manual distribution or fan change leaves AUTO.
@@ -88,10 +90,12 @@ static int dpPhysicalKey(int x){
   if(abs(x-codes[i])<=tolerance){k=codes[i];break;}
  }
  if(!k)return 0;
+ dpNoticeKey=k;
  if(k==255||k==305){
   int side=k==305;dpHeat[side]=(dpHeat[side]+3)%4;
-  if(dpHeat[0]||dpHeat[1])dpShowPanel(DP_SEATS);
-  else if(dpPanelVisible())dpHidePanel();
+  dpShowPanel(DP_SEATS);
+  // Keep the final OFF confirmation visible before restoring the original page.
+  if(!dpHeat[0]&&!dpHeat[1])dpPanelUntil=last+1.6;
   return 1;
  }
  dpOldAC=jAC;
@@ -103,6 +107,9 @@ static int dpPhysicalKey(int x){
   int mask=k==60?DP_FACE:k==80?DP_FEET:DP_GLASS;
   if(jAuto||!jFan)dpFlow=mask;
   else if(dpFlow!=mask)dpFlow^=mask;
+  // A running blower needs at least one open outlet. A second press
+  // on the sole manual outlet closes it and redirects the air.
+  else dpFlow=mask==DP_FACE?DP_FEET:DP_FACE;
   jAuto=0;if(!jFan)dpFan(dpLastFan);
   break;
  }

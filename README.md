@@ -1,12 +1,15 @@
 # Visteon Studio · Jetta UI23.1
 
-A versão [Discover Pro para o Jetta](docs/BANCADA-UI23.md) roda no emulador ARM e no navegador. O painel de teste simula os botões físicos. A tela de 800 × 480 mostra o efeito de cada ajuste e volta ao conteúdo anterior após quatro segundos.
+A versão [Discover Pro para o Jetta](docs/BANCADA-UI23.md) roda no emulador ARM e no navegador. O painel de teste simula os botões físicos. O visor de 800 × 480 confirma cada ajuste de climatização e aquecimento. A indicação dura quatro segundos, ou 1,6 segundo ao desligar o último banco.
 
-| Climatização em duas zonas | Aquecimento dos bancos dianteiros |
+| Climatização e som | Bancos e desempenho |
 |---|---|
 | ![Difusores, pés e para-brisa com 21 e 24 graus](docs/ui23/climatizacao.png) | ![Banco esquerdo no nível 3 e direito no nível 2](docs/ui23/bancos.png) |
+| ![Balanço e fader sobre as duas fileiras de bancos](docs/ui23/balanco.png) | ![Monitor Sport com os comandos recolhidos](docs/ui23/sport.png) |
 
-[Veja os jatos de ar em movimento](docs/ui23/jatos.gif). A velocidade das setas acompanha a ventilação. A faixa inferior mostra o ventilador, A/C, SYNC, recirculação e os dois desembaçadores. A vista dos dois bancos só aparece ao ajustar o aquecimento. As duas telas são de leitura e deixam o menu de navegação oculto. Veja [como executar os testes e gerar as demonstrações](docs/BANCADA-UI23.md#simulador-interativo-para-navegador) com os recursos da bancada local.
+A faixa inferior mostra só as funções ativas. Uma mensagem acima dela confirma cada mudança. Os [jatos de ar](docs/ui23/jatos.gif) acompanham a velocidade da ventilação. Climatização e aquecimento são telas de leitura.
+
+Em **Som → Balanço - Fader**, toque nos bancos ou arraste o ponto azul. Em **Ajustes**, personalize os três painéis da HOME e o nome na tela de inicialização. **Modo de condução** tem um atalho na segunda página do MENU. Veja [como executar os testes e gerar as demonstrações](docs/BANCADA-UI23.md#simulador-interativo-para-navegador) com os recursos da bancada local.
 
 ## Versão anterior · UI21
 

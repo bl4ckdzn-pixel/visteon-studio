@@ -3,13 +3,12 @@
 static int dpStack[96],dpScroll[96],dpOpts[24],dpSelector,dpImage,dpView=1;
 #include "DiscoverVehicle.h"
 static int dpPlay,dpAudioShortcut=19;
-static int dpSlots[2]={0,3};
 static const int dpModules[]={25,1,26,2,DP_COMPASS,DP_IMAGES,19};
 static const char *dpPanels[]={"Mídia","Estado do veículo","Telefone","Desde a partida","Bússola","Imagens","Rádio"};
 static const char *dpJourneys[]={"Desde a partida","Desde o abastecimento","Longo tempo"};
 static const char *dpSourceName[]={"Jukebox","CD/DVD","Cartão SD 1","Cartão SD 2","USB","Áudio Bluetooth","AUX","WLAN"};
 static const int dpSources[]={-1,-1,-1,-1,0,2,1,-1};
-static const int dpMenuId[]={19,25,10,27,26,1,11,12,DP_TV,DP_IMAGES,22,-1,54,-1,-1,-1};
+static const int dpMenuId[]={19,25,10,27,26,1,11,12,DP_TV,DP_IMAGES,22,4,54,-1,-1,-1};
 static const char *dpVehicleNames[]={"Sport","Offroad","Dados de condução","Think Blue. Trainer","Estado do veículo"};
 static const int dpVehicleId[]={3,U_OFFROAD,2,U_ECO,1};
 typedef struct {double km,litres,seconds;} DpTrip;
@@ -38,8 +37,9 @@ static int dpCount(int p){
 static void dpEnter(int p){
  if(p<0||p>=96||bpage<0||bpage>=96)return;
  if(bpage==DP_IMAGES)dpPlay=0;
+ if(p==U_NAME)dpEditingGreeting=bpage==14;
  if(p==3)dpSportCompact=0;
- if(dpStack[bpage]!=p||p==0||p==9||bpage==0||bpage==9||p==U_READINGS||(p==4&&bpage!=5)) {
+ if(dpStack[bpage]!=p||p==0||p==9||bpage==0||bpage==9||p==U_READINGS||p==U_HOME_EDIT||(p==4&&bpage!=5)) {
   dpStack[p]=bpage;
   dpScroll[p]=0;
  }
@@ -90,8 +90,9 @@ static void dpCompass(int cx,int cy,int r){
  vc(cx-r+20,cy-12,"O",0,0xffffff);vc(cx+r-20,cy-12,"L",0,0xffffff);
  smallIcon(ui_navigation,cx,cy,36,heading16/90,0xe8e8e8);
 }
+#include "DiscoverHome.h"
 static void dpHome(void){
- dpBase();map16(1);
+ dpBase();dpHomeMain();
  for(int slot=0;slot<2;slot++){
   int y=42+slot*219,k=dpSlots[slot],cx=672;
   B8Sprite icon[]={ui_note,b8_mini_car,ui_phone,b8_mini_car,ui_compassVW,b8_auto,b8_radio};
@@ -132,12 +133,12 @@ static void dpHome(void){
  }
  box(543,42,2,438,0x232323);box(545,259,255,2,0x555556);
 }
-enum { DP_REFUEL_WIDTH=336, DP_TRIP_WIDTH=184 };
+enum { DP_TRIP_WIDTH=260 };
 static void dpTripPage(void){
  dpBase();
  dpVehicleTitle(dpJourneys[journey]);
  DpTrip q=dpTrip(journey);
- const int refuel=journey==1,top=128;
+ const int top=128;
  char text[48];int m=(int)(q.seconds/60);
  meter16(text,displayDistance(q.km),0,distanceUnit());
  dpRight(310,top,text,1,0xffffff);
@@ -152,7 +153,7 @@ static void dpTripPage(void){
  }
  sprite(dpArtRoad,0,294,-1);
  // Keep the tyres on the road and leave the range and fuel icon clear.
- dpCar(dpProfile,267,340,refuel?DP_REFUEL_WIDTH:DP_TRIP_WIDTH);
+ dpCar(dpProfile,267,340,DP_TRIP_WIDTH);
  if(dpRange()<0)strcpy(text,"--");else snprintf(text,sizeof text,"%d %s",dpRange(),distanceUnit());
  dpRight(707,295,text,1,0xffffff);
  sprite(dpArtFuel,716,287,0xffffff);
@@ -214,10 +215,6 @@ static void dpSelectSource(int i,int browse){
 }
 #include "DiscoverSettings.h"
 static int dpHomeSlot(void){return dpSlots[0]==0?1:dpSlots[1]==0?2:0;}
-static void dpHomeChange(int slot,int k){
- if(dpSlots[1-slot]==k)dpSlots[1-slot]=dpSlots[slot];
- dpSlots[slot]=k;bShow(16);
-}
 static void dpMedia(void){
  mediaPage22();
  if(!mediaPicker&&!mediaSource&&transport.duration){
@@ -272,10 +269,9 @@ static int dpDraw(void){
  case 7:dpTitle("Sport");plain22(0,"Selecionar instrumento");break;
  case 3:
   dpBase();
-  if(dpSportCompact){bArrow(48,72,-1);bArrow(752,72,1);}
-  else dpVehicleTitle("Monitor de desempenho");
+  if(!dpSportCompact)dpVehicleTitle("Monitor de desempenho");
   grad(0,100,800,161,0x030305,0x151516);grad(0,261,800,132,0x1a1b1c,0x030304);
-  for(int i=0;i<3;i++){if(!dpSportCompact)dpInstrumentArrows(171+229*i);bDial(i,dialset[i]);}
+  for(int i=0;i<3;i++)bDial(i,dialset[i]);
   dpFooter();break;
  case 15:dpBase();dpVehicleTitle("Laptimer");dpLap();dpFooter();break;
  case 16:dpHome();break;
@@ -292,13 +288,7 @@ static int dpDraw(void){
   dpRail();break;
  case U_VEHICLE:dpSelect();break;
  case U_APP:dpApp();break;
- case U_HOME_EDIT:
-  dpTitle(editSlot?"Painel inferior":"Painel superior");
-  for(int i=0;i<7;i++){
-   int x=24+(i%2)*377,y=73+i/2*71;
-   dpGray(x,y,370);text22(x+19,y,290,dpPanels[i],0x171717);
-   if(dpSlots[editSlot]==i)mediaIcon(OEM_TICK,x+313,y+11,39,39,0x151515);
-  }break;
+ case U_HOME_EDIT:dpHomeEditor();break;
  case DP_VOLUME:dpLevelPage();break;
  case DP_STATIONS:
   dpTitle("Emissoras FM");
@@ -341,13 +331,15 @@ static void dpFinish(void){
 static void dpReturn(void){
  int target=dpStack[bpage];
  if(bpage==U_VEHICLE)target=selectionOrigin;
- if(bpage==U_HOME_EDIT)target=16;
+ if(bpage==U_HOME_EDIT&&target==22&&editSlot!=DP_HOME_OVERVIEW){
+  editSlot=DP_HOME_OVERVIEW;bShow(U_HOME_EDIT);return;
+ }
  if(bpage==U_BT)target=btOrigin;
  if(bpage==U_SCAN)target=parentPanel[U_SCAN];
  if(bpage==U_QUEUE||bpage==U_SOURCES)target=U_MEDIA;
  if(bpage==U_CHOICES)target=choiceOrigin;
  if(bpage==U_SOUND_SETUP)target=soundOrigin;
- if(bpage==U_NAME)target=U_BT;
+ if(bpage==U_NAME)target=dpEditingGreeting?14:U_BT;
  if(bpage==U_INFO&&target!=U_HELP)target=U_APP;
  bShow(target);
 }
@@ -373,6 +365,13 @@ static void dpRadioTap(int x,int y){
  if(bpage==19)bShow(19);
 }
 static int dpTap(int x,int y){
+ // Volume keys overlay the current view. They never navigate away from
+ // a temporary indication or change the deadline of that indication.
+ if(y<5&&x>=640&&x<720&&(x<664||x>=692)){
+  volumeKey(x<664?-5:x>=707?5:0);
+  drawVolume21(last);
+  return 1;
+ }
  if(y<5&&dpPhysicalKey(x))return 1;
  if(dpPanelVisible()){
   // Even the former footer coordinates are read-only. Hardware navigation
@@ -425,21 +424,8 @@ static int dpTap(int x,int y){
   if(target>=0){bShow(target==1?dpView:target);if(target==U_SOUND_SETUP)soundOrigin=9;}
   return 1;
  }
- if(bpage==16){
-  if((abs(x-747)<=4||abs(x-788)<=4)&&(abs(y-9)<=4||abs(y-20)<=4||abs(y-32)<=4)){
-   editSlot=x<770?0:1;
-   if(y<15)bShow(U_HOME_EDIT);
-   else dpHomeChange(editSlot,(dpSlots[editSlot]+(y<27?1:6))%7);
-  }else if(y<42){if(x<164)bShow(0);}
-  else if(x<544)bShow(11);
-  else bShow(dpModules[dpSlots[y<261?0:1]]);
-  return 1;
- }
- if(bpage==U_HOME_EDIT){
-  int i=(y-73)/71*2+(x>=400);
-  if(y>=73&&y<357&&i<7)dpHomeChange(editSlot,i);
-  return 1;
- }
+ if(bpage==16){dpHomeTap(x,y);return 1;}
+ if(bpage==U_HOME_EDIT){dpHomeEditorTap(x,y);return 1;}
  if(bpage==1||bpage==2||bpage==3||bpage==15||bpage==23||bpage==U_ECO||bpage==U_OFFROAD){
   if(y>=393){
    if(x<135){selectionOrigin=bpage;bShow(U_VEHICLE);}
@@ -529,7 +515,7 @@ static int dpTap(int x,int y){
   return 1;
  }
  if(bpage==DP_TV||bpage==DP_COMPASS)return 1;
- if(bpage==U_RESET&&r==1){dpInit();fprintf(stderr,"VST-B8: DISPLAY 111\n");dpSlots[0]=0;dpSlots[1]=3;unitMask=1;dpClockOffset=0;dpClock12=0;}
+ if(bpage==U_RESET&&r==1){dpInit();fprintf(stderr,"VST-B8: DISPLAY 111\n");dpPersonalRead("0030");dpPersonalSave();visualSave();unitMask=1;dpClockOffset=0;dpClock12=0;}
  if(bpage==U_LANG&&r>=0&&r<3){
   jLang=r;fprintf(stderr,"VST-B8: LANG %d\n",jLang);dpReturn();return 1;
  }

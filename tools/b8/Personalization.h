@@ -51,18 +51,42 @@ static void startArt(int small){
  B8Sprite full[]={b8_start0,b8_start1,b8_start2,b8_start3,b8_start4,b8_start5,b8_start0};
  B8Sprite thumb[]={b8_thumb0,b8_thumb1,b8_thumb2,b8_thumb3,b8_thumb4,b8_thumb5,b8_thumb0};
  if(small)sprite(thumb[splash],22,121,-1);else sprite(full[splash],0,0,-1);
+#ifdef VST_UI23
+ if(*dpDriver||splash==6){
+  const char *prefix=jText("BEM-VINDO DE VOLTA");
+  char greeting[84];
+  snprintf(greeting,sizeof greeting,"%s%s%s!",prefix,*dpDriver?", ":"",dpDriver);
+  if(small){
+   grad(22,310,410,57,0x070707,0);
+   if(measure(greeting,0)<=396)vc(227,325,greeting,0,0xf2f4f6);
+   else{vc(227,310,prefix,0,0xd2d4d7);vc(227,336,dpDriver,0,0xffffff);}
+  }else{
+   grad(0,389,800,91,0x070707,0);
+   int size=measure(greeting,2)<=748?2:measure(greeting,1)<=748?1:0;
+   vc(400,410+(2-size)*4,greeting,size,0xf2f4f6);
+  }
+ }
+#else
  if(splash==6){
   if(small){grad(22,320,410,47,0x070707,0x000000);vc(227,326,"BEM-VINDO DE VOLTA, DEMO 01!",0,0xe2e4e9);}
   else{grad(0,390,800,90,0x070707,0);vc(400,399,"BEM-VINDO DE VOLTA, DEMO 01!",2,0xf2f4f6);}
  }
+#endif
 }
 static void startDraw(void){
  startArt(1);bBorder(22,121,410,246,0x7d7f84);
+#ifdef VST_UI23
+ vc(609,125,splash==6?"Saudação":starts[splash],2,0xffffff);
+#else
  vc(609,125,starts[splash],2,0xffffff);
+#endif
  bButton(464,190,68,57,"",0);bArrow(498,218,-1);
  bButton(693,190,68,57,"",0);bArrow(727,218,1);
  char val[32];snprintf(val,32,"%d / 7",splash+1);vc(611,201,val,1,0xffffff);
-#ifdef STUDIO_HD
+#ifdef VST_UI23
+ bButton(463,257,299,58,"Visualizar",0);
+ bButton(463,324,299,58,"Nome do perfil",0);
+#elif defined(STUDIO_HD)
  bButton(463,264,299,51,"Visualizar",0);
  bButton(463,324,299,51,"Nome do perfil",0);
 #else

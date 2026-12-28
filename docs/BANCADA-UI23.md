@@ -10,20 +10,28 @@ No Visteon Studio MIB2, abra **Emulador → MIB2.5 Discover Pro · ARM / QEMU �
 - Em **Sport**, confira pressão do turbo, potência e força G. Os dígitos inteiros aparecem sem preenchimento à esquerda. Os segmentos são desenhados pelo emulador. Os textos usam a VWThesis MIB Regular do conjunto local.
 - Nas telas com barra retrátil, aguarde três segundos. Movimente o cursor ou toque no rodapé para expandir a barra. Um botão visível responde no primeiro clique, mesmo com a barra recolhida.
 
+## Som, HOME e abertura
+
+- Em **MENU → segunda página → Som → Balanço - Fader**, toque em um banco ou arraste a mira azul pela cabine. A imagem em cinza mostra as duas fileiras à mesma escala. As setas laterais ajustam o balanço em um passo. **Centralizar**, ao lado de Voltar, zera os dois eixos.
+- Os botões de volume e mudo exibem uma barra animada no topo. O volume da prévia afeta o áudio local. A indicação aparece também durante a exibição temporária da climatização.
+- Na segunda página do **MENU**, o bloco **Modo de condução** abre os perfis. Em **Ajustes → Personalizar HOME**, escolha o conteúdo do painel principal e dos dois painéis laterais. Também é possível segurar um painel na própria HOME.
+- Em **Ajustes → Tela de inicialização**, escolha uma das sete aberturas, edite **Nome do perfil** e toque em **Visualizar**. O teclado aceita até 16 caracteres. Apague o nome e confirme para remover a saudação personalizada. A bancada salva as escolhas no aplicativo. A prévia web usa o armazenamento local do navegador quando disponível.
+
 ## Climatização e bancos
 
 Com o rádio, o mapa ou outra página aberta, use os botões físicos simulados abaixo da central. A indicação permanece por quatro segundos a partir do último ajuste. Alternar entre climatização e aquecimento preserva a página de origem. As duas telas ignoram toques, inclusive nos locais do antigo menu inferior.
 
-- **Climatização** usa a vista frontal do Jetta com as temperaturas nos cantos. As setas saem dos difusores do painel, da base do para-brisa e das saídas dos pés. A velocidade e o alcance acompanham a ventilação nas sete combinações. A faixa de 46 pixels indica ventilação, A/C, AUTO e SYNC. Os ícones de recirculação e dos dois desembaçadores ficam em cinza quando inativos e em âmbar quando ativos. Desligar apenas o A/C mantém a ventilação. Com o ventilador desligado, os jatos somem e as temperaturas ficam em cinza.
-- **Aquecimento** mostra apenas os dois bancos dianteiros. Cada botão percorre os níveis 3, 2, 1 e desligado. Os nomes ficam nos cantos da faixa de 50 pixels. Os ícones dos bancos e as três barras de cada lado indicam a intensidade, sem números. Ao desligar o último banco, a central volta imediatamente à página anterior.
+- **Climatização** usa a vista frontal do Jetta com as temperaturas nos cantos. As setas saem dos difusores do painel, da base do para-brisa e das saídas dos pés. A velocidade e o alcance acompanham a ventilação nas sete combinações. A faixa de 46 pixels reúne somente as funções ativas. Os símbolos dos difusores do painel, dos pés e do para-brisa aparecem de forma independente. A/C, AUTO, SYNC, recirculação e as barras de ventilação acompanham o estado do painel. Se a última saída manual for fechada, o simulador redireciona o ar para os pés ou para o painel. O desembaçador traseiro e os bancos aquecidos podem continuar ativos com a ventilação desligada. Desligar apenas o A/C mantém a ventilação. Com o ventilador desligado, os jatos somem e as temperaturas ficam em cinza.
+- **Aquecimento** mostra apenas os dois bancos dianteiros. Cada botão percorre os níveis 3, 2, 1 e desligado. Os nomes ficam nos cantos da faixa de 50 pixels. Os ícones dos bancos e as três barras de cada lado indicam a intensidade, sem números. Ao desligar o último banco, o aviso permanece por 1,6 segundo antes do retorno à página anterior.
+- O ícone e a mensagem acima da faixa confirmam qual função mudou. Quando a velocidade muda, uma animação do vento acompanha o ajuste.
 
 A [foto da central do Golf 7.5](https://autobum.ba/detalji-artikla/130734) orientou o formato das setas de ar. O manual brasileiro do Passat descreve as [cores e a sincronização das zonas](https://www.vw.com.br/idhub/content/dam/onehub_pkw/importers/br/literatura-de-bordo/manual-passat/Passat%20MY%202019.pdf#page=138) e os [níveis de aquecimento](https://www.vw.com.br/idhub/content/dam/onehub_pkw/importers/br/literatura-de-bordo/manual-passat/Passat%20MY%202019.pdf#page=141). A duração, o enquadramento dos bancos, a posição das temperaturas e a faixa sem botões são adaptações para o Jetta. O modo AUTO usa uma temperatura interna simulada de 22 °C.
 
 ## Conferência com vídeo e adaptações do Jetta
 
-- O [Golf 7.5 com Discover Pro](https://www.youtube.com/watch?v=izsYRkn0okY&t=52s) orienta a grade do MENU, a disposição das seis memórias do rádio, a escolha de fonte e os [dados de condução](https://www.youtube.com/watch?v=izsYRkn0okY&t=140s). Em **Desde o abastecimento**, a largura do Jetta passou de 304 para 336 pixels. As outras duas memórias mantêm a largura anterior.
+- O [Golf 7.5 com Discover Pro](https://www.youtube.com/watch?v=izsYRkn0okY&t=52s) orienta a grade do MENU, a disposição das seis memórias do rádio, a escolha de fonte e os [dados de condução](https://www.youtube.com/watch?v=izsYRkn0okY&t=140s). O Jetta ocupa 260 × 89 pixels na mesma posição em **Desde a partida**, **Desde o abastecimento** e **Longo tempo**.
 - O [Passat B8](https://www.youtube.com/watch?v=lpcnutabAnA&t=731s) orienta o estado do veículo, a lista de seleção, [Consumidores de conforto](https://www.youtube.com/watch?v=lpcnutabAnA&t=751s), Offroad e cronômetro. A versão do Jetta omite o botão Start-stop e a área de toque correspondente. O [manual brasileiro do Jetta 2019](https://www.vw.com.br/idhub/content/dam/onehub_pkw/importers/br/literatura-de-bordo/manual-novo-jetta/Jetta%20MY%202019.pdf#page=34) usa “Consumidores de conforto” na lista de funções do sistema Infotainment.
-- O monitor Sport mostra [três instrumentos com setas](https://www.youtube.com/watch?v=lpcnutabAnA&t=807s). [Em repouso](https://www.youtube.com/watch?v=lpcnutabAnA&t=817s), o central aumenta de tamanho. O Studio recolhe também a barra inferior. O quadro bruto do QEMU mostra a barra antes da animação feita pelo Mac.
+- O monitor Sport mostra [três instrumentos com setas](https://www.youtube.com/watch?v=lpcnutabAnA&t=807s). [Em repouso](https://www.youtube.com/watch?v=lpcnutabAnA&t=817s), o central aumenta de tamanho. Os indicadores mantêm as legendas alinhadas. Todas as setas somem e a barra inferior se recolhe. O quadro bruto do QEMU mostra a barra antes da animação feita pelo Mac.
 - Os vídeos mostram versões e mercados diferentes. As telas sem quadro correspondente usam o guia e o desenho do simulador. Exemplos incluem os controles exclusivos da bancada, a telemetria simulada e a personalização das fotos do Jetta.
 
 ## Simulador interativo para navegador
@@ -44,4 +52,4 @@ VS_B8=1 VS_UI22_MEDIA=1 \
   swift test --skip-build --filter PassatB8Tests.testB8TouchRoutes
 ```
 
-Para testar apenas a sequência de climatização e bancos, acrescente `VS_B8_HEAT=1` às variáveis do último comando. As capturas de toque ficam em `docs/b8-lab/qemu23`. Os recursos originais e as imagens ARM permanecem na máquina da bancada.
+Para testar a sequência de climatização, bancos, viagens, Sport, volume e personalização, acrescente `VS_B8_HEAT=1` às variáveis do último comando. As capturas de toque ficam em `docs/b8-lab/qemu23`. Os recursos originais e as imagens ARM permanecem na máquina da bancada.

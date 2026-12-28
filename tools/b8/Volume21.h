@@ -15,7 +15,12 @@ static double volumeNow(double now){
 // 42 px status line and essential controls immediately below it.
 static int volumeHeight(void){
  switch(bpage){
+#ifdef VST_UI23
+  case U_COMFORT:case 18:return 48;
+  case 10:case 20:case 21:return 62;
+#else
   case 10:case 18:case 20:case 21:return 62;
+#endif
   default:return 42;
  }
 }
@@ -47,7 +52,11 @@ static void volumeRail(int active,int length,int cy){
    else index=110+y*28+(x+24)%28;
    const uint8_t *src=p+4*index;
    if(!src[3])continue;
+#ifdef VST_UI23
+   uint32_t rgb=active?dpAccent():(src[0]<<16|src[1]<<8|src[2]);
+#else
    uint32_t rgb=active?accents[bstyle]:(src[0]<<16|src[1]<<8|src[2]);
+#endif
    alpha_px(x,cy+y-5,rgb,src[3]);
   }
  }

@@ -6,7 +6,7 @@ static void dpFormatReading(char s[20],int kind,double value){
 
 // Seven-segment display with mitred ends. Cache coverage instead of doing
 // vector operations in the frame loop on the ARM CPU.
-static void dpDigit(int x,int y,int n,int side){
+static void dpDigit(int x,int y,int n,int w,int h){
  static unsigned char glyph[10][39][22],ready;
  if(!ready){
   static const unsigned segments[]={63,6,91,79,102,109,125,7,127,111};
@@ -27,8 +27,7 @@ static void dpDigit(int x,int y,int n,int side){
   }
   ready=1;
  }
- // The two smaller dials use a 4:5 reduction with fractional coverage.
- int h=side?31:39,w=side?18:22;
+ // Use fractional coverage at each display size.
  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
   int u=i*22*16/w,v=j*39*16/h,a=u>>4,b=v>>4;
   int c=a<21?a+1:a,d=b<38?b+1:b;
@@ -39,14 +38,17 @@ static void dpDigit(int x,int y,int n,int side){
  }
 }
 static void dpDigits(int x,int y,const char *s,int side){
- int w=0,point=side?5:6,narrow=side?8:10,step=side?21:26;
+ // Four-digit RPM readings need extra clearance at the edge of the LCD.
+ int four=strlen(s)>=4&&!strchr(s,'.');
+ int gap=side?3:4,h=side?31:39;
+ int w=0,point=side?7:8,narrow=side?8:10,step=(side?21:26)-(four?2:0);
  for(const char *p=s;*p;p++)w+=*p=='.'?point:*p=='1'?narrow:step;
- int left=x-(w-(side?3:4))/2;
+ int left=x-(w-gap)/2;
  for(;*s;s++){
-  if(*s=='.'){dpDot(left,y+(side?29:36),2,0xffffff);left+=point;}
+  if(*s=='.'){dpDot(left+1,y+h-3,2,0xffffff);left+=point;}
   else if(*s>='0'&&*s<='9'){
    if(*s=='1')left-=step-narrow;
-   dpDigit(left,y,*s-'0',side);left+=step;
+   dpDigit(left,y,*s-'0',step-gap,h);left+=step;
   }
  }
 }
@@ -114,25 +116,48 @@ static void dpNeedle(int cx,int cy,double angle,int force,int size){
   alpha_px(cx+x,cy+y,c,(int)fmin(255.,coverage*255.));
  }
 }
+// Each face uses the same screen-space centre and rim. PQ artwork has
+// different transparent margins. Scale the visible dial, not its canvas.
+static void dpPQPlate(int cx,int cy,int radius,int face){
+ int size=face==2?231:254;
+ int rim=face==2?89:121;
+ const uint8_t *texture=face==2?pqDial:face==1?pqRed:pqBlack;
+ int center=(size-1)*32768,step=rim*65536/radius;
+ for(int y=-radius-2;y<=radius+2;y++){
+  int v=center+y*step;
+  for(int x=-radius-2;x<=radius+2;x++)
+   pqSample21(texture,size,center+x*step,v,cx+x,cy+y);
+ }
+}
 static void dpDial(int slot,int kind){
  int cx=400+(slot-1)*(dpSportCompact?245:229);
  int cy=dpSportCompact?224:244;
  int radius=dpSportCompact?(slot==1?125:98):97;
  int side=slot!=1||!dpSportCompact;
- if(sportBackdrop){dpPlate(cx,cy,kind==5,radius);return;}
+ int face=facePQ[slot];
+ if(sportBackdrop){
+  if(!dpSportCompact)dpInstrumentArrows(cx);
+  else{
+   const char *names[]={"Pressão do turbo","Óleo","Potência","Rotação","Arrefecimento",
+                        "Força G","Torque","Velocidade","Carga do motor","Consumo"};
+   vc(cx,359,names[kind],0,0xdddddd);
+  }
+  if(face==3||kind==5)dpPlate(cx,cy,kind==5,radius);
+  else dpPQPlate(cx,cy,radius,face);
+  return;
+ }
  double values[10],lat,lon;
  sportValues(sportSampleAt-sportSince,values,&lat,&lon);
  const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
  double v=values[kind];
  if(kind==5){
   if(v>.001)dpNeedle(cx,cy,atan2(lat,-lon),1,radius);
- }else dpNeedle(cx,cy,(-126.+252.*fmin(1.,v/limits[kind]))*.01745329252,0,radius);
+ }else{
+  double arc=face==3?126.:135.;
+  dpNeedle(cx,cy,arc*(2.*fmin(1.,v/limits[kind])-1.)*.01745329252,0,radius);
+ }
  double shown=kind==2?displayPower(v):kind==6?displayTorque(v):kind==7?displayDistance(v):v;
  const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
  char s[20];dpFormatReading(s,kind,shown);
  dpDigits(cx,cy-(side?19:24),s,side);vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
- if(dpSportCompact&&kind!=0&&kind!=2&&kind!=5){
-  const char *names[]={"","Óleo","","Rotação","Arrefecimento","","Torque","Velocidade","Carga do motor","Consumo"};
-  vc(cx,359,names[kind],0,0xdddddd);
- }
 }
