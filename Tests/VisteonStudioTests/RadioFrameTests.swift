@@ -20,6 +20,8 @@ final class RadioFrameTests: XCTestCase {
         XCTAssertEqual(swipe(2,-210,0),750)
         XCTAssertEqual(swipe(2,210,0),45)
         XCTAssertEqual(swipe(3,0,109),410)
+        XCTAssertEqual(MIBSwipe.target(page:3,x:135,y:220,dx:0,dy:88)?.1,375)
+        XCTAssertEqual(MIBSwipe.target(page:3,x:135,y:220,dx:0,dy:-88)?.1,108)
         XCTAssertNil(swipe(22,0,110))
         XCTAssertNil(swipe(0,-90,85))
     }

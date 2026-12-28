@@ -530,7 +530,7 @@ enum MIBSwipe {
     static func target(page: Int?, x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) -> (Int,Int)? {
         guard (0..<800).contains(x), y >= 42, y < 393 else { return nil }
         if page == 3, abs(dy) >= 48, abs(dy) > 1.4 * abs(dx), y >= 106 {
-            return (min(799,Int(x)),365)
+            return (min(799,Int(x)),dy < 0 ? 108 : 375)
         }
         guard abs(dx) >= 68, abs(dx) > 1.4 * abs(dy) else { return nil }
         switch (page, dx < 0) {
