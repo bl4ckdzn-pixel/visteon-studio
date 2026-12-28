@@ -1,14 +1,34 @@
-# Visteon Studio
+# Visteon Studio · Jetta UI20
 
-> **Jetta · Visteon 6RF035187C · HW 557 · SW original informado 5516.** A 5532 é a base de laboratório. Ainda falta confirmar a unidade e validar uma cópia restaurável. Nenhum arquivo desta versão está pronto para instalar no carro.
+Interface de bancada para a multimídia do Jetta. A UI20 roda como aplicativo ARM dentro do QEMU. O programa desenha em 800 × 480, recebe os toques do controlador virtual e abre o menu diretamente.
 
-[Firmware e histórico](docs/HISTORICO-MIB2.md) · [Testes por função](docs/VALIDACAO-MIB2.md) · [Inventário](docs/INVENTARIO.md)
+**Uso exclusivo no emulador.** O backup 5532 indicado pelo proprietário fica fora deste repositório. Existe um registro anterior de software 5516. A versão instalada e a restauração integral da unidade física ainda precisam de confirmação. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md).
 
-Aplicativo para macOS (Apple Silicon) que analisa firmware, projeta interfaces e simula a multimídia Visteon MIB2 STD+ PQ, peça 6RF035187C.
+![Menu do Jetta UI20 capturado no QEMU](docs/ui20/01-menu.png)
 
-**O aplicativo não grava na central e não gera pacotes instaláveis.** Todos os dados do simulador são simulados e aparecem marcados assim.
+| Estado do veículo com a barra recolhida | Climatronic |
+|---|---|
+| ![Jetta e alerta de óleo de demonstração](docs/ui20/state.png) | ![Duas zonas e controles de ventilação](docs/ui20/climate.png) |
+| **Manutenção dos pneus** | **Modos de condução** |
+| ![Pressões de teste nas quatro posições](docs/ui20/tires.png) | ![Perfis com molduras neutras](docs/ui20/modes.png) |
+| **Telefone desconectado** | **Bluetooth** |
+| ![Acesso à busca](docs/ui20/phone.png) | ![Busca, pareados e histórico](docs/ui20/bluetooth.png) |
 
-## MIB2 do Jetta
+As imagens mostram apenas a área da tela do emulador com dados de demonstração. O aplicativo macOS compõe a barra retrátil. A galeria exclui a área de trabalho, listas pessoais, registros e nomes de aparelhos.
+
+**Último ensaio no QEMU** · A grade nova apareceu na primeira tentativa em três inicializações consecutivas. O percurso completo registrou 82 quadros. As outras duas partidas verificaram a tela de pneus sem entrada de pressão.
+
+## Testar a UI20
+
+1. No Mac com a bancada local preparada, execute `sh make-mib2.sh` na raiz do projeto e abra `dist/Visteon Studio MIB2.app`.
+2. Em **Emulador**, selecione **Jetta UI20 · ARM / QEMU**. Para testar os pneus, ative **Personalizar → Vídeo → Simular pressão dos pneus (PSI)** e clique em **Iniciar**. Sem essa opção ou uma entrada de teste, a tela indica que a pressão está indisponível. O caminho da variante e as dependências estão no [guia de bancada](docs/BANCADA-UI20.md).
+3. Deslize a grade para a esquerda e abra **Manutenção**. Em **Sport**, toque no centro de um mostrador para escolher o fundo e na legenda para percorrer leituras. Em **Ajustes**, arraste a lista para ver as opções restantes.
+
+O repositório contém o código, os testes e a documentação. Os binários locais do QEMU, os arquivos da central, as imagens de disco e o atlas de laboratório são pré-requisitos externos. O aplicativo do Mac e a variante ARM de testes têm funções distintas. A prévia HTML pode ser aberta separadamente.
+
+[Galeria e ensaios da UI20](docs/BANCADA-UI20.md) · [Verificação por função](docs/VALIDACAO-MIB2.md) · [Inventário](docs/INVENTARIO.md)
+
+## Prévia HTML
 
 Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.html) no navegador para usar o simulador local. O [guia BR7](docs/MIB2-JETTA-BR7.md) descreve a versão anterior.
 
@@ -16,7 +36,7 @@ Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.htm
 - Em **Ajustes → Inicialização → Nome do perfil**, digite até 18 caracteres e salve. O sistema seleciona a saudação personalizada. Use **Visualizar** para conferir.
 - Em **Dados da viagem**, deslize para os lados ou use as setas. Em **Som**, arraste os controles de graves, médios e agudos ou use os botões + e −.
 - Em **Ajustes → Cores da tela → Tema do menu**, mantenha o padrão colorido ou escolha uma cor entre 24 tons.
-- Em **Veículo**, toque no Jetta ou em **Detalhes** para inspecionar motor, câmbio, rodas, freios, bateria e óleo. Toque no carro na tela de componentes para alternar o aviso da peça selecionada. A lupa amplia a região.
+- Em **Veículo**, toque no Jetta ou em **Detalhes** para inspecionar motor, câmbio, pneus, freios, bateria e óleo. Toque no carro na tela de componentes para alternar o aviso da peça selecionada. A lupa amplia a região.
 - Em **Veículo → Seleção**, escolha Offroad, Dados da viagem, Treino Think Blue, Estado do veículo, Monitor de desempenho ou ParkPilot. Os setores do ParkPilot alternam entre livre, amarelo e vermelho. **Limpar** reinicia todos.
 - Em **Navegação → Bússola**, a vista traseira do Jetta acompanha a direção da rota simulada. O mesmo botão fecha a bússola.
 - Em **Ajustes → Climatronic**, ajuste as zonas entre 17 e 26 °C. Os extremos aparecem como LOW e HIGH. Os botões de saída alternam entre frente, pés e para-brisa.
@@ -27,7 +47,7 @@ Para montar a versão MIB2 no macOS com o Swift instalado, execute `./make-mib2.
 
 Os firmwares, as dependências externas em `third_party`, os binários pré-compilados do emulador e as saídas de laboratório ficam fora do repositório. A prévia HTML pode ser aberta sem esses arquivos.
 
-## Usar
+## Aplicativo de análise
 
 ```bash
 ./make-app.sh
