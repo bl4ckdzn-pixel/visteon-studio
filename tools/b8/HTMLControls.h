@@ -1,6 +1,13 @@
 #define LAYOUT(name) do { for(unsigned partIndex=0;partIndex<sizeof(html_##name)/sizeof(HTMLPart);partIndex++)drawPart(html_##name[partIndex]); } while(0)
 static int audioLevel=65,playMode;
+#ifdef VST_UI22
+#include "Media22.h"
+#include "Settings22.h"
+#endif
 static int htmlPage(void){
+#ifdef VST_UI22
+ if(page22())return 1;
+#endif
  switch(bpage){
   case 22:case 24:case U_MEDIA:case U_PHONE:case U_BT:case U_APP:case U_AUDIO:case U_INFO:
   case U_HELP:case U_ABOUT:case U_EXTRA:case U_PREFS:case U_QUEUE:case U_LANG:
@@ -97,6 +104,9 @@ static void music16(const char *action,int value){
  fprintf(stderr,"VST-B8: AUDIO %s %d\n",action,value);
 }
 static int htmlTouch(int x,int y){
+#ifdef VST_UI22
+ if(touch22(x,y))return 1;
+#endif
  int dock=y>=393,top=y<104;
  int grid=x>=19&&x<781&&y>=111&&y<389?(y-111)/94*3+(x-19)/258:-1;
  if(grid>8)grid=-1;

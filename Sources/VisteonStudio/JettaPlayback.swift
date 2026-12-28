@@ -19,6 +19,16 @@ final class JettaPlayback {
     // nil for playerTime while paused and during the first render after resume.
     private var heldFrame: AVAudioFramePosition = 0
     private var mode = 0
+    private var includeFolders = true
+    private(set) var source = 0
+    // One atomic, bounded UART record. Never include the file URL or tags.
+    var record22: Data {
+        let length = Int(min(999999999, max(0, duration * 1000)))
+        let elapsed = min(length, Int(max(0, position * 1000)))
+        let line = String(format:"M%d%09d%09d%05d\n", length > 0 && playing ? 1 : 0,
+                          elapsed, length, length > 0 ? min(index + 1, 99999) : 0)
+        return Data(line.utf8)
+    }
     private var choosing = false
     private(set) var message = ""
     var track: String? { files.indices.contains(index) ? files[index].deletingPathExtension().lastPathComponent : nil }
@@ -63,6 +73,7 @@ final class JettaPlayback {
         offset = 0
         file = nil
         files = []
+        source = 0
         message = ""
     }
     private func choose() {
@@ -77,7 +88,7 @@ final class JettaPlayback {
         panel.begin { [weak self] result in
             guard let self else { return }
             self.choosing = false
-            guard token == self.generation, result == .OK, !panel.urls.isEmpty else { return }
+            guard token == self.generation, self.source == 0, result == .OK, !panel.urls.isEmpty else { return }
             self.openLocalFiles(panel.urls)
         }
     }
@@ -128,6 +139,14 @@ final class JettaPlayback {
         playing = play
     }
     func command(_ action:String,_ value:Int) {
+        if action == "source", (0...2).contains(value) {
+            if source != value && playing { command("play",0) }
+            source = value
+            return
+        }
+        if action == "folders" { includeFolders = value != 0; return }
+        if action == "eject" { let current = source; stop(); source = current; return }
+        guard source == 0 else { return }
         if action == "mode" { mode = value; return }
         if action == "open" { choose(); return }
         guard let file, !files.isEmpty else { if ["previous","play","next"].contains(action) { choose() }; return }
@@ -146,8 +165,11 @@ final class JettaPlayback {
         case "seek": schedule(file.length * Int64(min(1000,max(value,0)))/1000,play:playing)
         case "restart": schedule(0,play:true)
         case "previous", "next":
-            let step = mode == 2 && files.count>1 ? Int.random(in:1..<files.count) : (action=="next" ? 1 : -1)
-            select((index+step+files.count)%files.count)
+            let parent = files[index].deletingLastPathComponent()
+            let order = files.indices.filter { includeFolders || files[$0].deletingLastPathComponent() == parent }
+            guard let current = order.firstIndex(of: index) else { return }
+            let step = mode == 2 && order.count>1 ? Int.random(in:1..<order.count) : (action=="next" ? 1 : -1)
+            select(order[(current+step+order.count)%order.count])
         default: break
         }
     }

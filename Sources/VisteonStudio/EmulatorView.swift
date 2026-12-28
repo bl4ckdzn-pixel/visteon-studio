@@ -14,7 +14,7 @@ struct EmulatorView: View {
     @State private var showLightMIB = false
     @State private var ptFailed = false
     @AppStorage("emulator.passatB8") private var preferPassat = (StudioEdition.startsInMIB)
-    private let passatRelative = "variants/5532-passat-b8-UI21-JETTA-BR10-QEMU-APENAS.tar"
+    private let passatRelative = "variants/5532-passat-b8-r1-UI23-JETTA-BR10-QEMU-APENAS.tar"
     @State private var showConfig = false
     @State private var vehicleMode = false
     @State private var vehicleLab = VehicleLab()
@@ -42,7 +42,7 @@ struct EmulatorView: View {
         VStack(spacing: 8) {
             Picker("Modo", selection: $interactive) {
                 Text("Jetta UI17 · HTML interativo").tag(true)
-                Text("Jetta UI21 · ARM / QEMU").tag(false)
+                Text("MIB2.5 Discover Pro · ARM / QEMU").tag(false)
             }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:480).disabled(engine.running)
             if interactive {
                 JettaInteractivePanel(directory: emulatorBase.deletingLastPathComponent().appendingPathComponent("dist"))
@@ -57,7 +57,7 @@ struct EmulatorView: View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "cpu")
-                Text(engine.jetta21 ? "Jetta UI21 · bancada ARM independente" : "Emulador QEMU · firmware da central")
+                Text(engine.jetta23 ? "Discover Pro · UI23.1 · simulação ARM" : engine.jetta22 ? "Jetta UI22 · bancada ARM independente" : "Emulador QEMU · firmware da central")
                     .font(.callout).foregroundStyle(.orange)
                 Spacer()
                 Button { showLightMIB = true } label: {
@@ -73,7 +73,7 @@ struct EmulatorView: View {
             }
 
             HStack(spacing: 10) {
-                preset("Jetta UI21 • ARM", relative: passatRelative)
+                preset("Discover Pro • UI23.1", relative: passatRelative)
                 preset("Original", relative: originalRelative)
                 preset("Executivo B8", relative: executiveRelative)
                 preset("Redesign nativo", relative: redesignRelative)
@@ -107,7 +107,7 @@ struct EmulatorView: View {
                         }.controlSize(.small).disabled(engine.b8Page != 0 || engine.languageProgress)
                         .help("Na grade inicial, seleciona português nas configurações da central emulada.")
                     }
-                    Text(ptFailed && engine.running ? "Volte ao MENU e tente novamente." : engine.running ? "MENU volta ao início. Em Ajustes, toque em Idioma para trocar a língua. Leituras simuladas." : "Jetta MK6.5 · Cores da tela, Climatronic e páginas personalizadas. O QEMU abre o menu após iniciar.")
+                    Text(ptFailed && engine.running ? "Volte ao MENU e tente novamente." : engine.running ? "HOME abre o mapa. Segure um painel para personalizar. MENU abre os aplicativos. Dados simulados." : "Jetta MK6.5 · Cores da tela, Climatronic e páginas personalizadas. O QEMU abre o menu após iniciar.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -270,19 +270,30 @@ struct EmulatorView: View {
                     .frame(width: w, height: h)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 } else if let img = engine.frame {
-                    MIBScreen(frame:img, page:engine.vehiclePanelOpen && !engine.languageProgress &&
-                              engine.firmwareTar.hasSuffix(passatRelative) ? engine.b8Page : nil, scale:scale, compact:$compactBar, scroll:engine.scrollSettings) {
+                    MIBScreen(frame:img, ui22:engine.jetta22, discover:engine.jetta23,
+                              pickerOpen:engine.pickerOpen, gestures:engine.discoverGestures, autoBar:engine.discoverBar,
+                              feedback:engine.discoverFeedback, page:engine.vehiclePanelOpen && !engine.languageProgress &&
+                              engine.jetta21 ? engine.b8Page : nil, scale:scale, compact:$compactBar, scroll:engine.scrollSettings) {
                         engine.tap(x:$0,y:$1)
                     }
                     .clipShape(RoundedRectangle(cornerRadius:8))
                     .allowsHitTesting(!engine.languageProgress)
-                    if engine.jetta20, engine.b8Page == 31, let request = engine.devicePage {
+                    .onChange(of: compactBar) { _, small in engine.setSportCompact(small) }
+                    if engine.jetta22, engine.b8Page == 62, let request = engine.devicePage {
+                        Jetta22Search(page: request, emulator: emulatorBase)
+                            .id(request).scaleEffect(scale).frame(width: w, height: h)
+                    }
+                    if engine.jetta20 && !engine.jetta22, engine.b8Page == 31, let request = engine.devicePage {
                         JettaDevices(page: request, emulator: emulatorBase) { engine.devicePage = nil }
                             .id(request).scaleEffect(scale)
                             .frame(width: w, height: 351 * scale).offset(y: -22.5 * scale)
                     }
-                    if engine.jetta16 && engine.vehiclePanelOpen && (engine.b8Page == 25 || engine.b8Page == 45) {
-                        JettaLocalAudio(playback:engine.jettaPlayback,compact:compactBar,queue:engine.b8Page == 45) {
+                    if engine.jetta23 && engine.vehiclePanelOpen && (engine.b8Page == 25 || engine.b8Page == 16) {
+                        DiscoverLocalMedia(playback:engine.jettaPlayback,home:engine.b8Page == 16,
+                            slot:engine.homeAudioSlot,picker:engine.pickerOpen,emulator:emulatorBase)
+                            .frame(width:800,height:480).scaleEffect(scale).allowsHitTesting(false)
+                    } else if engine.jetta16 && engine.vehiclePanelOpen && (engine.b8Page == 25 || engine.b8Page == 45) {
+                        JettaLocalAudio(playback:engine.jettaPlayback,ui22:engine.jetta22,emulator:emulatorBase,compact:compactBar,queue:engine.b8Page == 45) {
                             engine.button("MEDIA")
                         }.frame(width:800,height:480).foregroundStyle(.white)
                          .scaleEffect(scale).frame(width:w,height:h).clipped()
@@ -301,12 +312,30 @@ struct EmulatorView: View {
         .frame(minHeight: 340)
     }
 
+    // The Climatronic panel is physically separate from the radio glass.
+    private func climateRow(_ keys: [(String, String)]) -> some View {
+        HStack(spacing: 6) {
+            ForEach(keys, id: \.0) { key, title in
+                Button(title) { engine.button(key) }
+            }
+        }.controlSize(.small)
+    }
+
+    private var climatePanel: some View {
+        VStack(spacing: 6) {
+            climateRow([("CLIMATE","Clima"), ("FACE","Difusores"), ("FEET","Pés"), ("GLASS","Para-brisa"),
+                        ("RECIRC","Recircular"), ("REAR_DEFOG","Vidro traseiro"), ("AUTO","AUTO"), ("AC","A/C"), ("HVAC_POWER","ON/OFF")])
+            climateRow([("LEFT_DOWN","Esq. −"), ("LEFT_UP","Esq. +"), ("SYNC","SYNC"),
+                        ("FAN_DOWN","Vent. −"), ("FAN_UP","Vent. +"), ("RIGHT_DOWN","Dir. −"), ("RIGHT_UP","Dir. +")])
+        }.disabled(!engine.vehiclePanelOpen || engine.languageProgress)
+    }
+
     // MARK: Controles
     private var controls: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                ForEach(engine.jetta16 ? Array(EmulatorEngine.jettaKeys.prefix(8)) : EmulatorEngine.buttons, id: \.self) { b in
-                    Button(b.capitalized) {
+                ForEach(engine.jetta23 ? ["HOME","MENU","RADIO","MEDIA","PHONE","APP","SETUP","SOUND","POWER"] : engine.jetta16 ? Array(EmulatorEngine.jettaKeys.prefix(8)) : EmulatorEngine.buttons, id: \.self) { b in
+                    Button(engine.jetta23 ? b : b.capitalized) {
                         showExecutiveMenu = false
                         vehicleMode = false
                         engine.button(b)
@@ -325,10 +354,22 @@ struct EmulatorView: View {
                         .controlSize(.small).help("Aumentar o volume da mídia")
                     Divider().frame(height: 14)
                 }
-                Text("Knob TUNE").font(.caption).foregroundStyle(.secondary)
-                Button { engine.knob(-1) } label: { Image(systemName: "minus") }.controlSize(.small)
-                Button { engine.knob(1) } label: { Image(systemName: "plus") }.controlSize(.small)
+                if engine.jetta23 {
+                    Text("Aquecimento dos bancos").font(.caption).foregroundStyle(.secondary)
+                    Group {
+                        Button("Motorista") { engine.button("HEAT_LEFT") }
+                        Button("Passageiro") { engine.button("HEAT_RIGHT") }
+                    }
+                    .controlSize(.small)
+                    .disabled(!engine.vehiclePanelOpen || engine.languageProgress)
+                    .help("Simula o botão físico. Pressione para passar do nível 3 ao 2, ao 1 e depois desligar.")
+                } else {
+                    Text("Knob TUNE").font(.caption).foregroundStyle(.secondary)
+                    Button { engine.knob(-1) } label: { Image(systemName: "minus") }.controlSize(.small)
+                    Button { engine.knob(1) } label: { Image(systemName: "plus") }.controlSize(.small)
+                }
             }
+            if engine.jetta23 { climatePanel }
         }
         .padding(8)
         .background(.quaternary, in: .rect(cornerRadius: 8))
@@ -463,9 +504,17 @@ struct EmulatorView: View {
 struct MIBBarLayout {
     static let delay: TimeInterval = 3
     let home: Bool
+    // Only pages with the 87 px function bar may collapse. The source sheet
+    // anchors to the expanded bar. HOME has live panels down to the last pixel.
+    static func discover(page: Int?, pickerOpen: Bool) -> MIBBarLayout? {
+        guard let page, !pickerOpen,
+              [0, 9, 1, 2, 3, 11, 12, 15, 19, 20, 21, 23, 25, 26, 27, 40, 41, 70, 72].contains(page)
+        else { return nil }
+        return MIBBarLayout(page:page)
+    }
     init?(page: Int?) {
         // Palette, opening, standby, readings and ParkPilot have no navigation dock.
-        guard let page, (0...49).contains(page), ![13,17,34,36,42].contains(page) else { return nil }
+        guard let page, ((0...49).contains(page) || page == 70 || page == 72), ![13,17,34,36,42].contains(page) else { return nil }
         home = page == 0 || page == 9
     }
     var full: CGFloat { home ? 60 : 87 }
@@ -479,72 +528,19 @@ struct MIBBarLayout {
     }
 }
 
-/// A vertical drag and a wheel event both send relative movement to the guest.
-/// Keep ordinary taps on the existing 800 x 480 coordinate path.
-private struct SettingsScroll: NSViewRepresentable {
-    let scroll: (Int) -> Void
-    let tap: (Int,Int) -> Void
-    func makeNSView(context:Context) -> Surface { Surface() }
-    func updateNSView(_ view:Surface,context:Context) {
-        view.moveList = scroll
-        view.selectRow = tap
-    }
-    final class Surface: NSView {
-        override var isFlipped: Bool { true }
-        var moveList: ((Int)->Void)?
-        var selectRow: ((Int,Int)->Void)?
-        private var down = CGPoint.zero
-        private var dragging = false
-        private var pending: CGFloat = 0
-        private var flush: Task<Void,Never>?
-        private var scale: CGFloat { max(bounds.width/800,0.01) }
-        private func enqueue(_ pixels:CGFloat) {
-            pending += pixels
-            guard flush == nil else { return }
-            flush = Task { [weak self] in
-                defer { self?.flush = nil }
-                while let self, self.window != nil {
-                    try? await Task.sleep(for:.milliseconds(105))
-                    guard self.window != nil, abs(self.pending)>=4 else { break }
-                    let steps = max(-39,min(39,Int((self.pending/8).rounded())))
-                    self.pending -= CGFloat(steps*8)
-                    self.moveList?(steps)
-                }
-            }
-        }
-        override func scrollWheel(with e:NSEvent) {
-            enqueue(-e.scrollingDeltaY * (e.hasPreciseScrollingDeltas ? 1/scale : 58))
-        }
-        override func mouseDown(with e:NSEvent) {
-            down = convert(e.locationInWindow,from:nil)
-            dragging = false
-        }
-        override func mouseDragged(with e:NSEvent) {
-            let pos = convert(e.locationInWindow,from:nil)
-            guard dragging || abs(down.y-pos.y)>4 else { return }
-            dragging = true
-            enqueue((down.y-pos.y)/scale)
-            down = pos
-        }
-        override func mouseUp(with e:NSEvent) {
-            let pos = convert(e.locationInWindow,from:nil)
-            if !dragging && bounds.contains(pos) && abs(pending)<4 {
-                selectRow?(Int(pos.x/scale),104+Int(pos.y/scale))
-            }
-        }
-    }
-}
-
 enum MIBSwipe {
     static func target(page: Int?, x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) -> (Int,Int)? {
         guard (0..<800).contains(x), y >= 42, y < 393 else { return nil }
-        if page == 3, abs(dy) >= 48, abs(dy) > 1.4 * abs(dx), y >= 106 {
+        if (page == 3 || page == 40), abs(dy) >= 48, abs(dy) > 1.4 * abs(dx), y >= 106 {
             return (min(799,Int(x)),dy < 0 ? 108 : 375)
         }
         guard abs(dx) >= 68, abs(dx) > 1.4 * abs(dy) else { return nil }
         switch (page, dx < 0) {
         case (0, true): return (747,450)
         case (9, false): return (40,450)
+        case (70, let forward): return (forward ? 604 : 125,235)
+        case (1, let forward): return (forward ? 752 : 48,73)
+        case (19, let forward): return (forward ? 571 : 250,355)
         case (2, let forward): return (forward ? 750 : 45,72)
         default: return nil
         }
@@ -553,6 +549,12 @@ enum MIBSwipe {
 
 struct MIBScreen: View {
     let frame: CGImage
+    var ui22: Bool = false
+    var discover: Bool = false
+    var pickerOpen: Bool = false
+    var gestures: Bool = true
+    var autoBar: Bool = true
+    var feedback: Bool = true
     let page: Int?
     let scale: CGFloat
     @Binding var compact: Bool
@@ -561,14 +563,15 @@ struct MIBScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     // A single, non-spring transition in the desktop compositor. This is
     // a preview timing only. Never change timing tables in an OEM image.
-    private var panelMotion: Animation? { reduce ? nil : .easeInOut(duration: 0.30) }
+    private var panelMotion: Animation? { (reduce || !feedback) ? nil : .easeInOut(duration: 0.30) }
     @State private var lastInput: TimeInterval = 0
     private func interact() {
         lastInput = ProcessInfo.processInfo.systemUptime
         compact = false
     }
     var body: some View {
-        let layout = MIBBarLayout(page:page)
+        let legacyBar = ui22 && [22,25,26,29,30,31,46].contains(page ?? -1) ? nil : MIBBarLayout(page:page)
+        let layout = autoBar ? (discover ? MIBBarLayout.discover(page:page,pickerOpen:pickerOpen) : legacyBar) : nil
         let width = 800 * scale
         let height = 480 * scale
         let picture = Image(decorative:frame,scale:1)
@@ -615,36 +618,20 @@ struct MIBScreen: View {
                 }
                 .frame(width:width,height:height,alignment:.top)
                 .clipped()
-                .animation(panelMotion,value:compact)
+                .animation(reduce ? nil : .easeInOut(duration:0.30),value:compact)
             } else { picture }
         }
         .frame(width:width,height:height)
-        .contentShape(.rect)
-        .onContinuousHover { if case .active = $0, layout != nil { interact() } }
-        .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { gesture in
-            guard let target = MIBSwipe.target(page: page,
-                x: gesture.startLocation.x/scale, y: gesture.startLocation.y/scale,
-                dx: gesture.translation.width/scale, dy: gesture.translation.height/scale) else { return }
-            interact()
-            tap(target.0, target.1)
-        })
-        .onTapGesture { loc in
-            var y=loc.y/scale
-            if let bar=layout, compact {
-                guard let mapped = bar.hit(y) else { interact(); return }
-                y = mapped
-            }
-            interact()
-            tap(min(799,max(0,Int(loc.x/scale))),min(479,max(0,Int(y))))
+        .allowsHitTesting(false)
+        .overlay {
+            let list = page == 22 || (discover && [30,51,55,56,69].contains(page ?? -1))
+            MIBInput(page:page, discover:discover, gestures:gestures, compact:compact,
+                     bar:layout, scrollOrigin:list ? (ui22 ? 63 : 104) : nil,
+                     interact:interact, scroll:scroll, tap:tap)
+                .frame(width:width,height:height)
+                .onContinuousHover { if case .active = $0, layout != nil { interact() } }
         }
-        .overlay(alignment:.top) {
-            if page == 22, let scroll {
-                SettingsScroll(scroll:{ interact(); scroll($0) },tap:{ interact(); tap($0,$1) })
-                    .frame(width:width,height:289*scale)
-                    .offset(y:104*scale)
-            }
-        }
-        .task(id:page) {
+        .task(id:layout == nil ? nil : page) {
             interact()
             guard layout != nil else { return }
             while !Task.isCancelled {
@@ -657,9 +644,11 @@ struct MIBScreen: View {
     }
 }
 
-/// Only the Mac knows local track names and playback time. Never forward paths to QEMU.
+/// Only the Mac knows local track names. Never forward paths to QEMU.
 private struct JettaLocalAudio: View {
     let playback: JettaPlayback
+    let ui22: Bool
+    let emulator: URL
     let compact: Bool
     let queue: Bool
     let showMedia: () -> Void
@@ -676,7 +665,7 @@ private struct JettaLocalAudio: View {
                             showMedia()
                         } label: {
                             Text(playback.files[i].lastPathComponent).lineLimit(1)
-                                .font(.system(size:22)).padding(.horizontal,20)
+                                .font(JettaFont.face(22,emulator)).padding(.horizontal,20)
                                 .frame(maxWidth:.infinity,minHeight:55,alignment:.leading)
                                 .background(i==playback.index ? Color.blue.opacity(0.36) : Color(white:0.09))
                         }.buttonStyle(.plain)
@@ -684,6 +673,13 @@ private struct JettaLocalAudio: View {
                     }
                 }
             }.frame(width:764,height:278).background(Color.black).position(x:400,y:251)
+        } else if ui22 {
+            if playback.source == 0, let title = playback.track, !queue {
+                Text(playback.message.isEmpty ? title : playback.message)
+                    .font(JettaFont.face(26,emulator)).lineLimit(1).truncationMode(.middle)
+                    .frame(width:460,height:42,alignment:.leading).background(Color.black)
+                    .position(x:262,y:130).allowsHitTesting(false)
+            }
         } else if let title=playback.track, !queue {
             TimelineView(.periodic(from:.now,by:0.5)) { _ in
                 let pos=playback.position

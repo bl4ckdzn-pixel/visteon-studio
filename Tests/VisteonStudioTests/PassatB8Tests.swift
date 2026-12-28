@@ -1,5 +1,6 @@
 import XCTest
 import SwiftUI
+import AVFoundation
 import Foundation
 @testable import VisteonStudio
 
@@ -149,7 +150,9 @@ final class PassatB8Tests: XCTestCase {
         let initialDir = try XCTUnwrap(e.logFile).deletingLastPathComponent()
         var dir: URL { e.logFile?.deletingLastPathComponent() ?? initialDir }
         let folder: String
-        if e.jetta21 { folder = "qemu21" }
+        if e.jetta23 { folder = "qemu23" }
+        else if e.jetta22 { folder = "qemu22" }
+        else if e.jetta21 { folder = "qemu21" }
         else if e.jetta20 { folder = "qemu20" }
         else if ui19 { folder = "qemu19" }
         else if ui18 { folder = "qemu18" }
@@ -170,6 +173,12 @@ final class PassatB8Tests: XCTestCase {
                     await e.refresh()
                     if e.b8Page == page && (native == nil || native == e.currentPage) {
                         let data = try Data(contentsOf:dir.appendingPathComponent("frame.ppm"))
+                        // Animated frames can be in the middle of a daemon write.
+                        // A partial PPM cannot serve as a screen capture.
+                        if e.jetta23 && data.count != 15 + 800*480*3 {
+                            try await Task.sleep(for:.milliseconds(80))
+                            continue
+                        }
                         // HMI announces a target before its first frame. A radio
                         // badge on a supposed phone screen is a stale frame.
                         if let native, native != 249, EmulatorEngine.hasRadioBadge(data) {
@@ -197,14 +206,24 @@ final class PassatB8Tests: XCTestCase {
             throw NSError(domain:label,code:1)
         }
         func tap(_ x:Int,_ y:Int,_ name:String,_ page:Int) async throws {
-            e.tap(x:x,y:y)
+            if e.jetta23 {
+                let bar = MIBBarLayout.discover(page:e.b8Page,pickerOpen:e.pickerOpen)
+                let input = MIBInput(page:e.b8Page,discover:true,gestures:true,
+                                     compact:bar != nil && y >= 440,bar:bar,scrollOrigin:nil,
+                                     interact:{},scroll:e.scrollSettings) { e.tap(x:$0,y:$1) }
+                let surface = MIBInput.Surface(input)
+                surface.frame.size = CGSize(width:712,height:427.2)
+                let point = CGPoint(x:(CGFloat(x)+0.5)*0.89,y:(CGFloat(y)+0.5)*0.89)
+                surface.begin(at:point,time:1)
+                surface.end(at:point,time:1.08)
+            } else { e.tap(x:x,y:y) }
             try await wait(name,page:page)
         }
         try await wait("01-menu",page:0,maxTime:e.jetta20 ? 115 : 280)
         if e.jetta20 {
             XCTAssertEqual(initialDir,dir)
             let log = String(decoding:try Data(contentsOf:dir.appendingPathComponent("boot.log")), as:UTF8.self)
-            let guest = e.jetta21 ? "JETTA21" : "JETTA20"
+            let guest = e.jetta23 ? "JETTA23" : e.jetta22 ? "JETTA22" : e.jetta21 ? "JETTA21" : "JETTA20"
             XCTAssertEqual(log.components(separatedBy:guest + ": first frame").count,2)
             XCTAssertTrue(log.contains(guest + ": touch ready"))
             for name in ["vip.log","arm.log"] {
@@ -215,7 +234,257 @@ final class PassatB8Tests: XCTestCase {
             XCTAssertFalse(log.contains("VPageManager::ShowPage"))
             XCTAssertFalse(log.contains("Segmentation fault"))
             XCTAssertNil(e.currentPage)
-            print(e.jetta21 ? "UI21 MENU" : "UI20 MENU",Date().timeIntervalSince(e.bootStarted ?? Date()))
+            print(guest,Date().timeIntervalSince(e.bootStarted ?? Date()))
+            if e.jetta22 {
+                func key(_ key: String, _ label: String, _ page: Int) async throws {
+                    e.button(key)
+                    try await wait(label,page:page)
+                }
+                if e.jetta23 {
+                    if ProcessInfo.processInfo.environment["VS_B8_HEAT"] == "1" {
+                        try await tap(306,310,"estado",1)
+                        try await tap(73,440,"selecao-estado",39)
+                        try await tap(142,363,"antes-do-ar",1)
+                        try await key("CLIMATE","climatizacao",49)
+                        try await tap(73,440,"climatizacao-sem-menu",49)
+                        for _ in 1...6 { e.button("RIGHT_UP"); try await Task.sleep(for:.milliseconds(230)) }
+                        try await key("FACE","climatizacao-difusores",49)
+                        try await key("FEET","climatizacao-difusores-pes",49)
+                        try await key("FACE","climatizacao-pes",49)
+                        try await key("GLASS","climatizacao-pes-vidro",49)
+                        try await key("FEET","climatizacao-vidro",49)
+                        try await key("FACE","climatizacao-difusores-vidro",49)
+                        try await key("FEET","climatizacao-todas",49)
+                        for _ in 1...3 { e.button("FAN_UP"); try await Task.sleep(for:.milliseconds(240)) }
+                        try await key("FAN_UP","climatizacao-forte",49)
+                        for _ in 1...5 { e.button("FAN_DOWN"); try await Task.sleep(for:.milliseconds(240)) }
+                        try await key("FAN_DOWN","climatizacao-fraco",49)
+                        try await key("SYNC","climatizacao-sync",49)
+                        for _ in 1...6 { e.button("RIGHT_UP"); try await Task.sleep(for:.milliseconds(240)) }
+                        for _ in 1...2 { e.button("FAN_UP"); try await Task.sleep(for:.milliseconds(240)) }
+                        try await key("RECIRC","climatizacao-recirculacao",49)
+                        try await key("RECIRC","climatizacao-externo",49)
+                        try await key("AUTO","climatizacao-auto",49)
+                        try await key("AC","climatizacao-sem-ac",49)
+                        try await key("REAR_DEFOG","climatizacao-traseiro",49)
+                        try await key("HVAC_POWER","climatizacao-off-traseiro",49)
+                        try await key("REAR_DEFOG","climatizacao-desligada",49)
+                        try await key("HVAC_POWER","climatizacao-ligada",49)
+                        try await key("AC","climatizacao-ac",49)
+                        try await key("HEAT_LEFT","banco-motorista",79)
+                        try await tap(142,243,"banco-toque",79)
+                        try await key("HEAT_RIGHT","bancos",79)
+                        try await key("HEAT_RIGHT","bancos-niveis",79)
+                        try await wait("retorno-ao-veiculo",page:1)
+                        try await key("CLIMATE","climatizacao-bancos",49)
+                        try await key("HEAT_LEFT","banco-medio",79)
+                        try await key("HEAT_LEFT","banco-minimo",79)
+                        try await key("HEAT_LEFT","banco-passageiro",79)
+                        try await key("HEAT_RIGHT","passageiro-minimo",79)
+                        try await key("HEAT_RIGHT","bancos-desligados",1)
+                        try await key("FAN_UP","clima",18)
+                        try await wait("climatizacao-retorno",page:1)
+                        try await tap(733,440,"ajustes-veiculo",6)
+                        try await tap(744,32,"volta-estado",1)
+                        try await key("MENU","aquecimento-menu",0)
+                        try await tap(748,450,"menu2",9)
+                        try await tap(312,132,"imagens",70)
+                        try await tap(547,439,"imagem-perfil",70)
+                        try await tap(547,439,"imagem-traseira",70)
+                        try await tap(547,439,"imagem-interior",70)
+                        try await key("MENU","apos-interna",0)
+                        try await tap(748,450,"mais-interna",9)
+                        try await tap(300,303,"sem-atalho-clima",9)
+                        try await key("CLIMATE","climatizacao-painel",49)
+                        try await key("MENU","menu-depois-do-ar",0)
+                        try await tap(306,310,"retorno-estado",1)
+                        try await tap(73,440,"selecao",39)
+                        try await tap(153,248,"viagem",2)
+                        try await tap(758,72,"abastecimento",2)
+                        try await tap(758,72,"longo",2)
+                        return
+                    }
+                    try await key("HOME","home",16)
+                    try await tap(788,9,"home-selecao",33)
+                    try await tap(541,101,"home-estado",16)
+                    try await tap(96,160,"mapa",11)
+                    try await key("MENU","menu",0)
+                    try await tap(306,310,"estado",1)
+                    try await tap(73,440,"selecao-estado",39)
+                    try await tap(145,132,"offroad",40)
+                    try await tap(75,440,"selecao-offroad",39)
+                    try await key("CLIMATE","climatizacao",49)
+                    // The cabin is a read-only display, including the vent areas.
+                    try await tap(392,218,"climatizacao-toque",49)
+                    try await tap(75,440,"climatizacao-rodape",49)
+                    try await wait("selecao-climatizacao",page:39)
+                    try await tap(138,363,"estado-novamente",1)
+                    try await tap(733,440,"ajustes-veiculo",6)
+                    try await tap(178,95,"conducao",4)
+                    try await tap(94,354,"conducao-eco",4)
+                    try await tap(244,354,"conducao-comfort",4)
+                    try await tap(550,354,"conducao-sport",4)
+                    try await tap(603,31,"individual",5)
+                    try await tap(739,31,"conducao-individual",4)
+                    try await tap(745,32,"volta-conducao",6)
+                    try await tap(744,32,"volta-estado",1)
+                    try await tap(72,427,"selecao",39)
+                    try await tap(153,248,"viagem",2)
+                    try await tap(758,72,"abastecimento",2)
+                    try await tap(758,72,"longo",2)
+                    try await tap(71,430,"selecao2",39)
+                    try await tap(138,76,"sport",3)
+                    e.setSportCompact(true)
+                    try await wait("sport-repouso",page:3)
+                    e.setSportCompact(false)
+                    try await wait("sport-expandido",page:3)
+                    try await tap(753,67,"lap",15)
+                    try await tap(45,67,"sport2",3)
+                    try await key("MENU","menu-retorno",0)
+                    try await tap(744,445,"menu2",9)
+                    try await tap(312,132,"imagens",70)
+                    try await tap(741,104,"imagem-girada",70)
+                    try await tap(740,39,"imagem-original",70)
+                    try await tap(547,439,"imagem-perfil",70)
+                    try await tap(547,439,"imagem-traseira",70)
+                    try await tap(547,439,"imagem-interior",70)
+                    try await tap(736,432,"ajustes-imagens",76)
+                    try await tap(738,29,"volta-imagens",70)
+                    try await key("MENU","menu-galeria",0)
+                    try await tap(748,450,"mais-galeria",9)
+                    try await key("FACE","clima",18)
+                    // Change only the existing Climatronic simulator, then verify
+                    // the vehicle page follows the independent passenger zone.
+                    try await key("FEET","clima-pes",18)
+                    for _ in 1...6 { e.button("RIGHT_UP"); try await Task.sleep(for:.milliseconds(230)) }
+                    try await wait("clima-zonas",page:18)
+                    try await key("MENU","menu-clima",0)
+                    try await tap(304,297,"veiculo-clima",3)
+                    try await tap(72,439,"lista-clima",39)
+                    try await key("CLIMATE","climatizacao-pes",49)
+                    try await key("MENU","menu-vidro",0)
+                    try await tap(742,447,"mais-vidro",9)
+                    try await key("FACE","clima-vidro",18)
+                    try await key("GLASS","clima-misto",18)
+                    try await key("FEET","clima-parabrisa",18)
+                    try await key("MENU","retorno-vidro",0)
+                    try await key("CLIMATE","climatizacao-vidro",49)
+                    try await key("SETUP","04-sistema",22)
+                    try await tap(170,98,"tela",56)
+                    try await tap(166,305,"gestos-off",56)
+                    XCTAssertFalse(e.discoverGestures)
+                    try await tap(166,305,"gestos-on",56)
+                    XCTAssertTrue(e.discoverGestures)
+                    try await tap(749,32,"volta-tela",22)
+                    try await tap(221,166,"hora",64)
+                    try await tap(746,35,"volta-hora",22)
+                    try await tap(213,371,"unidades",24)
+                    try await tap(749,31,"volta-unidades",22)
+                    try await tap(766,447,"05-sistema-fim",22)
+                    try await key("SOUND","13-som",54)
+                    try await tap(238,169,"equalizador",28)
+                    try await tap(747,29,"volta-equalizador",54)
+                    try await tap(227,227,"balanco",47)
+                    try await tap(747,29,"volta-balanco",54)
+                    try await tap(240,98,"12-volume",55)
+                    try await tap(630,165,"voz",77)
+                    try await tap(743,262,"voz-mais",77)
+                } else {
+                    try await key("SETUP","04-sistema",22)
+                    try await tap(750,386,"05-sistema-fim",22)
+                    try await tap(750,130,"sistema-inicio",22)
+                    try await tap(170,98,"13-som",54)
+                    try await tap(240,98,"12-volume",55)
+                    try await tap(630,165,"velocidade",63)
+                    try await tap(743,262,"velocidade-mais",63)
+                }
+                try await tap(750,32,"volta-volume",55)
+                try await tap(750,32,"volta-som",54)
+                try await tap(750,32,"volta-sistema",22)
+                try await key("PHONE","06-telefone",26)
+                try await tap(746,440,"07-ajustes-telefone",52)
+                try await tap(160,168,"08-bluetooth",31)
+                try await tap(566,304,"09-busca",62)
+                XCTAssertEqual(e.devicePage,.search)
+                try await tap(747,28,"volta-bt",31)
+                try await tap(152,304,"pareados",62)
+                XCTAssertEqual(e.devicePage,.paired)
+                try await tap(746,29,"volta-pareados",31)
+                try await tap(747,32,"volta-telefone",52)
+                try await key("APP","app",27)
+                try await tap(71,441,"10-app-connect",29)
+                try await tap(746,33,"volta-app",27)
+                try await key("RADIO","fm",19)
+                if e.jetta23 {
+                    try await tap(164,433,"emissoras",69)
+                    try await tap(142,173,"fm-selecionado",19)
+                    try await tap(313,445,"manual",75)
+                    try await tap(745,27,"voltar-manual",19)
+                }
+                try await tap(724,435,"11-ajustes-fm",53)
+                try await tap(141,e.jetta23 ? 95 : 155,"som-fm",54)
+                try await tap(745,25,"volta-fm",53)
+                try await key("MEDIA","midia",25)
+                e.tap(x:63,y:437)
+                try await Task.sleep(for:.milliseconds(700))
+                try await wait("01-fonte",page:25)
+                try await tap(129,365,"aux",25)
+                try await tap(178,443,"02-fontes",30)
+                try await tap(96,e.jetta23 ? 369 : 228,"audio-bt",25)
+                try await tap(747,439,"03-ajustes-midia",51)
+                try await tap(154,e.jetta23 ? 235 : 168,"subpastas",51)
+                try await tap(745,30,"volta-midia",25)
+                try await tap(65,438,"fontes-bt",25)
+                try await tap(110,e.jetta23 ? 301 : 245,"usb",25)
+                if ProcessInfo.processInfo.environment["VS_UI22_MEDIA"] == "1" {
+                    let url = dir.appendingPathComponent("Silencio.caf")
+                    defer { try? FileManager.default.removeItem(at:url) }
+                    let format = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate:44100,channels:2))
+                    let buffer = try XCTUnwrap(AVAudioPCMBuffer(pcmFormat:format,frameCapacity:44100))
+                    buffer.frameLength = buffer.frameCapacity
+                    for ch in 0..<2 { buffer.floatChannelData?[ch].update(repeating:0,count:44100) }
+                    do {
+                        let track = try AVAudioFile(forWriting:url,settings:format.settings)
+                        for _ in 0..<32 { try track.write(from:buffer) }
+                    }
+                    XCTAssertEqual(e.jettaPlayback.source,0)
+                    e.jettaPlayback.openLocalFiles([url])
+                    XCTAssertTrue(e.jettaPlayback.playing,e.jettaPlayback.message)
+                    // Wait for the guest to draw the enabled transport, not just
+                    // the log entry that announced the media page.
+                    let deadline = Date().addingTimeInterval(8)
+                    var ready = false
+                    while Date() < deadline {
+                        await e.refresh()
+                        let bytes = try Data(contentsOf:dir.appendingPathComponent("frame.ppm"))
+                        let left = 15 + 3 * (800 * 355 + 134)
+                        // The progress fill follows the selected accent, including blue.
+                        if bytes.count >= left + 18 && stride(from:left,to:left+18,by:3).contains(where: { i in
+                            let rgb = bytes[i..<(i+3)]
+                            return (rgb.max() ?? 0) > 150 && (rgb.min() ?? 0) < 130
+                        }) { ready = true; break }
+                        try await Task.sleep(for:.milliseconds(200))
+                    }
+                    XCTAssertTrue(ready,"No playback progress received from the ARM guest")
+                    try await wait("reproduzindo",page:25)
+                    try await tap(430,437,"pausado",25)
+                    XCTAssertFalse(e.jettaPlayback.playing)
+                    try await tap(401,355,"barra",25)
+                    XCTAssertEqual(e.jettaPlayback.position,16.16,accuracy:0.25)
+                    try await tap(428,445,"retomar",25)
+                    XCTAssertTrue(e.jettaPlayback.playing)
+                    XCTAssertGreaterThan(e.jettaPlayback.position,16.2)
+                    try await tap(189,437,"fila",45)
+                    try await tap(e.jetta23 ? 744 : 39,e.jetta23 ? 31 : 71,"volta-da-fila",25)
+                    try await tap(65,437,"fonte-tocando",25)
+                    if e.jetta23 { XCTAssertTrue(e.pickerOpen) }
+                    try await tap(119,363,"aux-ativo",25)
+                    if e.jetta23 { XCTAssertFalse(e.pickerOpen) }
+                    XCTAssertEqual(e.jettaPlayback.source,1)
+                    XCTAssertFalse(e.jettaPlayback.playing)
+                }
+                return
+            }
             if e.jetta21 && ProcessInfo.processInfo.environment["VS_SPORT21"] == "1" {
                 try await tap(747,450,"page-two",9)
                 try await tap(492,135,"sport",3)

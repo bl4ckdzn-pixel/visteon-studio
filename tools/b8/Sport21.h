@@ -35,6 +35,7 @@ static void pqHand21(int cx,int cy,double angle){
  }
 }
 
+#ifndef VST_VMF_ONLY
 // Accelerated demonstration, confined to the QEMU instruments. The trip
 // computer, physical inputs, and the other pages never receive these samples.
 static double sportSince, sportSampleAt;
@@ -59,3 +60,4 @@ static void sportValues(double t,double v[10],double *lateral,double *longitudin
  v[8]=12.+84.*pedal;
  v[9]=1.3+v[2]*.21;
 }
+#endif

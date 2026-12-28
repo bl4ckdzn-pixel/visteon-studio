@@ -1,0 +1,477 @@
+// Function screens and secondary menus for the 9.2" simulator.
+// All labels are drawn at run time from the same MIB type atlas.
+#include "DiscoverImages.h"
+
+static void dpHalf(int i,const char *label,int enabled){
+ int x=26+375*(i%2),y=rowY22(i/2);
+ dpGray(x,y,367);text22(x+13,y,340,label,enabled?0x171717:0x646464);
+}
+static void dpSubmenu(void){
+ switch(dpSub){
+ case DP_PHOTO_LIST:
+  dpTitle("Seleção");
+  for(int i=0;i<DP_SHOTS;i++)check22(i,dpShots[i],i==dpImage);
+  break;
+ case DP_PHOTO_SOURCE:
+  dpTitle("Fonte");
+  plain22(0,"Imagens do Jetta");
+  for(int i=0;i<4;i++)row22(i+1,dpSourceName[i+1],PLAIN22,NULL,0,0);
+  break;
+ case DP_PHOTO_OPTIONS:{
+  dpTitle("Configurações de imagens");
+  char time[16];snprintf(time,sizeof time,"%d s",dpSeconds);
+  drop22(0,"Tempo de exibição",time);
+  check22(1,"Repetir apresentação de slides",dpLoop);break;
+ }
+ case DP_PHOTO_TIME:
+  dpTitle("Tempo de exibição");
+  for(int i=0;i<3;i++)check22(i,i==0?"3 s":i==1?"5 s":"10 s",dpSeconds==(i==0?3:i==1?5:10));
+  break;
+ case DP_NAV_OPTIONS:{
+  dpTitle("Configurações de navegação");
+  const char *items[]={"Opções de rota","Mapa","Gerenciar memória","Instruções de navegação",
+                       "Informações da rota","Informações da versão","Configurações avançadas","Avisos de trânsito"};
+  for(int i=0;i<8;i++)dpHalf(i,items[i],i!=6);
+  break;
+ }
+ case DP_ROUTE_OPTIONS:
+  dpTitle("Opções de rota");check22(0,"Evitar trânsito",detour);
+  check22(1,"Exibir informações da rota",dpMapPanel);break;
+ case DP_TV_OPTIONS:
+  dpTitle("Configurações de TV");
+  row22(0,"Busca de emissoras",PLAIN22,NULL,0,0);
+  row22(1,"Formato da imagem",DROP22,"16:9",0,0);break;
+ }
+}
+static void dpSubTap(int x,int y){
+ int r=slot22(y);
+ if(y<63&&x>=700){
+  if(dpSub==DP_PHOTO_TIME)dpOpen(DP_PHOTO_OPTIONS);
+  else if(dpSub==DP_ROUTE_OPTIONS)dpOpen(DP_NAV_OPTIONS);
+  else bShow(dpStack[DP_SURFACE]);
+  return;
+ }
+ if(r<0)return;
+ switch(dpSub){
+ case DP_PHOTO_LIST:if(r<DP_SHOTS){dpChangeImage(r);bShow(DP_IMAGES);}return;
+ case DP_PHOTO_SOURCE:if(!r)bShow(DP_IMAGES);return;
+ case DP_PHOTO_OPTIONS:
+  if(!r)dpOpen(DP_PHOTO_TIME);
+  if(r==1){dpLoop=!dpLoop;bShow(bpage);}return;
+ case DP_PHOTO_TIME:
+  if(r<3){dpSeconds=r==0?3:r==1?5:10;dpOpen(DP_PHOTO_OPTIONS);}return;
+ case DP_NAV_OPTIONS:
+  switch(r*2+(x>=400)){
+  case 0:case 4:dpOpen(DP_ROUTE_OPTIONS);break;
+  case 1:bShow(11);break;
+  case 2:bShow(U_DEST);break;
+  case 3:dpSelector=0;bShow(DP_VOLUME);break;
+  case 5:bShow(U_SYSTEM);break;
+  case 7:bShow(12);break;
+  }return;
+ case DP_ROUTE_OPTIONS:
+  if(!r){detour=!detour;routeKm=routeRun=0;}else if(r==1)dpMapPanel=!dpMapPanel;
+  bShow(bpage);return;
+ }
+}
+static void dpTV(void){
+ dpBase();
+ vc(400,153,"TV",2,0xffffff);vc(400,222,"Sintonizador indisponível.",1,0xbdbdbd);
+ box(0,393,800,1,mediaColor());
+ const char *names[]={"Fonte","Memórias","Emissoras","Manual","Dados"};
+ B8Sprite icons[]={dpArtNote,ui_save,dpArtList,dpArtManual,ui_info};
+ for(int i=0;i<5;i++){
+  int x=62+122*i,c=i?0x686868:0xf4f4f4;
+  vc(x,402,names[i],0,c);if(i==1||i==4)smallIcon(icons[i],x,452,34,0,c);
+  else sprite(icons[i],x-29,433,c);
+  box(x+61,403,1,64,0x4a4a4a);
+ }
+ setupIcon22();
+}
+static void dpMap(void){
+ dpBase();map16(0);
+ if(bpage==12){
+  for(int y=42;y<393;y++)for(int x=0;x<292;x++)alpha_px(x,y,0x030405,223);
+  vt(25,60,"Trânsito",1,0xffffff);box(16,103,260,1,0x444444);
+  vt(25,116,"R. Augusta",1,0xffffff);vt(25,160,"4 min",0,0xffc22b);
+  box(16,208,260,1,0x444444);
+  bBorder(20,236,250,56,0x818181);vc(145,248,detour?"Cancelar desvio":"Desvio",1,0xffffff);
+ }
+ box(0,393,800,87,0);box(0,393,800,1,0x2873cf);
+ const char *titles[]={"Destino","Meus dest.","POIs","Vista","Mídia",routeRun?"Pausar":"Iniciar","Ajustes"};
+ B8Sprite icons[]={dpArtMarker,b8_mini_flag,dpArtPOI,ui_compassVW,dpArtNote,ui_mode,dpArtGears};
+ for(int i=0;i<7;i++){
+  int cx=(2*i+1)*800/14;
+  vc(cx,402,titles[i],0,0xffffff);
+  if(i==4||i==6||i==0||i==2)sprite(icons[i],cx-icons[i].w/2,433,0xffffff);
+  else smallIcon(icons[i],cx,452,35,0,0xffffff);
+  if(i!=6)box((i+1)*800/7,404,1,64,0x515151);
+ }
+}
+static void dpMapTap(int x,int y){
+ if(y<42){if(x<170)bShow(0);return;}
+ if(y>=393){
+  switch(x*7/800){
+  case 0:case 1:case 2:bShow(U_DEST);break;
+  case 3:bShow(bpage==11?12:11);break;
+  case 4:bShow(U_MEDIA);break;
+  case 5:if(routeKm>=routeLength())routeKm=0;routeRun=!routeRun;routeStart=dist;bShow(11);break;
+  case 6:dpOpen(DP_NAV_OPTIONS);break;
+  }return;
+ }
+ if(bpage==12){
+  if(x<292&&y>212&&y<=315){detour=!detour;routeRun=0;routeKm=0;}
+  bShow(11);
+ }else bShow(U_DEST);
+}
+static void dpEQ(void){
+ dpTitle("Graves - Médios - Agudos");
+ const char *name[]={"Graves","Médios","Agudos"};
+ for(int i=0;i<3;i++){
+  int cx=154+246*i,y=233-10*bands[i];
+  vc(cx,75,name[i],1,0xffffff);
+  box(cx-3,126,6,214,0x545454);
+  box(cx-3,y>233?233:y,6,abs(233-y),mediaColor());
+  for(int k=-10;k<=10;k+=2)box(cx-32,233+k*10,k?14:24,1,0xaaaaaa);
+  grad(cx-27,y-9,54,18,0xfefefe,0x777777);box(cx-24,y,48,2,mediaColor());
+  char val[12];snprintf(val,sizeof val,"%d",bands[i]);
+  vc(cx,342,val,1,0xffffff);
+  bButton(cx+48,123,49,50,"+",0);bButton(cx+48,292,49,50,"-",0);
+ }
+ dpGray(26,409,748);vc(400,422,"Restaurar padrão",1,0x151515);
+}
+static void dpBalance(void){
+ dpTitle("Balanço - Fader");
+ grad(201,82,398,303,0x252629,0x090a0b);bBorder(201,82,398,303,0x777777);
+ for(int j=-4;j<=4;j++){
+  box(400+j*38,86,1,295,j?0x313131:0x777777);
+  box(205,233+j*28,391,1,j?0x313131:0x777777);
+ }
+ smallIcon(dpRoof,400,233,244,1,-1);
+ int x=400+bands[3]*18,y=233+bands[4]*13;
+ box(x,84,1,299,mediaColor());box(203,y,394,1,mediaColor());
+ dpDot(x,y,13,0xffffff);dpDot(x,y,10,mediaColor());
+ bArrow(141,233,-1);bArrow(659,233,1);
+ dpGray(26,409,748);vc(400,421,"Centralizar",1,0x111111);
+}
+static void dpMixTap(int x,int y){
+ if(y>=408){
+  if(bpage==U_BALANCE)bands[3]=bands[4]=0;
+  else if(bpage==U_VOLUME)audioLevel=65;
+  else bands[0]=bands[1]=bands[2]=0;
+ }else if(bpage==U_BALANCE&&y>=80&&y<390){
+  if(x<200||x>600)bands[3]=bound16(bands[3]+(x<200?-1:1));
+  else{bands[3]=bound16((int)round((x-400)/18.));bands[4]=bound16((int)round((y-233)/13.));}
+ }else if(bpage==U_AUDIO&&y>=110&&y<=350&&x>=31&&x<769){
+  int i=(x-31)/246,dx=x-(154+246*i);
+  if(dx<44)bands[i]=bound16((int)round((233-y)/10.));
+  else if(y<185||y>275)bands[i]=bound16(bands[i]+(y<185?1:-1));
+ }else if(bpage==U_VOLUME&&y>=220&&y<=310)audioLevel=(int)fmax(0,fmin(100,(x-124)/5.52));
+ audioChange();
+}
+static void dpColors(void){
+ dpTitle(choosingTone?"Tema do menu":"Brilho e cores da tela");
+ for(int i=0;i<2;i++){
+  int x=26+375*i;
+  dpGray(x,128,365);text22(x+55,128,287,i?"Manual":"Automático",0x151515);
+  if((choosingTone?menuTone==-1:automatic)==!i)mediaIcon(OEM_TICK,x+7,138,39,39,0x181818);
+ }
+ for(int i=0;i<(choosingTone?24:10);i++){
+  int w=choosingTone?62:75,k=choosingTone?i:swatch[i];
+  int x=32+i%(choosingTone?12:10)*w,y=214+(i/12)*66;
+  box(x,y,w-10,51,choosingTone?tones[k]:vivid[k]);
+  if(k==(choosingTone?menuTone:bstyle)){
+   bBorder(x-3,y-3,w-4,57,0xffffff);bBorder(x-4,y-4,w-2,59,0xffffff);
+  }
+ }
+ if(!choosingTone){
+  vt(32,299,"Brilho",0,0xf0f0f0);
+  box(160,313,495,7,0x525252);box(160,313,55*brightness,7,accents[bstyle]);
+  grad(149+55*brightness,301,22,30,0xffffff,0x777777);
+  char level[12];snprintf(level,sizeof level,"%d%%",10*(brightness+1));vc(725,301,level,0,0xffffff);
+  dpGray(26,394,748);vc(400,406,"Tema do menu",1,0x151515);
+ }
+}
+static void dpMore(void){
+ dpTitle("Mais funções");
+ const char *items[]={"Think Blue. Trainer","Laptimer","HOME","Dados de condução","Sport","Páginas personalizadas","Ajustes"};
+ for(int i=0;i<7;i++)dpHalf(i,items[i],1);
+}
+static void dpSim(void){
+ dpTitle("Simulação do veículo");
+ for(int i=0;i<2;i++){
+  char n[48];snprintf(n,sizeof n,"-     %d %s     +",i?load:(int)displayDistance(speed),i?"%":speedUnit());
+  row22(i,i?"Carga do motor":"Velocidade",VALUE22,n,0,1);
+ }
+ plain22(2,paused?"Retomar":"Pausar");plain22(3,"Restaurar parâmetros");
+}
+static void dpReadings(void){
+ dpTitle("Selecionar instrumento");
+ for(int i=0;i<10;i++){
+  dpHalf(i,read16[i],1);
+  if(i==dialset[slot16])mediaIcon(OEM_TICK,344+375*(i%2),rowY22(i/2)+11,39,39,0x151515);
+ }
+ plain22(5,"Unidades");
+}
+// Passat MY19, fig. 127. Keep up to 30 five-second samples from this trip.
+static int dpTip;
+static void dpThinkBlue(void){
+ static int samples[30],count;
+ static double recorded=-1;
+ int score=(int)fmax(0,round(100-load*.68-fmax(0,speed-90)*.45));
+ DpTrip trip=dpTrip(0);
+ if(recorded>trip.seconds){count=0;recorded=-1;}
+ if(recorded<0||trip.seconds-recorded>=5){
+  if(count==30){memmove(samples,samples+1,29*sizeof(int));count--;}
+  samples[count++]=score;recorded=trip.seconds;
+ }
+ dpBase();dpVehicleTitle("Think Blue. Trainer.");
+ sprite(score>=60?dpArtSideDial:dpArtIdleDial,29,108,-1);
+ sprite(score>=60?dpArtSideDial:dpArtIdleDial,523,108,-1);
+ char value[40];
+ snprintf(value,sizeof value,"%d",score);
+ int left=153-(measure(value,3)+measure("/100",0)+6)/2;
+ vt(left,199,value,3,0xffffff);vt(left+measure(value,3)+6,224,"/100",0,0xffffff);
+ if(trip.litres>.0001)bNum(value,sizeof value,displayDistance(trip.km/trip.litres),1);
+ else strcpy(value,"--");
+ vc(647,199,value,3,0xffffff);
+ vc(647,263,unitMask&4?"Ø mi/l":"Ø km/l",0,0xdadada);
+ dpDot(400,232,110,0x767676);dpDot(400,232,108,0xd9dcdf);
+ dpDot(400,232,105,0x292929);
+ // Cache the segment number and radius rather than computing angles each frame.
+ static unsigned char slot[199*199],radius[199*199];
+ static int ready;
+ for(int y=-99;y<=99;y++)for(int x=-99;x<=99;x++){
+  int i=(y+99)*199+x+99;
+  if(!ready){
+   int deg=(int)(atan2(x,-y)*57.2957795+540)%360;
+   slot[i]=deg%12<2?30:deg/12;
+   radius[i]=(int)sqrt(x*x+y*y);
+  }
+  int r=radius[i],k=slot[i];
+  if(r<46||r>98)continue;
+  int active=k<count&&r<=48+samples[k]*47/100;
+  int c=active?(k==count-1?0xf6f6f6:0x009fda):k==30?0x151515:0x212121;
+  if((k==7||k==8||k==21||k==22)&&r>=91)c=0x00a7e3;
+  px(400+x,232+y,c);
+ }
+ ready=1;dpDot(400,232,46,0x00a8e2);dpDot(400,232,43,0x262626);
+ sprite(speed>110?dpArtRevs:load>70?dpArtEconomy:dpArtCoast,364,196,0xffffff);
+ bBorder(545,338,205,45,0x959595);sprite(dpArtEcoText,582,341,-1);
+ if(dpTip){
+  box(120,173,560,122,0x101010);bBorder(120,173,560,122,0x858585);
+  vc(400,187,"Think Blue.",1,0x00a7e3);
+  vc(400,241,"Mantenha uma velocidade constante.",0,0xffffff);
+ }
+}
+static void dpOffroad(void){
+ dpBase();vc(400,53,"Indicação off-road",1,0xffffff);
+ double vals[]={0,heading16,86+load*.23*response_factor(),88+load*.08,displayDistance(speed)};
+ for(int i=0;i<3;i++){
+  int cx=171+229*i,k=offroad[i],x=cx-103,y=141;
+  dpInstrumentArrows(cx);
+  if(k==0){
+   sprite(dpArtSteeringRing,x,y,-1);sprite(dpArtSteeringWheel,x,y,-1);
+   sprite(dpArtSteeringInner,x,y,-1);sprite(dpArtPointers,x,y,dpAccent());
+  }else if(k==1){
+   sprite(dpArtCompassFrame,x,y,-1);sprite(dpArtCompassFace,x,y,-1);
+   const char *directions[]={"N","L","S","O"};
+   for(int j=0;j<36;j++){
+    double a=(j*10-heading16)*.01745329252,sn=sin(a),cs=cos(a);
+    if(j%9==0)vc(cx+(int)round(sn*70),231-(int)round(cs*70),directions[j/9],0,0xffffff);
+    else for(int r=60;r<=(j%3?68:76);r++)dpDot(cx+(int)round(sn*r),244-(int)round(cs*r),1,0xcdcdcf);
+   }
+   sprite(dpArtNorth,x,y,dpAccent());
+  }else{
+   sprite(k==4?dpArtMeter:dpArtThermometer,x,y,-1);
+   dpNeedle(cx,244,k==4?(speed/280.-.5)*4.4:(vals[k]-90)*.035,0,97);
+   if(k==4)vc(cx,292,speedUnit(),0,0xffffff);
+   else sprite(k==2?dpArtOilTemp:dpArtCoolant,cx-27,281,0xffffff);
+  }
+  char a[32];bNum(a,sizeof a,vals[k],0);
+  if(k!=4)strcat(a,"°");
+  vc(cx,226,a,1,0xffffff);
+ }
+ dpFooter();
+}
+#include "DiscoverClimate.h"
+static void dpLap(void){
+ double now=elapsed();char val[30],cent[6];
+ sprite(dpArtStopwatch,91,127,-1);needle(206,242,fmod(now,60)/60,70,101);
+ lapText(val,now);strcpy(cent,val+6);val[5]=0;
+ vc(206,189,val,1,0xffffff);dpDigits(206,233,cent,0);
+ int x=385,y=128;
+ bBorder(x,y,348,117,0xeeeeee);box(x,y+58,348,1,0xeeeeee);
+ box(x+116,y,1,117,0xeeeeee);box(x+232,y+58,1,59,0xeeeeee);
+ sprite(lapActive?dpArtTimerPause:dpArtTimerPlay,416,130,0xffffff);
+ double delta=fmax(0,now-lapSplit);
+ char timer[48];lapText(val,delta);
+ snprintf(timer,sizeof timer,"%02d:%s",(int)(delta/3600),val);
+ vc(617,138,timer,1,0xffffff);
+ sprite(dpArtTimerReset,416,188,lapActive?0x727274:0xffffff);
+ sprite(dpArtTimerNew,532,188,lapActive?0xffffff:0x727274);
+ smallIcon(b8_mini_flag,675,215,39,0,0xffffff);
+ for(int i=0;i<2&&lapCounter>(unsigned)i;i++){
+  snprintf(val,sizeof val,"Volta %u",lapCounter-i);vt(399,261+43*i,val,0,0xffffff);
+  lapText(val,lapTimes[i]);dpRight(728,261+43*i,val,0,lapBest==lapTimes[i]?0x76e065:0xffffff);
+ }
+ if(lapBest>0){lapText(val,lapBest);vt(399,347,"Melhor",0,0x91d77b);dpRight(728,347,val,0,0xffffff);}
+}
+static void dpLapTap(int x,int y){
+ if(x<385||x>=733||y<128||y>=245)return;
+ if(y<186){if(x<501)lapTap(400,129);}
+ else if(x>=617){bShow(3);return;}
+ else lapTap(x<501?400:540,200);
+ bShow(15);
+}
+static int dpDetail(void){
+ char s[90];
+ switch(bpage){
+ case 4:dpDriving();break;
+ case 5:{
+  dpTitle("Individual");
+  const char *labels[]={"Motor","Direção","Climatização"};
+  for(int i=0;i<3;i++)drop22(i,labels[i],modes[individual[i]]);
+  plain22(3,"Restaurar padrão");break;
+ }
+ case 8:dpSim();break;
+ case 11:case 12:dpMap();break;
+ case 13:dpColors();break;
+ case 14:dpTitle("Tela de inicialização");startDraw();break;
+ case 17:startArt(0);break;
+ case 18:dpClimate();break;
+ case DP_SEATS:dpSeats();break;
+ case 20:case 21:jPages();break;
+ case 23:jControls();break;
+ case U_AUDIO:dpEQ();break;
+ case U_BALANCE:dpBalance();break;
+ case U_VOLUME:
+  dpTitle("Volume");snprintf(s,sizeof s,"%d",audioLevel);vc(400,141,s,3,0xffffff);
+  box(124,260,552,8,0x565656);box(124,260,552*audioLevel/100,8,mediaColor());
+  grad(111+552*audioLevel/100,246,26,36,0xffffff,0x686868);
+  dpGray(26,409,748);vc(400,421,"Restaurar padrão",1,0x151515);break;
+ case U_HELP:
+  dpTitle(systems16[guide]);smallIcon(ui_phoneUSB,159,205,100,0,-1);
+  vt(263,135,"Conecte o dispositivo à entrada USB.",1,0xffffff);
+  vt(263,196,"Verifique a compatibilidade do telefone.",0,0xcccccc);
+  plain22(5,"Informações do App-Connect");break;
+ case U_READINGS:dpReadings();break;
+ case U_ABOUT:dpTitle("Informações do sistema");plain22(0,"Visteon Studio MIB2");plain22(1,"Discover Pro    UI23.1");break;
+ case U_EXTRA:dpMore();break;
+ case U_DEST:
+  dpTitle("Meus destinos");
+  for(int i=0;i<5;i++)check22(i,places16[i],i==routeStop);
+  plain22(5,"Trânsito");break;
+ case U_OFFROAD:dpOffroad();break;
+ case U_COMFORT:dpClimate();break;
+ case DP_TV:dpTV();break;
+ case DP_SURFACE:dpSubmenu();break;
+ case DP_IMAGES:dpPhoto();break;
+ case U_PHONE:phone22();break;
+ case U_SCAN:
+  dpTitle(deviceMode==0?"Aparelhos Bluetooth":deviceMode==1?"Aparelhos pareados":"Histórico de conexões");
+  if(!deviceMode&&!deviceResults22){
+   box(26,69,748,330,0xd5d6d8);
+   vt(48,93,"Buscando aparelhos...",1,0x151515);vt(48,136,"Áudio Bluetooth interrompido.",1,0x151515);
+   vt(48,220,"Ative o Bluetooth e a visibilidade no aparelho.",0,0x171717);
+   dpGray(26,409,748);vc(400,421,"Resultados",1,0x151515);
+  }else vt(32,99,"Nenhum aparelho disponível.",1,0xeeeeee);
+  break;
+ case U_BT:
+  dpTitle("Configurações de Bluetooth");
+  check22(0,"Bluetooth",btEnabled);
+  row22(1,"Visibilidade",DROP22,visibility22[visible22],0,btEnabled);
+  row22(2,"Nome",VALUE22,name22,0,btEnabled);
+  for(int i=0;i<2;i++){
+   int x=26+362*i;dpGray(x,273,357);
+   text22(x+18,273,326,i?"Buscar aparelhos":"Aparelhos pareados",btEnabled?0x191919:0x646464);
+  }
+  row22(4,"Áudio Bluetooth (A2DP/AVRCP)",CHECK22,NULL,btAudio,btEnabled);
+  break;
+ case U_SLEEP:{
+  box(0,0,800,480,0);if(!dpOpts[6])break;
+  sprite(ui_spotlight,0,0,-1);sprite(ui_shadow,0,280,-1);sprite(ui_face,257,97,-1);
+  int sec=(uiTime+(int)last+dpClockOffset+86400)%86400;
+  struct clock_frame hands[]={ui_hour[sec/720%60],ui_minute[sec/60%60],ui_second[sec%60]};
+  for(int i=0;i<3;i++)sprite(hands[i].sprite,257+hands[i].x,97+hands[i].y,-1);
+  break;
+ }
+ default:return 0;
+ }
+ return 1;
+}
+static int dpDetailTap(int x,int y){
+ int r=slot22(y);
+ if(bpage==7){if(x>=700&&y<63)bShow(3);else if(r==0)bShow(U_READINGS);return 1;}
+ if(bpage==DP_SURFACE){dpSubTap(x,y);return 1;}
+ if(bpage==DP_IMAGES){dpPhotoTap(x,y);return 1;}
+ if(bpage==DP_TV){
+  if(x>=665&&y>=393)dpOpen(DP_TV_OPTIONS);
+  else if(x<120&&y>=393)bShow(U_MEDIA);
+  else if(y<=42&&x<180)bShow(0);
+  return 1;
+ }
+ if(bpage==11||bpage==12){dpMapTap(x,y);return 1;}
+ if(bpage==4){dpDrivingTap(x,y);return 1;}
+ if(bpage==17){bShow(14);return 1;}
+ if(bpage==13){
+  if(y<63&&x>=701){if(choosingTone)choosingTone=0;else{bShow(dpStack[13]);return 1;}}
+  else if(y>=128&&y<188){
+   if(choosingTone)menuTone=x<400?-1:7;
+   else{automatic=x<400;menuTone=automatic?-1:-2;}
+  }else if(choosingTone){
+   if(y>=214&&y<346&&x>=32&&x<776)menuTone=(x-32)/62+12*((y-214)/66);
+  }else if(y>=214&&y<265&&x>=32&&x<782){manualHue=swatch[(x-32)/75];automatic=0;menuTone=-2;}
+  else if(y>287&&y<352&&x>=149&&x<720)brightness=(int)fmin(9,fmax(0,round((x-160)/55.)));
+  else if(y>=394)choosingTone=1;
+  visualSave();bShow(13);return 1;
+ }
+ if(bpage==5||bpage==8||bpage==14||bpage==U_AUDIO||bpage==U_BALANCE||bpage==U_VOLUME||
+    bpage==U_HELP||bpage==U_READINGS||bpage==U_ABOUT||bpage==U_EXTRA||bpage==U_DEST){
+  if(y<63&&x>=701){bShow(dpStack[bpage]);return 1;}
+  switch(bpage){
+  case 5:
+   if(r>=0&&r<3)individual[r]=(individual[r]+1)%4;
+   if(r==3)for(int i=0;i<3;i++)individual[i]=2;
+   bShow(5);break;
+  case 8:{
+   int delta=x<540?-10:10;
+   if(r==0)speed=(int)fmin(160,fmax(0,speed+delta));
+   if(r==1)load=(int)fmin(100,fmax(0,load+delta));
+   if(r==2)paused=!paused;
+   if(r==3){speed=65;load=35;paused=0;}
+   bShow(8);break;
+  }
+  case 14:
+   if(y>=188&&y<=252&&x>=462){if(x<=536||x>=691)splash=(splash+(x<=536?6:1))%7;visualSave();bShow(14);}
+   else if((x<436&&y>113&&y<370)||(x>=461&&y>=270&&y<=354))bShow(17);
+   break;
+  case U_AUDIO:case U_BALANCE:case U_VOLUME:dpMixTap(x,y);break;
+  case U_HELP:if(r==5)bShow(U_INFO);break;
+  case U_READINGS:
+   if(r>=0&&r<5){setReading(slot16,r*2+(x>=400));bShow(3);}
+   if(r==5)bShow(24);
+   break;
+  case U_EXTRA:{
+   const int items[]={U_ECO,15,16,2,3,20,22};
+   int i=r*2+(x>=400);
+   if(i>=0&&i<7)page16(items[i]);
+   break;
+  }
+  case U_DEST:
+   if(r>=0&&r<5){routeStop=r;routeKm=routeRun=0;bShow(11);}
+   if(r==5)bShow(12);
+   break;
+  }
+  return 1;
+ }
+ if(bpage==U_ECO&&y>=42&&y<393&&(dpTip||(x>=545&&x<750&&y>=338&&y<383))){
+  dpTip=!dpTip;bShow(U_ECO);return 1;
+ }
+ if(bpage==23&&y>=103&&y<393){
+  if(x<265&&y>=107&&y<389)inspection=(y-107)/47;
+  else if(x>=289&&x<757&&y>=116&&y<=339)alerts12^=1u<<inspection;
+  bShow(23);return 1;
+ }
+ return 0;
+}

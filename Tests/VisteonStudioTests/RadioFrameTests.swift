@@ -26,6 +26,19 @@ final class RadioFrameTests: XCTestCase {
         XCTAssertNil(swipe(0,-90,85))
     }
 
+    func testDiscoverBarRestAndSheets() throws {
+        for page in [1,2,3,11,15,19,25,26,27,40,41,70,72] {
+            let bar = try XCTUnwrap(MIBBarLayout.discover(page:page,pickerOpen:false))
+            XCTAssertEqual(bar.cut,393)
+            XCTAssertEqual(bar.rest,64)
+            XCTAssertNil(bar.hit(402))
+        }
+        for page in [4,5,8,13,14,16,18,49,79,22,28,29,30,31,32,35,36,39,42,47,48,51,55,56,62,76,77] {
+            XCTAssertNil(MIBBarLayout.discover(page:page,pickerOpen:false))
+        }
+        XCTAssertNil(MIBBarLayout.discover(page:25,pickerOpen:true))
+        XCTAssertEqual(MIBBarLayout.delay,3)
+    }
     func testCompactDockTouches() throws {
         for page in [1, 2, 3, 11, 16, 18, 22, 25, 40, 41, 49] {
             let dock = try XCTUnwrap(MIBBarLayout(page:page))

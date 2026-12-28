@@ -1,4 +1,4 @@
-"""Assemble a UI20 or UI21 test guest locally. Never write a head-unit update."""
+"""Assemble a UI20, UI21, UI22 or UI23 test guest locally. Never write a head-unit update."""
 import copy
 import hashlib
 import io
@@ -40,10 +40,20 @@ def volume_art():
 
 def assemble(source, lab, out):
     version = "20" if out.name.endswith("-UI20-JETTA-BR10-QEMU-APENAS.tar") else "21"
+    if out.name.endswith(("-UI22-JETTA-BR10-QEMU-APENAS.tar","-UI23-JETTA-BR10-QEMU-APENAS.tar")):
+        from media_5532 import local_art, header
+        version = "23" if "-UI23-" in out.name else "22"
+        art, face = local_art()
+        if ((lab / "media5532.raw").read_bytes() != art or
+            (lab / "media22_assets.h").read_text() != header() or
+            (lab / "VWThesis MQB Regular.ttf").read_bytes() != face):
+            raise ValueError("Regenerate local 5532 graphics before building UI22")
     binary = "jetta" + version
     assets = {"arm.raw": "b8.raw", "font.raw": "font.raw", binary: binary}
+    if version in ("22","23"):
+        assets["media5532.raw"] = "media5532.raw"
     if source.name != "5532-redesign-QEMU-APENAS.tar" or not out.name.endswith(f"-UI{version}-JETTA-BR10-QEMU-APENAS.tar"):
-        raise ValueError("Use only the QEMU base and UI20 or UI21 QEMU output")
+        raise ValueError("Use only the QEMU base and UI20, UI21, UI22 or UI23 QEMU output")
     if out.exists():
         raise FileExistsError(out)
     with (lab / binary).open("rb") as stream:
@@ -75,7 +85,7 @@ def assemble(source, lab, out):
                     dst.addfile(item, base.extractfile(item) if item.isfile() else None)
             if pending:
                 raise ValueError("QEMU startup files missing")
-            if version == "21":
+            if version in ("21","22","23"):
                 volume = volume_art()
                 entry = tarfile.TarInfo("opt/vstudio/volume5532.raw")
                 entry.size = len(volume)

@@ -184,3 +184,64 @@ struct JettaDevices: View {
         .onDisappear { directory.cancel() }
     }
 }
+
+@MainActor
+enum JettaFont {
+    private static var faces: [URL:CGFont] = [:]
+    static func face(_ size: CGFloat, _ emulator: URL) -> Font {
+        let url = emulator.appendingPathComponent("b8-lab/media5532/VWThesis MQB Regular.ttf")
+        if faces[url] == nil, let data = CGDataProvider(url: url as CFURL) { faces[url] = CGFont(data) }
+        guard let face = faces[url] else { return .system(size: size) }
+        return Font(CTFontCreateWithGraphicsFont(face, size, nil, nil))
+    }
+}
+
+// Keep the title and back arrow in the ARM frame. The Mac alone owns
+// the inquiry and the names in the results list.
+struct Jetta22Search: View {
+    let page: DevicePage
+    let emulator: URL
+    @StateObject private var directory = DeviceDirectory()
+    @State private var results = false
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if page == .search && (results || !directory.searching) {
+                Color.black.frame(width:60,height:58).position(x:43,y:31).allowsHitTesting(false)
+            }
+            if results || page != .search || !directory.searching {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(directory.rows.indices, id: \.self) { index in
+                            let row = directory.rows[index]
+                            HStack {
+                                Text(row.name).lineLimit(1)
+                                Spacer()
+                                Text(row.state)
+                            }.frame(height:56)
+                            Divider()
+                        }
+                        if !directory.result.isEmpty { Text(directory.result).padding(.vertical,26) }
+                        Text("Bluetooth do Mac · somente consulta").font(JettaFont.face(20,emulator)).padding(16)
+                    }.padding(.horizontal,22)
+                }.frame(width:724,height:308).background(Color(white:0.84)).position(x:400,y:235)
+            }
+            Button {
+                if results || !directory.searching || page != .search {
+                    results = false
+                    directory.load(page)
+                } else { results = true }
+            } label: {
+                ZStack {
+                    Color.clear
+                    if results || !directory.searching || page != .search {
+                        Text("Atualizar").frame(width:730,height:54)
+                            .background(LinearGradient(colors:[Color(white:0.77), Color(white:0.91)],startPoint:.top,endPoint:.bottom))
+                    }
+                }.frame(width:748,height:60).contentShape(Rectangle())
+            }.buttonStyle(.plain).position(x:400,y:439)
+        }
+        .frame(width:800,height:480).font(JettaFont.face(28,emulator)).foregroundStyle(Color(white:0.1))
+        .onAppear { directory.load(page) }
+        .onDisappear { directory.cancel() }
+    }
+}

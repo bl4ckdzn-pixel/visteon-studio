@@ -15,12 +15,17 @@ static unsigned nextchar(const char **s){
 }
 static int measure(const char*s,int z){int w=0;while(*s)w+=font[z*224+nextchar(&s)];return w;}
 static void vt(int x,int y,const char*s,int z,uint32_t c){
+#ifdef VST_UI23
+ const int heights[]={28,37,45,62};
+#else
  const int heights[]={24,32,45,58};
+#endif
  while(*s){unsigned g=nextchar(&s),i=z*224+g;int a=font[i];const uint8_t *p=font+896+i*4096;
  for(int j=0;j<heights[z];j++)for(int k=0;k<a+2&&k<64;k++)if(p[j*64+k]&&x+k>=0&&x+k<800&&y+j>=0&&y+j<480)alpha_px(x+k,y+j,c,p[j*64+k]);
  x+=a;}
 }
 static void vc(int center,int y,const char*s,int z,uint32_t c){vt(center-measure(s,z)/2,y,s,z,c);}
+#ifndef VST_VMF_ONLY
 static void card(int x,int y,int w,int h){box(x,y,w,h,VCARD);box(x,y,w,1,VLINE);box(x,y+h-1,w,1,VLINE);}
 static void vbut(int x,int y,int w,int h,const char*s,int sel){box(x,y,w,h,sel?0x2b4b59:0x26313b);box(x,y+h-2,w,2,sel?VBLUE:VLINE);vc(x+w/2,y+(h-24)/2,s,0,sel?VTEXT:VMUTED);}
 // Precompute coverage once. Radial sampling avoids gaps on the outside of the dial.
@@ -104,3 +109,4 @@ static void draw_pro(void){
  }
  box(12,468,776,1,VLINE);
 }
+#endif

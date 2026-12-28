@@ -9,7 +9,7 @@ static uint8_t *art;
 static unsigned developerTaps;
 static int settingsOffset;
 #ifdef VST_PQ_DIALS
-static int settingsClip, parentPanel[50];
+static int settingsClip, parentPanel[96];
 static int nested(int p){
  switch(p){
  case 6:case 14:case 15:case 18:case 24:case 29:case 31:case 32:case 33:case 35:
@@ -132,7 +132,13 @@ static void drawPart(HTMLPart part){
  }
 }
 #endif
+#ifdef VST_UI23
+#include "DiscoverBase.h"
+#endif
 static void bBase(void){
+#ifdef VST_UI23
+ dpBase();return;
+#endif
  grad(0,0,800,480,0x131418,0x030407);
 #ifdef VST_PQ_DIALS
  int tm=((uiTime+(int)last)/60)%1440;
@@ -178,6 +184,9 @@ static void bFooter(void){
  item(4,5,"Ajustes",b8_mini_gear,bpage==6||bpage==8);
 }
 static void bHome(void){
+#ifdef VST_UI23
+ dpMenu();return;
+#endif
  grad(0,0,800,480,0x080809,0x000000);
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
  "Som","Viagem","Sport","Modos","Cores","Ajustes","Home","Configuração"};
@@ -256,7 +265,13 @@ static void pqTexture(const unsigned char *src,int size,int cx,int cy,double ang
 }
 #endif
 #endif
+#ifdef VST_UI23
+#include "DiscoverSport.h"
+#endif
 static void bDial(int n,int kind){
+#ifdef VST_UI23
+ if(facePQ[n]==3){dpDial(n,kind);return;}
+#endif
  int x=10+n*264;double r=response_factor(),v1=load*.0165*r+speed/360.;
  double rpm=800+speed*(14+4*r)+load*25*r,kw=load*1.18*r;
  double vv[]={v1,86+load*.23*r,kw,rpm,88+load*.08,0,kw*60000/(2*3.14159265359*rpm),speed,load,fuel_rate()};
@@ -429,7 +444,11 @@ static void transparentCar(int x,int y,int part){
 // Use the very same top view as ParkPilot. Rotate the nose from left to up.
 // Side is the driver's perspective looking forward, independent of steering.
 static void tirePanel(int warn){
+#ifdef VST_UI23
+ const B8Sprite s=dpRoof;
+#else
  const B8Sprite s=ui_roof;
+#endif
  const int height=252,width=(s.h*height+s.w/2)/s.w;
  const int left=530-width/2,top=100;
  if(art && s.offset+4u*s.w*s.h<=B8_BYTES){
@@ -502,6 +521,9 @@ static void jControls(void){
 }
 #ifdef VST_PQ_DIALS
 #include "JettaUI.h"
+#ifdef VST_UI23
+#include "DiscoverPro.h"
+#endif
 #endif
 static void drawPanel(void){
 #ifdef STUDIO_HD
@@ -515,6 +537,15 @@ static void drawPanel(void){
    firstUntil=0;
  }
 #ifdef VST_PQ_DIALS
+#ifdef VST_UI23
+ if(!dpDraw()){
+  // Never substitute the old interface on a new page ID.
+  fprintf(stderr,"VST-B8: UNHANDLED DISCOVER PAGE %d\n",bpage);
+  dpTitle("Discover Pro");
+  vc(400,206,"Função indisponível.",1,0xffffff);
+ }
+ return;
+#endif
  if(bpage==1||bpage==13||bpage==24||bpage==2||bpage==11||bpage==12||bpage==16||bpage==22||bpage>=25){render16();return;}
 #endif
  if(bpage==24){
@@ -673,15 +704,28 @@ static void bDraw(void){
 #endif
 #ifdef VST_PQ_DIALS
  if(!art||!fb||firstUntil>last)return;
+#ifdef VST_UI23
+ dpFinish();
+#else
  if(bpage==18){bBorder(15,7,60,46,0x54555a);bArrow(45,30,-1);}
+#ifdef VST_UI22
+ if(!full22(bpage)&&bpage!=U_MEDIA&&bpage!=U_PHONE)
+#endif
  if(bpage!=0&&bpage!=9&&bpage!=13&&bpage!=17&&bpage!=34&&bpage!=36&&bpage!=42)
    box(0,393,800,2,accents[bstyle]);
+#endif
 #ifdef VST_UI21
  drawVolume21(last);
 #endif
 #endif
 }
 static void bShow(int p){
+#ifdef VST_UI22
+ if(p!=bpage)enter22(p);
+#ifdef VST_UI23
+ if(p!=bpage)dpEnter(p);
+#endif
+#endif
 #ifdef VST_UI21
  if(p==3&&p!=bpage)sportSince=last;
  if(p!=bpage)volumeUntil=0;
@@ -690,6 +734,9 @@ static void bShow(int p){
  if(p!=bpage&&nested(p)&&bpage!=34&&!(nested(bpage)&&parentPanel[bpage]==p))parentPanel[p]=bpage;
 #endif
  if(p!=13)choosingTone=0;
+#ifdef VST_UI23
+ if(p==16||p==25)fprintf(stderr,"VST-B8: LAYOUT %d %d\n",mediaPicker,dpHomeSlot());
+#endif
  bpage=p;if(p!=4)modeInfo=0;updateHue();
  if(p==2)fprintf(stderr,"VST-B8: TRIP %.6f %.6f\n",dist,fuel);
  fprintf(stderr,"VST-B8: PAGE %d MODE %d SPEED %d LOAD %d\n",p,profile,speed,load);
@@ -709,6 +756,9 @@ static void bTouch(int x,int y){
     memcpy(saved,fb,fsize);active=1;radio=0;last=0;fprintf(stderr,"VST-GUEST: native menu OPEN\n");
     if(firstLaunch){
       firstLaunch=0;visualInit();
+#ifdef VST_UI23
+      dpInit();
+#endif
 #ifdef __arm__
       tick();firstUntil=last+2.8;
       fprintf(stderr,"VST-B8: SPLASH %d HUE %d\n",splash,bstyle);
@@ -720,12 +770,21 @@ static void bTouch(int x,int y){
  if(x<0||x>=800||y<0||y>=480)return;
  firstUntil=0;
 #ifdef VST_PQ_DIALS
+#ifdef VST_UI23
+ if(dpTap(x,y))return;
+#endif
  if(bpage==22&&y<5&&x>=720){
+#ifdef VST_UI22
+   scroll22((x-760)*8);bShow(22);return;
+#endif
    settingsOffset+=(x-760)*8;
    if(settingsOffset<0)settingsOffset=0;
    if(settingsOffset>462)settingsOffset=462;
    bShow(22);return;
  }
+#ifdef VST_UI22
+ if(!full22(bpage))
+#endif
  if(nested(bpage)&&x<92&&((bpage==18&&y>=6&&y<58)||(bpage!=18&&y>=42&&y<103))){
    bShow(parentPanel[bpage]);return;
  }

@@ -46,9 +46,16 @@ static void map16(int compact){
    left-=d;mx+=vx;my+=vy;
  }
  int ox=compact?4:0,oy=compact?83:41,w=compact?449:800,h=compact?264:351;
+#ifdef VST_UI23
+ if(compact){ox=0;oy=42;w=543;h=351;}
+#endif
  int sx=compact?(int)fmax(0,fmin(800-w,mx-w/2)):0,sy=compact?(int)fmax(0,fmin(351-h,my-h/2)):0;
  for(int j=0;j<h;j++)for(int i=0;i<w;i++){
    const unsigned char *c=art+ui_city.offset+4*((sy+j)*800+sx+i);
+#ifdef VST_UI23
+   // Keep the navigation line continuous where it meets the old orange guide.
+   if(c[0]>196&&c[1]<166&&c[2]<100){px(ox+i,oy+j,accents[bstyle]);continue;}
+#endif
    px(ox+i,oy+j,(c[0]<<16)|(c[1]<<8)|c[2]);
  }
  for(int i=1;i<7;i++){
@@ -64,6 +71,19 @@ static void map16(int compact){
  if(speed)snprintf(eta,sizeof eta,"%s   %d min",distance,(int)ceil(60*remain/speed)+(!detour&&remain>0?4:0));
  else snprintf(eta,sizeof eta,"%s",distance);
  if(compact){
+#ifdef VST_UI23
+  grad(0,393,w,87,0x1e1f20,0);
+  box(0,393,w,2,0x2b8cc6);
+  smallIcon(ui_navigation,34,436,33,0,0xffffff);
+  vt(66,403,places16[routeStop],1,0xffffff);
+  vt(66,442,"Demonstração sem GPS",0,0xb3b3b4);
+  vt(523-measure(eta,0),409,eta,0,0xffffff);
+  if(mx-sx<w-70||my-sy>60){
+    box(477,56,50,44,0x090a0b);bBorder(477,56,50,44,0x777777);
+    vc(502,66,"N",0,0xffffff);
+  }
+  return;
+#endif
   box(4,347,w,42,0x08090b);
   smallIcon(ui_mode,30,366,22,0,0xffffff);
   vt(51,353,places16[routeStop],0,0xffffff);vt(436-measure(eta,0),353,eta,0,0xffffff);
@@ -75,7 +95,10 @@ static void map16(int compact){
     vc(420,102,"N",0,0xffffff);
   }
  }else{
-  box(12,54,314,78,0x08090b);box(12,54,4,78,accents[bstyle]);vt(28,57,places16[routeStop],1,0xffffff);vt(28,99,eta,0,0xffffff);
+#ifdef VST_UI23
+  if(dpMapPanel&&bpage==11)
+#endif
+  {box(12,54,314,78,0x08090b);box(12,54,4,78,accents[bstyle]);vt(28,57,places16[routeStop],1,0xffffff);vt(28,99,eta,0,0xffffff);}
   box(533,344,254,38,0x08090b);vc(660,349,"Demonstração sem GPS",0,0xffffff);
  }
 }
@@ -279,7 +302,11 @@ static void render16(void){
  case U_PARK:{
   bBase();box(0,102,800,310,0);vc(400,51,"ParkPilot",2,0xffffff);
   sprite(ui_list,25,53,-1);sprite(ui_close,738,52,-1);
+#ifdef VST_UI23
+  sprite(dpRoof,180,256-dpRoof.h/2,-1);
+#else
   sprite(ui_roof,180,150,-1);
+#endif
   for(int i=0;i<8;i++){
    int x=sectors[i].x,y=sectors[i].y;
    sprite(sectors[i].base,x,y,-1);
@@ -344,6 +371,11 @@ static int uiTouch(int x,int y){
    }
 #endif
    int k=x/80;int dest[]={19,U_MEDIA,U_PHONE,U_APP,22,0,U_AUDIO,U_SLEEP,0,0};
+#ifdef VST_UI22
+   if(k==6){soundOrigin=0;bShow(U_SOUND_SETUP);return 1;}
+   if(k==4)systemOrigin=0;
+   mediaPicker=0;
+#endif
    if(k==7)sleep16();
    else{if(k==4)settingsOffset=0;if(k==8){jLang=0;fprintf(stderr,"VST-B8: LANG 0\n");}bShow(dest[k]);}
    return 1;

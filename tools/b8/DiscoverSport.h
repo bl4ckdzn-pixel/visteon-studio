@@ -1,0 +1,138 @@
+// Discover Pro 9.2, Passat B8 (video lpcnutabAnA, 13:27 and 13:37). All geometry is in native screen pixels. Draw the
+// dial plate once, then restore it for each sample (Dashboard.h, sportFrame).
+static void dpFormatReading(char s[20],int kind,double value){
+ snprintf(s,20,kind==0||kind==5?"%.2f":kind==9?"%.1f":"%.0f",value);
+}
+
+// Seven-segment display with mitred ends. Cache coverage instead of doing
+// vector operations in the frame loop on the ARM CPU.
+static void dpDigit(int x,int y,int n,int side){
+ static unsigned char glyph[10][39][22],ready;
+ if(!ready){
+  static const unsigned segments[]={63,6,91,79,102,109,125,7,127,111};
+  // centre, orientation, half length
+  const int strokes[][4]={{21,3,0,19},{39,20,1,18},{39,56,1,18},
+                          {21,73,0,19},{3,56,1,18},{3,20,1,18},{21,38,0,19}};
+  for(int k=0;k<7;k++){
+   const int *seg=strokes[k];
+   for(int j=0;j<39;j++)for(int i=0;i<22;i++){
+    int dx=abs(2*i-seg[0]),dy=abs(2*j-seg[1]);
+    int across=seg[2]?dx:dy;
+    int alpha=(7-across)*102,edge=(seg[3]+2-dx-dy)*98;
+    if(alpha>edge)alpha=edge;
+    if(alpha<=0)continue;
+    for(int digit=0;digit<10;digit++)if(segments[digit]&(1<<k))
+     glyph[digit][j][i]=alpha>255?255:alpha;
+   }
+  }
+  ready=1;
+ }
+ // The two smaller dials use a 4:5 reduction with fractional coverage.
+ int h=side?31:39,w=side?18:22;
+ for(int j=0;j<h;j++)for(int i=0;i<w;i++){
+  int u=i*22*16/w,v=j*39*16/h,a=u>>4,b=v>>4;
+  int c=a<21?a+1:a,d=b<38?b+1:b;
+  int fx=u%16,fy=v%16;
+  const unsigned char (*g)[22]=glyph[n];
+  int alpha=((g[b][a]*(16-fx)+g[b][c]*fx)*(16-fy)+(g[d][a]*(16-fx)+g[d][c]*fx)*fy+128)>>8;
+  if(alpha)alpha_px(x+i,y+j,0xfafafa,alpha);
+ }
+}
+static void dpDigits(int x,int y,const char *s,int side){
+ int w=0,point=side?5:6,narrow=side?8:10,step=side?21:26;
+ for(const char *p=s;*p;p++)w+=*p=='.'?point:*p=='1'?narrow:step;
+ int left=x-(w-(side?3:4))/2;
+ for(;*s;s++){
+  if(*s=='.'){dpDot(left,y+(side?29:36),2,0xffffff);left+=point;}
+  else if(*s>='0'&&*s<='9'){
+   if(*s=='1')left-=step-narrow;
+   dpDigit(left,y,*s-'0',side);left+=step;
+  }
+ }
+}
+static void dpPlate(int cx,int cy,int force,int radius){
+ // Radial profile of the outer chrome, the dark scale and the inset LCD.
+ static const int profile[][2]={
+  {0,59},{48,53},{58,46},{61,38},{63,31},{65,68},{66,135},{67,110},{69,49},
+  {71,25},{74,18},{77,26},{85,38},{92,38},{101,36},{108,33},{113,22},
+  {115,31},{116,84},{118,184},{119,229},{120,167},{121,86},{122,49}};
+ int ramp[489],j=0;
+ for(int i=0;i<=488;i++){
+  while(profile[j+1][0]*4<i)j++;
+  int t=i-profile[j][0]*4;
+  ramp[i]=profile[j][1]+(profile[j+1][1]-profile[j][1])*t/(4*(profile[j+1][0]-profile[j][0]));
+ }
+ for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++){
+  int d=x*x+y*y;if(d>radius*radius)continue;
+  double r=sqrt(d)*122./radius;int lum=ramp[(int)(r*4+.5)];
+  if(r>115)lum+=(-y*12+abs(x)*8)/120;
+  if(r>=116&&r<119)lum=(lum+255)/2;
+  else if(r<65)lum+=y/5;
+  if(force){
+   if(r>69&&r<99){
+    if(r>88)lum-=13;
+    if(r>89&&r<91)lum=20;
+    if(r>94&&r<96)lum=48;
+    if(r<86&&((x+y)&3)==0)lum+=6;
+   }
+   int axis=abs(x)<abs(y)?abs(x):abs(y);
+   if(r>=59&&r<106){
+    int width=(int)(13-(r-59)*.19);
+    if(2*axis<=width)lum=202-axis*13;
+    else if(2*axis<=width+2)lum=23;
+   }
+  }else if(r>=91&&r<=108){
+   double a=fabs(atan2(x,-y))*57.29577951;
+   int tick=(int)(a/6.+.5);
+   if(tick<=21){
+    double delta=fabs(a-tick*6.);
+    int major=tick%3==0;
+    double k=fmin(fmin(r-(major?91:96),108-r),((major?1.44:1.0)-delta)*1.8);
+    if(k>0)lum+=(int)((major?205:164)*fmin(k,1.));
+   }
+  }
+  if(lum>255)lum=255;
+  unsigned rgb=lum*0x010101;
+  if(r>121)alpha_px(cx+x,cy+y,rgb,(int)((122-r)*255));
+  else px(cx+x,cy+y,rgb);
+ }
+}
+static void dpNeedle(int cx,int cy,double angle,int force,int size){
+ double sn=sin(angle),cs=cos(angle);
+ int outer=(force?78:107)*size/122,inner=(force?70:57)*size/122;
+ int center=(outer+inner)/2;
+ int bx=(int)round(center*sn),by=-(int)round(center*cs);
+ int radius=force?22:32;
+ for(int y=by-radius;y<=by+radius;y++)for(int x=bx-radius;x<=bx+radius;x++){
+  double along=x*sn-y*cs,across=x*cs+y*sn;
+  double r=force?sqrt(x*x+y*y):along;
+  double width=force?18.:6.5-(along-inner)*.08;
+  if(force&&along<0)continue;
+  double coverage=fmin(fmin(r-inner,outer-r),width-fabs(across));
+  if(coverage<0)continue;
+  int c=force?0xef201a:across< -1?0xdad9d8:across<1?0xffffff:0xf6f4ee;
+  alpha_px(cx+x,cy+y,c,(int)fmin(255.,coverage*255.));
+ }
+}
+static void dpDial(int slot,int kind){
+ int cx=400+(slot-1)*(dpSportCompact?245:229);
+ int cy=dpSportCompact?224:244;
+ int radius=dpSportCompact?(slot==1?125:98):97;
+ int side=slot!=1||!dpSportCompact;
+ if(sportBackdrop){dpPlate(cx,cy,kind==5,radius);return;}
+ double values[10],lat,lon;
+ sportValues(sportSampleAt-sportSince,values,&lat,&lon);
+ const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
+ double v=values[kind];
+ if(kind==5){
+  if(v>.001)dpNeedle(cx,cy,atan2(lat,-lon),1,radius);
+ }else dpNeedle(cx,cy,(-126.+252.*fmin(1.,v/limits[kind]))*.01745329252,0,radius);
+ double shown=kind==2?displayPower(v):kind==6?displayTorque(v):kind==7?displayDistance(v):v;
+ const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
+ char s[20];dpFormatReading(s,kind,shown);
+ dpDigits(cx,cy-(side?19:24),s,side);vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
+ if(dpSportCompact&&kind!=0&&kind!=2&&kind!=5){
+  const char *names[]={"","Óleo","","Rotação","Arrefecimento","","Torque","Velocidade","Carga do motor","Consumo"};
+  vc(cx,359,names[kind],0,0xdddddd);
+ }
+}

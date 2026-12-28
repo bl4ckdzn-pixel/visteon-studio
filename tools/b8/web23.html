@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Jetta TSI · Discover Pro · Simulador</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 50% 42%,#24282f,#0d1015 72%);color:#f9fbfd;font:15px/1.45 -apple-system,BlinkMacSystemFont,Arial,sans-serif;min-height:100vh;display:grid;align-content:center}
+main{width:min(94vw,1160px,calc(164vh - 265px));min-width:min(94vw,550px);margin:22px auto}
+header,footer{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:20px}h1{font-weight:550;font-size:clamp(20px,2vw,25px);margin:0;letter-spacing:-.5px}
+header span{color:#a4afbe;font-weight:400}a{color:#a9d2ff;text-decoration:none}a:hover{text-decoration:underline}
+#unit{background:linear-gradient(123deg,#101115,#030407 30%,#000);position:relative;isolation:isolate;display:grid;grid-template-columns:10.5% minmax(0,1fr);align-items:stretch;border:2px solid #51565f;border-radius:14px;box-shadow:inset 0 0 0 2px #131419,0 12px 44px #0008;padding:1.3% 2% 1.3% 0}
+aside{display:flex;flex-direction:column;align-items:stretch;justify-content:center;padding:5% 16%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+aside button{font-size:clamp(9px,1.34vw,16px);font-weight:550;flex:1;display:grid;place-items:center;padding:0;position:relative}
+aside button+button:before{content:"";height:1px;width:100%;top:0;position:absolute;background:linear-gradient(90deg,transparent,#747577,transparent)}
+button:hover,button:focus-visible{color:#a3d6ff}button:active{background:#1b2739}
+aside svg{width:42%;max-width:29px;fill:none;stroke:currentColor;stroke-width:1.6}
+#glass{position:relative;width:100%;min-width:0;align-self:center;aspect-ratio:5/3;isolation:isolate;overflow:hidden;background:#000;touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;display:block;inset:0;width:100%;height:100%;pointer-events:none}
+#dock{transition:transform .3s ease-in-out,clip-path .3s ease-in-out}
+#glass[data-bar="87"] #main{clip-path:inset(0 0 18.125% 0)}
+#glass[data-bar="87"] #dock{clip-path:inset(81.875% 0 0)}
+#glass[data-bar="87"].rest #dock{clip-path:inset(90% 0 0);transform:translateY(-1.25%)}
+#glass[data-bar="60"] #main{clip-path:inset(0 0 12.5% 0)}
+#glass[data-bar="60"] #dock{clip-path:inset(87.5% 0 0)}
+#glass[data-bar="60"].rest #dock{clip-path:inset(89.2% 0 0);transform:translateY(1.67%)}
+#glass[data-bar="0"] #dock{display:none}
+#edge{clip-path:inset(81.875% 0 17.917%);transition:transform .3s ease-in-out}
+#glass:not([data-bar="87"]) #edge{display:none}
+.rest #edge{transform:translateY(4.7917%)}
+#note{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#c0cee3;padding:8%;pointer-events:none}
+#note:empty{display:none}
+footer{margin-top:20px;color:#a7b1c0;font-size:14px}
+footer p{margin:0}#info{color:#aacff4}small{display:block;color:#9ea7b3;margin-top:8px}
+@media(max-width:600px){header{margin-bottom:10px}main{width:97vw}footer{margin-top:12px;font-size:13px}aside{padding:5% 4%}aside button{font-size:8px}}
+@media(prefers-reduced-motion:reduce){#dock,#edge{transition:none}}
+main{width:min(96vw,1160px,calc(185vh - 561px));min-width:min(96vw,720px);margin:14px auto}
+header{margin-bottom:12px}
+#panel{margin:12px auto 0;padding:8px 12px 12px;border-radius:11px;background:linear-gradient(#21252b,#101216);border:1px solid #41474f;box-shadow:0 6px 18px #0004;font-size:clamp(12px,1.1vw,14px)}
+#panel button,#panel select{color:#f4f6fa;background:linear-gradient(#30353b,#191c21);border:1px solid #464b52;box-shadow:0 2px 2px #0007;border-radius:5px;min-height:31px;padding:4px 9px;min-width:31px;font:inherit;letter-spacing:.01em;position:relative;white-space:nowrap}
+#panel button[aria-pressed=true]::before{content:"";position:absolute;top:0;left:calc(50% - 10px);width:20px;height:2px;box-shadow:0 0 5px #ffb44f9f;background:#ffb44f}
+#panel button:hover,#panel select:hover{border-color:#99caff;color:#b9dcff}
+#panel button:active{background:#111316;transform:translateY(1px)}
+#panel option{background:#161b21}
+#panel .tour,.bank,.keys{display:flex;align-items:center;gap:5px;justify-content:center;flex-wrap:wrap}
+#panel .tour{padding:1px 0 9px;border-bottom:1px solid #ffffff19;gap:6px}
+#panel .wordmark{font-weight:550;letter-spacing:.035em;color:white;margin-right:auto}
+#panel #sceneCount{color:#acb6c2;font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+#panel #playDemo{min-width:105px;color:#a7d6ff}
+#panel #scenes{max-width:48vw;width:253px}
+#panel #beforeDemo,#panel #afterDemo{font-size:21px;line-height:1;padding-top:2px}
+.bank{margin-top:9px;justify-content:space-between}
+.modes{display:grid;grid-template-columns:1.15fr .7fr 1.1fr 1.15fr 1.35fr .85fr .75fr 1fr}
+.keys span{color:#c3cad2;font-size:.92em}
+.keys i{font-style:normal;color:#ffbf65}
+.keys button[data-key="405"],.keys button[data-key="500"]{color:#78caff!important}
+.keys button[data-key="465"],.keys button[data-key="540"]{color:#ff8f83!important}
+footer{margin-top:10px}
+@media(max-width:760px),(max-height:730px){.keys{flex:1}.bank{justify-content:center}.keys span{font-size:12px}#panel{font-size:12px;padding:7px}#panel button{padding:4px 7px}small{font-size:12px}}
+@media(max-width:700px){.bank{display:grid;grid-template-columns:1fr 1fr}.keys:nth-child(2){grid-row:2;grid-column:1/-1}.keys:first-child span,.keys:last-child span{display:block;width:100%;text-align:center;order:-1}.modes{grid-template-columns:repeat(4,1fr)}#panel .wordmark,#panel #sceneCount{display:none}#panel #scenes{flex:1;min-width:0;max-width:65vw}#panel #playDemo{min-width:0}#panel .tour{gap:3px}#panel button{min-height:35px;padding:4px 5px}#panel #scenes{min-height:35px}.modes button{white-space:normal!important}#panel .bank{gap:6px 3px}}
+</style>
+<body>
+<main>
+<header><h1>Jetta TSI <span> / Discover Pro</span></h1><a href="Comparativo.html">Comparar telas ↗</a></header>
+<div id="unit">
+<aside aria-label="Teclas da central">
+<button data-key="440">MENU</button><button data-key="565">HOME</button>
+<button data-key="620" aria-label="Ligar ou colocar em espera"><svg viewBox="0 0 24 24"><path d="M12 1v10 M7 4a9.5 9.5 0 1 0 10 0"/></svg></button>
+<button data-vol="1" aria-label="Aumentar volume"><svg viewBox="0 0 24 24"><path d="M12 3v18 M3 12h18"/></svg></button>
+<button data-vol="0" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M3 10h4l7-6v16l-7-6H3z M17 9l5 6m0-6-5 6"/></svg></button>
+<button data-vol="-1" aria-label="Diminuir volume"><svg viewBox="0 0 24 24"><path d="M3 12h18"/></svg></button>
+</aside>
+<div id="glass" data-bar="0" role="application" aria-label="Tela da central, 800 por 480" tabindex="0">
+<canvas id="main" width="800" height="480"></canvas><canvas id="dock" width="800" height="480"></canvas><canvas id="edge" width="800" height="480"></canvas>
+<div id="note">Carregando a central…</div></div>
+</div>
+<section id="panel" aria-label="Painel físico simulado">
+ <div class="tour">
+  <span class="wordmark">Climatronic</span>
+  <button id="playDemo">Ver animações</button>
+  <button id="beforeDemo" aria-label="Cena anterior">‹</button>
+  <select id="scenes" aria-label="Demonstração de climatização"><option value="-1">Escolher uma cena</option></select>
+  <button id="afterDemo" aria-label="Próxima cena">›</button>
+  <span id="sceneCount"></span>
+ </div>
+ <div class="bank">
+  <div class="keys"><span>Motorista</span><button data-key="405" aria-label="Esfriar lado do motorista">−</button><button data-key="465" aria-label="Aquecer lado do motorista">+</button><button data-key="255" aria-label="Aquecimento do banco do motorista">Banco <i></i></button></div>
+  <div class="keys"><button data-key="20">Clima</button><button data-key="275" aria-label="Diminuir ventilação">−</button><span>Vent.</span><button data-key="330" aria-label="Aumentar ventilação">+</button><button data-key="380">SYNC</button></div>
+  <div class="keys"><button data-key="305" aria-label="Aquecimento do banco do passageiro">Banco <i></i></button><button data-key="500" aria-label="Esfriar lado do passageiro">−</button><button data-key="540" aria-label="Aquecer lado do passageiro">+</button><span>Passageiro</span></div>
+ </div>
+ <div class="bank modes">
+  <button data-key="60">Difusores</button><button data-key="80">Pés</button><button data-key="100">Para-brisa</button>
+  <button data-key="140">Recircular</button><button data-key="240">Vidro traseiro</button>
+  <button data-key="160">AUTO</button><button data-key="180">A/C</button><button data-key="220">ON/OFF</button>
+ </div>
+</section>
+
+<footer><p id="help">Clique nos ícones ou deslize para a segunda página.</p><span id="info" role="status"></span></footer>
+<small>Simulador local · UI23.1 · 800 × 480. Veículo, rota e rádio simulados. Conexões com aparelhos e serviços online indisponíveis.</small>
+<input hidden type="file" accept="audio/*" id="audio" multiple>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),glass=$('glass'),main=$('main').getContext('2d',{alpha:false});
+const dock=$('dock').getContext('2d',{alpha:false}),edge=$('edge').getContext('2d',{alpha:false});
+const frame=main.createImageData(800,480),out=frame.data;
+const bars=new Set([1,2,3,11,12,15,19,20,21,23,25,26,27,40,41,70,72]);
+let api,down,bar=0,rest=false,timer,started,prev=-1,pending=0;
+const player=new Audio(),files=[],msg=new TextDecoder();
+let track=0,blobURL,volume=.65,muted=false;
+function syncAudio(){
+ if(!api||!isFinite(player.duration))return;
+ api.audio(+!player.paused,Math.round(player.currentTime*1000),Math.round(player.duration*1000),track+1);
+ if([16,25,45].includes(api.state(0)))paint();
+}
+function play(){player.play().catch(()=>{$('info').textContent='O navegador não conseguiu reproduzir a faixa.'})}
+function choose(i){
+ if(!files.length)return;
+ track=(i+files.length)%files.length;
+ if(blobURL)URL.revokeObjectURL(blobURL);
+ player.src=blobURL=URL.createObjectURL(files[track]);player.volume=volume;player.muted=muted;play();
+}
+$('audio').onchange=e=>{if(e.target.files.length){files.splice(0,files.length,...e.target.files);choose(0)}e.target.value=''};
+for(const evt of ['timeupdate','play','pause','loadedmetadata'])player.addEventListener(evt,syncAudio);
+player.onended=()=>choose(track+1);
+function audioCommand(action,n){
+ if(action==='open')$('audio').click();
+ if(action==='play')player.paused?play():player.pause();
+ if(action==='source'&&n)player.pause();
+ if(action==='previous'||action==='next')choose(track+(action==='next'?1:-1));
+ if(action==='seek'&&isFinite(player.duration))player.currentTime=player.duration*n/1000;
+ if(action==='mode'){player.loop=n===2}
+ if(action==='eject'){player.pause();player.removeAttribute('src');files.length=0;api.audio(0,0,0,0)}
+}
+function write(fd,vec,count,done){
+ const mem=new DataView(api.memory.buffer);
+ let bytes=0,text='';
+ for(let i=0;i<count;i++){
+  const p=mem.getUint32(vec+8*i,true),len=mem.getUint32(vec+8*i+4,true);
+  bytes+=len;text+=msg.decode(new Uint8Array(api.memory.buffer,p,len));
+ }
+ mem.setUint32(done,bytes,true);
+ const a=text.match(/VST-B8: AUDIO (\w+) (\d+)/);
+ if(a)queueMicrotask(()=>audioCommand(a[1],+a[2]));
+ return 0;
+}
+async function unzip(str){
+ const data=atob(str),buf=new Uint8Array(data.length);
+ for(let n=0;n<buf.length;n++)buf[n]=data.charCodeAt(n);
+ return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+function paint(){
+ const addr=api.buffer(3),rgb=new Uint8Array(api.memory.buffer,addr,api.bytes(3));
+ for(let i=0,j=0;i<rgb.length;){out[j++]=rgb[i++];out[j++]=rgb[i++];out[j++]=rgb[i++];out[j++]=255}
+ main.putImageData(frame,0,0);
+ const p=api.state(0);
+ panelLights(p);
+ bar=api.state(1)||!api.state(3)?0:p===0||p===9?60:bars.has(p)?87:0;
+ glass.dataset.bar=bar;
+ if(bar){dock.putImageData(frame,0,0);edge.putImageData(frame,0,0,0,393,800,1)}
+ if(prev!==p){
+  if((prev===79||prev===18||prev===49)&&bar)wake();
+  prev=p;pending=0;
+  $('help').textContent=({
+   0:'Clique nos ícones ou deslize para a segunda página.',9:'Toque no ponto da esquerda para voltar à primeira página.',
+   16:'Segure um painel para personalizá-lo ou deslize para mudar de função.',
+   1:'Abra Seleção para acessar Sport ou Ajustes para escolher o modo de condução.',
+   2:'Use as setas para mudar de memória. Segure os dados para ver a opção de zerar.',
+   3:'Use as setas dos relógios ou deslize na vertical. Aguarde 3 segundos para ampliar o mostrador central.',
+   19:'Deslize para mudar de banco ou toque em uma das seis memórias.',
+   25:'Use Fonte para alternar entre USB, Bluetooth e AUX. O USB aceita áudio local.',
+   39:'Selecione uma função ou toque fora da lista para fechar.',
+   49:'A tela anterior volta quatro segundos após o último comando do painel.',
+   18:'Use o painel para combinar as saídas de ar. A tela anterior volta após quatro segundos.',
+   79:'Apenas os bancos aquecidos ficam iluminados. A tela anterior volta em quatro segundos.',
+   62:'A busca é ilustrativa. O navegador não consulta seu Bluetooth.',
+   70:'Toque na foto para avançar ou inicie a apresentação no rodapé.'
+  })[p]||(api.state(2)>6?'Arraste a lista, use a roda do mouse ou toque na barra lateral.':'Use MENU para os aplicativos ou HOME para o mapa e os painéis.');
+ }
+}
+function send(x,y){
+ if(!api)return;
+ if(y===2)keyPress(x);
+ else api.press(Math.trunc(x),Math.trunc(y));
+ paint();
+}
+function fold(next){
+ if(next===rest)return;
+ rest=next;glass.classList.toggle('rest',next);
+ if(api.state(0)===3)send(next?607:588,2);
+}
+function wake(){
+ if(!api)return;
+ clearTimeout(timer);fold(false);
+ timer=setTimeout(()=>{if(!down&&bar)fold(true)},3000);
+}
+function point(e){
+ const r=glass.getBoundingClientRect();
+ return {x:(e.clientX-r.left)*800/r.width,y:(e.clientY-r.top)*480/r.height};
+}
+function scrollByPixels(delta){
+ pending+=delta;
+ let steps=Math.trunc(pending/8);
+ if(!steps)return;
+ pending-=steps*8;
+ while(steps){let k=Math.min(39,Math.max(-39,steps));send(760+k,2);steps-=k}
+}
+glass.onwheel=e=>{
+ if(!api||api.state(2)<=6)return;
+ e.preventDefault();wake();scrollByPixels(e.deltaY*(e.deltaMode===1?24:e.deltaMode===2?340:480/glass.clientHeight));
+};
+glass.onpointerdown=e=>{
+ if(!api||e.button!==0||down)return;
+ stopDemo();
+ let p=point(e);
+ down={...p,id:e.pointerId,at:performance.now(),p:api.state(0),last:p.y,scroll:false,compact:rest,bar};
+ if(e.isTrusted)glass.setPointerCapture(e.pointerId);
+ wake();
+};
+glass.onpointermove=e=>{
+ if(!api)return;
+ if(!down){wake();return}
+ if(e.pointerId!==down.id||down.y<63||api.state(2)<=6)return;
+ const {y}=point(e);
+ if(down.scroll||Math.abs(y-down.last)>7){
+  down.scroll=true;scrollByPixels(down.last-y);down.last=y;
+ }
+};
+glass.onlostpointercapture=glass.onpointercancel=e=>{if(down?.id===e.pointerId){down=null;wake()}};
+glass.onpointerup=e=>{
+ if(!down||down.id!==e.pointerId)return;
+ const d=down;down=null;wake();
+ const end=point(e);
+ if(d.scroll||d.p!==api.state(0)||end.x<0||end.x>=800||end.y<0||end.y>=480)return;
+ let {x,y,p}=d;
+ const dx=end.x-x,dy=end.y-y,held=performance.now()-d.at;
+ if(Math.hypot(dx,dy)<16){
+  if(p===16&&x>=544&&y>=42&&held>=550)return send(y<261?747:788,9);
+  if(p===2&&y>105&&y<390&&held>=700)return send(788,9);
+  if(d.compact&&y>=480-d.bar){
+   if(y<(d.bar===60?436:416))return;
+   if(d.bar===60)y-=8;
+  }
+  return send(x,Math.max(8,y));
+ }
+ if(!api.state(4)||y<42)return;
+ if(p===16&&x>=544&&Math.abs(dx)>56&&Math.abs(dx)>Math.abs(dy))return send(y<261?747:788,dx<0?20:32);
+ if(y>=393)return;
+ if((p===3||p===40)&&y>=106&&Math.abs(dy)>48&&Math.abs(dy)>1.4*Math.abs(dx))return send(x,dy<0?108:375);
+ if(Math.abs(dx)<68||Math.abs(dx)<1.4*Math.abs(dy))return;
+ const next=dx<0;
+ if(p===0&&next||p===9&&!next)send(next?747:40,450);
+ if(p===1||p===2)send(next?752:48,72);
+ if(p===19)send(next?571:250,355);
+ if(p===70)send(next?604:125,235);
+};
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>{stopDemo();wake();send(+b.dataset.key,2)});
+document.querySelectorAll('[data-vol]').forEach(b=>b.onclick=()=>{
+ let d=+b.dataset.vol;
+ if(d===0)muted=!muted;else{volume=Math.min(1,Math.max(0,volume+d*.05));muted=false}
+ player.volume=volume;player.muted=muted;
+ $('info').textContent=muted?'Áudio silenciado':'Volume '+Math.round(volume*100)+'%';
+});
+document.addEventListener('keydown',e=>{
+ if(!api||e.metaKey||e.ctrlKey||e.altKey||e.target.tagName==='SELECT')return;
+ stopDemo();
+ if(e.key==='Escape'||e.key==='Home'){wake();send(e.key==='Home'?565:440,2)}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  wake();const p=api.state(0),next=e.key==='ArrowRight';
+  if(p===0||p===9)send(next?747:40,450);
+  if([1,2,3,15].includes(p))send(next?752:48,72);
+  if(p===19)send(next?571:250,355);
+ }
+});
+// A gallery link replays only known taps, keeping history and Back consistent.
+const routes={
+ "01-menu":[0,[]],
+ "estado":[1,[[306,310]]],
+ "selecao-estado":[39,[[306,310],[73,440]]],
+ "selecao":[39,[[306,310],[73,440]]],
+ "sport":[3,[[306,310],[73,440],[138,76]]],
+ "offroad":[40,[[306,310],[73,440],[138,132]]],
+ "climatizacao":[49,[[20,2]]],
+ "climatizacao-difusores":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2]]],
+ "climatizacao-pes":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[80,2]]],
+ "climatizacao-vidro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[100,2]]],
+ "climatizacao-difusores-pes":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2]]],
+ "climatizacao-pes-vidro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[80,2],[100,2]]],
+ "climatizacao-difusores-vidro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[100,2]]],
+ "climatizacao-todas":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2]]],
+ "climatizacao-recirculacao":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[140,2]]],
+ "climatizacao-desembacadores":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[140,2],[240,2]]],
+ "climatizacao-bancos":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2],[305,2],[305,2],[20,2]]],
+ "climatizacao-auto":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2]]],
+ "climatizacao-sem-ac":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2]]],
+ "climatizacao-traseiro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[240,2]]],
+ "climatizacao-off-traseiro":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2],[180,2],[240,2],[220,2]]],
+ "climatizacao-desligada":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[220,2]]],
+ "climatizacao-ac":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[160,2]]],
+ "climatizacao-sync":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[275,2],[275,2],[275,2],[380,2]]],
+ "climatizacao-forte":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[330,2],[330,2],[330,2],[330,2]]],
+ "climatizacao-fraco":[49,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[60,2],[80,2],[100,2],[275,2],[275,2],[275,2]]],
+ "climatizacao-quente":[49,[[20,2],[465,2],[465,2],[465,2],[465,2],[465,2],[465,2]]],
+ "climatizacao-frio":[49,[[20,2],[405,2],[405,2],[405,2],[405,2],[405,2],[405,2]]],
+ "banco-motorista":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2]]],
+ "bancos":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2],[305,2]]],
+ "bancos-niveis":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[255,2],[305,2],[305,2]]],
+ "banco-passageiro":[79,[[20,2],[540,2],[540,2],[540,2],[540,2],[540,2],[540,2],[305,2],[305,2]]],
+ "bancos-desligados":[1,[[306,310],[255,2],[255,2],[255,2],[255,2]]],
+ "viagem":[2,[[306,310],[73,440],[138,248]]],
+ "sport-repouso":[3,[[306,310],[73,440],[138,76]]],
+ "lap":[15,[[306,310],[73,440],[138,76],[753,67]]],
+ "abastecimento":[2,[[306,310],[73,440],[138,248],[758,72]]],
+ "longo":[2,[[306,310],[73,440],[138,248],[758,72],[758,72]]],
+ "ajustes-veiculo":[6,[[306,310],[733,440]]],
+ "conducao":[4,[[306,310],[733,440],[178,95]]],
+ "conducao-eco":[4,[[306,310],[733,440],[178,95],[94,354]]],
+ "conducao-comfort":[4,[[306,310],[733,440],[178,95],[244,354]]],
+ "conducao-sport":[4,[[306,310],[733,440],[178,95],[550,354]]],
+ "individual":[5,[[306,310],[733,440],[178,95],[550,354],[603,31]]],
+ "conducao-individual":[4,[[306,310],[733,440],[178,95],[550,354],[603,31],[739,31]]],
+ "home":[16,[[565,2]]],
+ "home-selecao":[33,[[565,2],[788,9]]],
+ "home-estado":[16,[[565,2],[788,9],[541,101]]],
+ "mapa":[11,[[565,2],[96,160]]],
+ "menu2":[9,[[744,445]]],
+ "imagens":[70,[[744,445],[312,132]]],
+ "imagem-girada":[70,[[744,445],[312,132],[741,104]]],
+ "imagem-perfil":[70,[[744,445],[312,132],[547,439]]],
+ "imagem-traseira":[70,[[744,445],[312,132],[547,439],[547,439]]],
+ "imagem-interior":[70,[[744,445],[312,132],[547,439],[547,439],[547,439]]],
+ "ajustes-imagens":[76,[[744,445],[312,132],[736,432]]],
+ "clima":[18,[[60,2]]],
+ "04-sistema":[22,[[360,2]]],
+ "tela":[56,[[360,2],[170,98]]],
+ "hora":[64,[[360,2],[170,166]]],
+ "unidades":[24,[[360,2],[170,371]]],
+ "sample-57":[57,[[360,2],[170,305]]],
+ "05-sistema-fim":[22,[[360,2],[766,447]]],
+ "13-som":[54,[[520,2]]],
+ "equalizador":[28,[[520,2],[238,169]]],
+ "balanco":[47,[[520,2],[227,227]]],
+ "12-volume":[55,[[520,2],[240,98]]],
+ "voz":[77,[[520,2],[240,98],[630,165]]],
+ "06-telefone":[26,[[140,320]]],
+ "07-ajustes-telefone":[52,[[140,320],[746,440]]],
+ "08-bluetooth":[31,[[140,320],[746,440],[160,168]]],
+ "sample-61":[61,[[140,320],[746,440],[160,168],[131,240]]],
+ "09-busca":[62,[[140,320],[746,440],[160,168],[566,304]]],
+ "pareados":[62,[[140,320],[746,440],[160,168],[152,304]]],
+ "app":[27,[[678,107]]],
+ "10-app-connect":[29,[[678,107],[71,441]]],
+ "fm":[19,[[144,116]]],
+ "manual":[75,[[144,116],[313,445]]],
+ "emissoras":[69,[[144,116],[164,433]]],
+ "11-ajustes-fm":[53,[[144,116],[724,435]]],
+ "midia":[25,[[316,116]]],
+ "01-fonte":[25,[[316,116],[63,437]]],
+ "aux":[25,[[316,116],[63,437],[129,365]]],
+ "02-fontes":[30,[[316,116],[63,437],[129,365],[178,443]]],
+ "audio-bt":[25,[[316,116],[63,437],[129,365],[178,443],[96,369]]],
+ "03-ajustes-midia":[51,[[316,116],[63,437],[129,365],[178,443],[96,369],[747,439]]],
+ "sample-10":[10,[[495,103]]],
+ "sample-12":[12,[[670,305]]],
+ "sample-34":[34,[[620,2]]],
+ "sample-72":[72,[[744,445],[122,116]]],
+ "sample-41":[41,[[306,310],[73,440],[133,303]]]
+};
+// Tutorial steps use only external keys. The glass remains read-only.
+const scenes=[
+ ['Difusores',[60]],['Pés',[80]],['Para-brisa',[100]],
+ ['Difusores e pés',[60,80]],['Difusores e para-brisa',[60,100]],['Pés e para-brisa',[80,100]],
+ ['Três saídas',[60,80,100]],['Aumentar a ventilação',[60,80,100],330,3],
+ ['Diminuir a ventilação',[60,80,100,330,330,330],275,5],
+ ['Sincronizar as zonas',[60],380,1],['Aumentar a temperatura',[60,380],465,9],
+ ['Diminuir a temperatura',[60,380,465,465,465,465,465,465],405,9],
+ ['Desvincular o passageiro',[60,380],540,6],
+ ['Recirculação',[60,80],140,1],['Automático',[60],160,1],
+ ['A/C desligado com ventilação',[60],180,1],['Desembaçador traseiro',[60],240,1],
+ ['Climatização desligada',[60],220,1],['Vidro traseiro com ar desligado',[220],240,1],
+ ['Banco do motorista',[60],255,1],['Banco do passageiro',[60],305,1],
+ ['Dois bancos em níveis diferentes',[60,255],305,2],
+ ['Desligar só o motorista',[60,255,305],255,3],
+ ['Desligar o último banco',[60,305],305,3]
+];
+const firstHeat=scenes.findIndex(s=>s[2]===255);
+const tourStart=document.body.dataset.tour==='bancos'?firstHeat:0;
+let scene=-1,playing=false,runTimers=[];
+const panelButtons=Array.from(document.querySelectorAll('#panel [data-key]'));
+const elapsed=()=>(performance.now()-started)/1000;
+function keyPress(k){
+ // Timestamp hardware changes even if the web view throttled the display.
+ if(k<=540)api.step(elapsed());
+ api.press(k,2);
+}
+const state=k=>api.state(k);
+function panelLights(p){
+ const states={20:p===18||p===49,60:state(11)&1,80:state(11)&2,100:state(11)&4,140:state(15),160:state(13),180:state(14),220:state(12),240:state(16),380:state(17),255:state(9),305:state(10)};
+ for(let b of panelButtons){
+  const k=b.dataset.key;
+  if(!(k in states))continue;
+  const on=String(!!states[k]);
+  if(b.getAttribute('aria-pressed')!==on)b.setAttribute('aria-pressed',on);
+  if(k==='255'||k==='305'){
+   const n=states[k],t=n?String(n):'';
+   if(t!==b.lastChild.textContent)b.lastChild.textContent=t;
+  }
+ }
+}
+function stopDemo(){
+ for(const t of runTimers)clearTimeout(t);
+ runTimers=[];playing=false;
+ $('playDemo').textContent=scene<0?'Ver animações':'Continuar';
+}
+function showDemo(i,play){
+ if(!api)return;
+ stopDemo();playing=play;scene=(i+scenes.length)%scenes.length;
+ $('scenes').value=String(scene);$('sceneCount').textContent=(scene+1)+' / '+scenes.length;
+ $('playDemo').textContent=playing?'Pausar':'Continuar';
+ // Normalize via real controls, including independent heater levels.
+ for(const [k,key] of [[9,255],[10,305]])for(let n=state(k);n>0;n--)keyPress(key);
+ keyPress(20);keyPress(160);
+ if(state(15))keyPress(140);
+ if(state(16))keyPress(240);
+ if(!state(17))keyPress(380);
+ const delta=42-state(18);
+ for(let k=0;k<Math.abs(delta);k++)keyPress(delta>0?465:405);
+ for(let k=0;k<6;k++)keyPress(540);
+ const [,keys,action,count=0]=scenes[scene];
+ keys.forEach(keyPress);wake();paint();
+ const gap=action===330||action===275?490:action===255||action===305?820:320;
+ for(let n=0;n<count;n++)runTimers.push(setTimeout(()=>{wake();send(action,2)},720+n*gap));
+ if(play)runTimers.push(setTimeout(()=>{
+  if(scene+1===scenes.length){stopDemo();scene=-1;$('playDemo').textContent='Rever animações'}
+  else showDemo(scene+1,true);
+ },Math.max(3200,2000+count*gap)));
+}
+scenes.forEach(([label],i)=>$('scenes').add(new Option(label,String(i))));
+$('playDemo').onclick=()=>playing?stopDemo():showDemo(scene<0?tourStart:scene+1,true);
+$('beforeDemo').onclick=()=>showDemo(scene>0?scene-1:scenes.length-1,false);
+$('afterDemo').onclick=()=>showDemo(scene<0?tourStart:scene+1,false);
+$('scenes').onchange=e=>+e.target.value>=0?showDemo(+e.target.value,false):stopDemo();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stopDemo()});
+
+function openView(id){
+ if(!Object.hasOwn(routes,id))return;
+ const [target,points]=routes[id];
+ for(const [x,y] of points)api.press(x,y);
+ if(api.state(0)!==target)api.press(440,2);
+}
+async function boot(data){
+ const module=await WebAssembly.instantiate(await unzip(data[0]),{wasi_snapshot_preview1:{fd_close:()=>8,fd_seek:()=>8,fd_write:write}});
+ const engine=module.instance.exports;engine._initialize();
+ for(let k=0;k<3;k++){
+  const a=await unzip(data[k+1]);
+  if(engine.bytes(k)!==a.length)throw Error('Recursos incompatíveis');
+  const dst=engine.buffer(k);
+  new Uint8Array(engine.memory.buffer,dst,a.length).set(a);
+ }
+ api=engine;
+ const now=new Date();api.start(now.getHours()*3600+now.getMinutes()*60+now.getSeconds());
+ openView(location.hash.slice(1));
+ started=performance.now();paint();$('note').textContent='';wake();
+ if(!location.hash&&document.body.hasAttribute('data-tour'))showDemo(tourStart,true);
+ setInterval(()=>{if((!document.hidden||[18,49,79].includes(state(0)))&&api.step(elapsed()))paint()},50);
+}
+boot(/*ASSETS*/[]).catch(e=>{$('note').textContent='Não foi possível iniciar a central. Abra o arquivo no Safari ou Chrome atualizado.';console.error(e)});
+</script>
+</body>
+</html>

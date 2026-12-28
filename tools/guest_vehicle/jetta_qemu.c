@@ -4,7 +4,14 @@
 #include <poll.h>
 #include "jetta_touch.h"
 
-#ifdef VST_UI21
+#ifdef VST_UI22
+#include <termios.h>
+#ifdef VST_UI23
+#define DISPLAY_NAME "JETTA23"
+#else
+#define DISPLAY_NAME "JETTA22"
+#endif
+#elif defined(VST_UI21)
 #define DISPLAY_NAME "JETTA21"
 #else
 #define DISPLAY_NAME "JETTA20"
@@ -32,6 +39,20 @@ int main(void){
  }
  fclose(art5532);
 #endif
+#ifdef VST_UI22
+ FILE *skin=fopen("/opt/vstudio/media5532.raw","rb");
+ if(!skin||fread(mediaArt,1,sizeof mediaArt,skin)!=sizeof mediaArt||fgetc(skin)!=EOF){
+   fprintf(stderr,DISPLAY_NAME ": media assets missing or incorrect size\n");return 1;
+ }
+ fclose(skin);
+ // Read numeric playback feedback exclusively in the standalone display.
+ int feedback=open("/dev/console",O_RDONLY|O_NONBLOCK|O_NOCTTY);
+ struct termios attr;
+ if(feedback>=0&&tcgetattr(feedback,&attr)==0){
+   attr.c_lflag&=~(ECHO|ECHONL);attr.c_lflag|=ICANON;
+   tcsetattr(feedback,TCSANOW,&attr);
+ }
+#endif
  uint8_t *display=fb;
  fb=calloc(1,fsize);
  if(!fb){fprintf(stderr,DISPLAY_NAME ": no drawing buffer\n");return 1;}
@@ -56,15 +77,54 @@ int main(void){
 #ifdef VST_UI21
    double now=trip_now();
    if(bpage==3&&!paused)wait=(int)fmax(1.,40.-(now-sportSampleAt)*1000.);
+#ifdef VST_UI23
+   if(dpClimateTimeout(now)){memcpy(display,fb,fsize);continue;}
+   if(bpage==DP_SEATS)wait=100;
+   if(dpIsClimate()&&(jFan||dpAirMoving(now)))wait=64;
+#endif
    if(volumeUntil>0){
      wait=(int)fmin(wait,now<volumeAt+volumeMove?20:fmax(1.,1000.*(volumeUntil-now)));
    }
 #endif
+#ifdef VST_UI22
+   if(bpage==U_SCAN&&deviceMode==0&&!deviceResults22)wait=105;
+   if(bpage==U_MEDIA){
+     if(mediaPicker && last-pickerStart<pickerMove)wait=22;
+     else if(transport.playing)wait=100;
+   }
+   struct pollfd watch[]={input,{feedback,POLLIN,0}};
+   int events=poll(watch,2,wait);
+   if(events>0 && watch[1].revents){
+     // Coalesce queued UART samples. Only paint the latest complete record.
+     for(int i=0;i<32;i++){
+       char line[64];int n=read(feedback,line,sizeof line);
+       if(n<0)break;
+       if(!n){close(feedback);feedback=-1;break;}
+       if(line[n-1]=='\n' && mediaRecord(line,n-1))dirty=1;
+     }
+     if(dirty&&(bpage==U_MEDIA||bpage==16))bDraw();
+   }
+   input.revents=watch[0].revents;
+   if(events>0&&!input.revents){
+     if(dirty)memcpy(display,fb,fsize);
+     continue;
+   }
+   if(events>0){
+#else
    if(poll(&input,1,wait)>0){
+#endif
      if(input.revents&(POLLHUP|POLLERR|POLLNVAL)){close(input.fd);input.fd=-1;continue;}
      struct sample32 t;
      while(read(input.fd,&t,sizeof t)==sizeof t)dirty|=touchEvent(t);
 #ifdef VST_UI21
+#ifdef VST_UI23
+   }else if(dpIsClimate()&&!volumeUntil){
+     double stamp=trip_now();
+     if((int)stamp/60!=(int)last/60)bDraw();
+     else{tick();dpAirFrame(stamp,0);}
+     memcpy(display,fb,fsize);
+     continue;
+#endif
    }else if(bpage==3&&!paused&&(!volumeUntil||trip_now()<volumeUntil)){
      double sample=trip_now();
      if((int)sample/60!=(int)last/60)bDraw();
@@ -74,6 +134,10 @@ int main(void){
      }
      memcpy(display,fb,393*fix.line_length);
      continue;
+#ifdef VST_UI22
+   }else if(bpage==U_MEDIA&&mediaPicker&&last-pickerStart<pickerMove){
+     bDraw();dirty=1;
+#endif
    }else if(volumeUntil>0&&trip_now()<volumeUntil){
      // Redraw just the pop-up while moving. Never block touch on animation.
      drawVolume21(trip_now());

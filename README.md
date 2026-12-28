@@ -1,4 +1,14 @@
-# Visteon Studio · Jetta UI21
+# Visteon Studio · Jetta UI23.1
+
+A versão [Discover Pro para o Jetta](docs/BANCADA-UI23.md) roda no emulador ARM e no navegador. O painel de teste simula os botões físicos. A tela de 800 × 480 mostra o efeito de cada ajuste e volta ao conteúdo anterior após quatro segundos.
+
+| Climatização em duas zonas | Aquecimento dos bancos dianteiros |
+|---|---|
+| ![Difusores, pés e para-brisa com 21 e 24 graus](docs/ui23/climatizacao.png) | ![Banco esquerdo no nível 3 e direito no nível 2](docs/ui23/bancos.png) |
+
+[Veja os jatos de ar em movimento](docs/ui23/jatos.gif). A velocidade das setas acompanha a ventilação. A faixa inferior mostra o ventilador, A/C, SYNC, recirculação e os dois desembaçadores. A vista dos dois bancos só aparece ao ajustar o aquecimento. As duas telas são de leitura e deixam o menu de navegação oculto. Veja [como executar os testes e gerar as demonstrações](docs/BANCADA-UI23.md#simulador-interativo-para-navegador) com os recursos da bancada local.
+
+## Versão anterior · UI21
 
 Interface de bancada para a multimídia do Jetta. A UI21 roda como aplicativo ARM dentro do QEMU. O programa desenha em 800 × 480, recebe os toques do controlador virtual e abre o menu diretamente.
 
@@ -41,7 +51,7 @@ O repositório contém o código, os testes e a documentação. Os binários loc
 
 [Galeria e ensaios da UI20](docs/BANCADA-UI20.md) · [Verificação por função](docs/VALIDACAO-MIB2.md) · [Inventário](docs/INVENTARIO.md)
 
-## Prévia HTML
+## Prévia HTML anterior · BR7
 
 Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.html) no navegador para usar o simulador local. O [guia BR7](docs/MIB2-JETTA-BR7.md) descreve a versão anterior.
 

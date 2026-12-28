@@ -96,10 +96,16 @@ static void jClimateSymbols(void){
   jStroke(700+15*j,451-7*j,700+9*j,451-j);
  }
 }
-// Half-degree set points, from 16 to 30 °C. Keep the two zones independent.
+// Half-degree set points between LOW and HIGH. Keep the two zones independent.
 static unsigned jAirColor(int temp){
+#ifdef VST_UI23
+ // Simulator convention from VW Golf MY16 p. 261. Units are half degrees.
+ const unsigned col[]={0x127bff,0x1cb4ff,0x43c5ff,0xff4940,0xff2928};
+ const int stop[]={33,41,44,45,53};
+#else
  const unsigned col[]={0x007aff,0x00d5ff,0xffde70,0xff7e21,0xff202e};
  const int stop[]={33,40,45,49,53};
+#endif
  for(int i=1;i<=4;i++)if(temp<=stop[i])
    return fade(col[i-1],col[i],255*(temp-stop[i-1])/(stop[i]-stop[i-1]));
  return col[4];
@@ -244,8 +250,27 @@ static void jClimateTap(int x,int y){
  bShow(18);
 }
 #endif
-static int band=0,memoryMode=0,station=947,stations[15]={887,921,947,985,1017,1033,1051,1079};
+static int band=0,memoryMode=0,station=947,stations[18]={887,921,947,985,1017,1033,1051,1079};
+#ifdef VST_UI22
+static int seek22,scan22;
+static double scanTime22;
+static void fmSetup22(void);
+static void tune22(int direction){
+ static const int available[]={887,921,947,985,1017,1033,1051,1079};
+ int best=0,wrap=0;
+ for(int i=0;i<(seek22&&!scan22?(int)(sizeof stations/sizeof stations[0]):8);i++){
+   int f=seek22&&!scan22?stations[i]:available[i];
+   if(!f)continue;
+   if(!wrap||direction*(f-wrap)<0)wrap=f;
+   if(direction*(f-station)>0&&(!best||direction*(f-best)<0))best=f;
+ }
+ if(best||wrap)station=best?best:wrap;
+}
+#endif
 static void jRadio(void){
+#ifdef VST_UI22
+ if(scan22&&last-scanTime22>4){tune22(1);scanTime22=last;}
+#endif
  bBase();char s[24];
  snprintf(s,24,"%d,%d MHz",station/10,station%10);vc(400,54,s,3,0xffffff);
  bArrow(51,83,-1);bArrow(749,83,1);
@@ -258,7 +283,13 @@ static void jRadio(void){
  }
  for(int i=0;i<3;i++)box(151+168*i,352,161,4,i==band?accents[bstyle]:0x42444a);
  item(0,5,"Menu",b8_mini_pick,0);item(1,5,"Anterior",(B8Sprite){0},0);item(2,5,"Próxima",(B8Sprite){0},0);
- item(3,5,memoryMode?"Cancelar":"Memorizar",(B8Sprite){0},memoryMode);item(4,5,"Som",b8_mini_speaker,0);
+ item(3,5,memoryMode?"Cancelar":"Memorizar",(B8Sprite){0},memoryMode);
+#ifdef VST_UI22
+ item(4,5,"Ajustes",b8_mini_gear,0);
+ if(scan22)vc(400,323,"Scan",0,0xffffff);
+#else
+ item(4,5,"Som",b8_mini_speaker,0);
+#endif
  bArrow(239,451,-1);bArrow(399,451,1);
  if(memoryMode){jStroke(550,441,570,461);jStroke(570,441,550,461);}
  else {
@@ -267,6 +298,11 @@ static void jRadio(void){
  }
 }
 static void jRadioTap(int x,int y){
+#ifdef VST_UI22
+ if(y>=393&&x>=640){fmSetup22();return;}
+ scan22=0;
+ if(y<166&&(x<140||x>660)){tune22(x<140?-1:1);bShow(19);return;}
+#endif
  if(y>=393){
   if(x<160){bShow(0);return;}
   if(x<320)band=(band+2)%3;else if(x<480)band=(band+1)%3;else if(x<640)memoryMode=!memoryMode;else {bLaunch("SOUND");return;}
