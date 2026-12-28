@@ -27,8 +27,9 @@ for k,v in assets.items():
  assert s.count(k)==1,k
  s=s.replace(k,base64.b64encode(v).decode())
 target=work/'MIB2-Jetta.html'
-if (here/'Jetta-3D.zip').exists():
- from assemble_preview import render
- s=render(s,here/'Jetta-3D.zip')
+from startup_assets import embed,embed_ops,embed_instruments
+s=embed(s,face.parent)
+s=embed_ops(s,root/'emulator/redux-lab/gallery-5532/06-veiculo')
+s=embed_instruments(s,root)
 target.write_text(s)
 print('WebKit',list(map(len,blobs)),hashlib.sha256(target.read_bytes()).hexdigest())

@@ -131,7 +131,7 @@ ou desconhecido.
 - **[Adaptar]** Startscreen fica **dentro** do pacote (`opt/gresfiles/Startscreens_*`, .raw
   800×480) — gravável no .tar. O logo de boot do kernel fica em `mtd5`, **fora** do pacote.
   O seu 5516 teve os startscreens removidos no repack; dá pra reintroduzir um Startscreen
-  próprio ("BEM-VINDO DE VOLTA, GABRIEL!") como .raw 800×480 — **gerador experimental**, nunca
+  próprio ("BEM-VINDO DE VOLTA, DEMO 01!") como .raw 800×480 — **gerador experimental**, nunca
   gravado sem backup/recuperação validados.
 
 ### Formato dos recursos gráficos
@@ -186,7 +186,7 @@ ou desconhecido.
 | Android Auto sem fio | Experimental | `android-auto-carplay.md`, não comprovado |
 | RetroArch / DOOM / gamepad 8BitDo | Experimental + HW | apps homebrew, libretro |
 | USB-ethernet remote shell | Experimental | `usb-ethernet-remote-shell.md` |
-| Startscreen próprio ("BEM-VINDO DE VOLTA, GABRIEL!") | Adaptação viável | .raw 800×480 no pacote |
+| Startscreen próprio ("BEM-VINDO DE VOLTA, DEMO 01!") | Adaptação viável | .raw 800×480 no pacote |
 | Instalar qualquer coisa do redux 5614 como está | Incompatível (troca a linha de SW) | preservar 5516 |
 
 ## 8. Segurança e preservação (seção 9)

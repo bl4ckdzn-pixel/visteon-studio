@@ -5,17 +5,10 @@ const vehiclePages=[
 ];
 const vehicleViews=[...vehiclePages.map(x=>x[0]),'health','service'];
 let selectionOpen=false, compassOpen=false, headingVW=147, journeyPage=0;
-const sensors=[0,0,1,1,2,1];
+const sensors=Array(8).fill(0);
 const instruments=[0,1,2];
 glass.style.setProperty('--views','url(data:image/png;base64,__VIEWS__)');
-Object.assign(pict,{
- selectVW:'M2 8H18V19H2ZM6 5H22V16M5 14H15M6 14L8 11H12L14 14M6 15V16M14 15V16',
- compassVW:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM16 6L10 10L8 18L14 14Z',
- parkingVW:'M4 20V4H9A5 5 0 0 1 9 14H4M16 8Q20 12 16 16M19 5Q25 12 19 19',
- windVW:'M5 18L2 7Q12 2 22 7L19 18Q12 16 5 18ZM9 14V8M7 10L9 8L11 10M15 14V8M13 10L15 8L17 10',
- feetVW:'M19 4L15 12H9L5 21M2 6L9 13M3 13H9V7',
- frontVW:'M17 3A3 3 0 1 1 16.9 3M17 10L14 16H9L6 22M2 9H12M8 5L12 9L8 13'
-});
+
 Object.assign(dict,{
  'Estado do veículo':['Vehicle status','Estado del vehículo'],'Componentes':['Components','Componentes'],
  'Dados da viagem':['Driving data','Datos del viaje'],'Treino Think Blue.':['Think Blue. Trainer.','Entrenador Think Blue.'],
@@ -29,7 +22,7 @@ Object.assign(dict,{
 });
 function vehicleList(){
  return btn('carMenu','','','dismissVW','Fechar')+'<div class="selectorVW">'+
-  vehiclePages.map(([id,name])=>btn(id,name,'',view===id?'currentVW':'')).join('')+'</div>';
+  vehiclePages.filter(([id])=>!feed32||supported32.includes(id)).map(([id,name])=>btn(id,name,'',view===id?'currentVW':'')).join('')+'</div>';
 }
 function carBar(extra=[]){
  return edge12([['carMenu','Seleção','selectVW',selectionOpen?'on':''],toFM,...extra,['go:6','Config.','gear']]);
@@ -43,18 +36,25 @@ function stateVW(){
   carBar([['service','Manutenção','service']]);
 }
 function journeyReadings(){
+ if(feed32){
+  const [km,min,avg,mean]=feed32.trips[journeyPage];
+  const field=field34;
+  return [field(km,'km'),min==null?'—':Math.floor(min/60)+':'+String(Math.floor(min%60)).padStart(2,'0')+' h',
+   journeyPage===2?field(mean,'km/h',0):field(avg,'km/l'),journeyPage===2?field(avg,'km/l'):field(feed32.litersHour,'l/h'),
+   field(feed32.speedKmh,'km/h',0),field(feed32.range,'km',0)]
+ }
  const km=engine.tripDistance(),liters=engine.tripFuel(),speed=engine.stat(0);
  const average=liters>0?km/liters:0;
  const range=Math.max(0,Math.floor((18-liters)*average/5)*5);
  const minutes=Math.floor(engine.tripSeconds()/60);
  const duration=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h';
- const mean=m=>Math.round(m*3600/Math.max(1,engine.tripSeconds()))+' km/h';
+ const mean=m=>field34(m*3600/Math.max(1,engine.tripSeconds()),'km/h',0);
  const fields=[
-  [fmt(km,1)+' km',duration(minutes),'Ø '+fmt(average)+' km/l',fmt(engine.flow())+' l/h'],
-  [fmt(km+128,1)+' km',duration(minutes+145),'Ø '+fmt((km+128)/(liters+10))+' km/l',fmt(engine.flow())+' l/h'],
-  [fmt(km,1)+' km',duration(minutes),'Ø '+mean(km),'Ø '+fmt(average)+' km/l']
+  [field34(km,'km'),duration(minutes),'Ø '+field34(average,'km/l'),fmt(engine.flow())+' l/h'],
+  [field34(km+128,'km'),duration(minutes+145),'Ø '+field34((km+128)/(liters+10),'km/l'),fmt(engine.flow())+' l/h'],
+  [field34(km,'km'),duration(minutes),'Ø '+mean(km),'Ø '+field34(average,'km/l')]
  ];
- return [...fields[journeyPage],speed+' km/h',range+' km'];
+ return [...fields[journeyPage],field34(speed,'km/h',0),field34(range,'km',0)];
 }
 function updateJourney(){
  if(view!=='journeyVW')return;
@@ -68,7 +68,7 @@ function journeyVW(){
  const summary=rows.map(([label,id,ic])=>'<div>'+icon(ic)+'<span>'+t(label)+'</span>'+field(id)+'</div>').join('');
  return topMenu12()+title(name,'journeyPrev',btn('journeyNext','','next','','Avançar'))+
   '<div class="driveVW"><div class="tripScene"><div class="metricsVW">'+icon('sport')+'<span>'+t('Velocidade')+'</span>'+field(4)+'</div>'+
-  '<div class="roadVW">'+(jettaFrames16.length?btn('replayCar','<span class="sideVW"></span>','','tripCar','Jetta 3D'):'<div class="tripCar"><span class="sideVW"></span></div>')+'</div></div>'+
+  '<div class="roadVW"><div class="tripCar"><span class="sideVW"></span></div></div></div>'+
   '<div class="tripRows">'+summary+'</div></div>'+carBar([['go:2','Mais dados','list']]);
 }
 function ecoVW(){
@@ -76,41 +76,45 @@ function ecoVW(){
  const ring=(value,unit)=>'<div class="ecoRing"><small>Desde a partida</small>'+value+'<small>'+unit+'</small></div>';
  return topMenu12()+'<div class="gaugeTitle">Treino Think Blue.</div><div class="ecoVW">'+
  ring(score+'<sub>/100</sub>','Blue Score')+'<div class="efficiencyVW" style="--score:'+score+'%"><i></i></div>'+
- ring(fmt(v/engine.flow()),'Ø km/l')+'</div>'+carBar([['go:8','Simular dados','sim']]);
+ ring(fmt(display34(v/engine.flow(),'km/l')),'Ø '+unit34('km/l'))+'</div>'+carBar();
 }
 function offroadVW(){
- const readings=[['wheel','0°'],['compassVW',Math.round(headingVW)+'°'],['oil',Math.round(measures12()[0])+' °C'],['thermo',Math.round(measures12()[3])+' °C'],['sport',engine.stat(0)+' km/h']];
+ const readings=[['wheel','0°'],['compassVW',Math.round(headingVW)+'°'],['oil',Math.round(measures12()[0])+' °C'],['thermo',Math.round(measures12()[3])+' °C'],['sport',field34(engine.stat(0),'km/h',0)]];
  return topMenu12()+'<div class="gaugeTitle">Informações Offroad</div><div class="offroadVW">'+instruments.map((k,i)=>{
   const [art,value]=readings[k];
   return '<div>'+btn('prevVW:'+i,'','back','arrowVW','Anterior')+btn('nextVW:'+i,'<span>'+value+icon(art)+'</span>','','instrumentVW','Avançar')+btn('nextVW:'+i,'','next','arrowVW','Avançar')+'</div>';
  }).join('')+'</div>'+carBar();
 }
-function parkVW(){
- // Positions follow the outline of the bumpers. Each path is a separate hit target.
- const minutes=Math.floor(engine.tripSeconds()/60);
- const duration=m=>Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' h';
- const mean=m=>Math.round(m*3600/Math.max(1,engine.tripSeconds()))+' km/h';
- const fields=[
-  ['M5 40L71 4L158 45Q143 64 139 96L15 67Z','M153 46Q139 67 134 93'],
-  ['M15 67L139 96Q135 125 139 154L15 183Q-5 125 15 67Z','M133 98Q129 125 133 152'],
-  ['M15 183L139 154Q143 186 158 205L71 246L5 210Z','M134 157Q139 183 153 204']
- ];
- const bank=offset=>'<svg class="bankVW" viewBox="0 0 168 250">'+fields.map(([area,arc],i)=>{
-  const index=offset+i,level=sensors[index];
-  const label=t(offset?'Traseira':'Frente')+' '+(i+1)+' · '+t(['Livre','Próximo','Muito perto'][level]);
-  return '<g role="button" tabindex="0" aria-label="'+label+'" data-do="sector:'+index+'"><path d="'+area+'"/><path class="segment level'+level+'" d="'+arc+'"/></g>';
- }).join('')+'</svg>';
- return topMenu12()+'<div class="gaugeTitle">ParkPilot</div><div class="parkingVW">'+bank(0)+
-  '<span class="roofVW"></span>'+bank(3)+'</div><div class="parkHint">Toque em um setor para simular a distância</div>'+
-  carBar([['clearVW','Limpar','reset']]);
+// Each sensor uses its own unmodified 5532 OVG export at native size.
+// Positions below register the bounding boxes, not generated sector shapes.
+const ops28=/* STOCK_OPS */{};
+const zones28=['vra','vrm','vlm','vla','hra','hrm','hlm','hla'];
+const placement28={
+ vra:[0,30,[[97,32],[87,22],[77,12],[67,2],[65,0],[63,-1]]],
+ vrm:[0,48,[[86,45],[74,39],[62,32],[50,26],[38,19],[26,13],[14,6],[2,0]]],
+ vlm:[0,150,[[86,2],[74,2],[62,2],[50,2],[38,2],[26,2],[14,2],[2,2]]],
+ vla:[0,152,[[97,36],[87,36],[77,36],[67,36],[65,28],[64,20]]],
+ hra:[0,28,[[1,31],[25,22],[32,12],[39,2],[37,1],[35,-1]]],
+ hrm:[0,31,[[16,61],[51,55],[61,49],[72,42],[82,36],[92,30],[103,24],[113,18],[123,11],[134,5],[144,-1]]],
+ hlm:[0,150,[[16,2],[51,2],[61,2],[72,2],[82,2],[92,2],[103,2],[113,2],[123,2],[134,2],[144,2]]],
+ hla:[0,153,[[1,37],[25,37],[32,37],[39,37],[37,29],[35,21]]]
+};
+function opsImg28(key,x=0,y=0){
+ return '<img alt="" style="left:'+x+'px;top:'+y+'px" src="data:image/png;base64,'+ops28[key]+'">'
 }
-glass.addEventListener('keydown',e=>{
- const sector=e.target.closest('.bankVW g');
- if(!sector||!['Enter',' '].includes(e.key))return;
- e.preventDefault();
- action(sector.dataset.do);
- glass.querySelector('[data-do="'+sector.dataset.do+'"]').focus();
-});
+function parkVW(){
+ if(feed32&&!feed32.park)return topMenu12()+title('ParkPilot','gli')+'<div class="help12">Sensores indisponíveis</div>'+carBar();
+ const bank=offset=>'<div class="bankVW">'+zones28.slice(offset,offset+4).map((zone,i)=>{
+  const index=offset+i,level=sensors[index],[x,y,frames]=placement28[zone],step=frames.length-level;
+  const label=t(offset?'Traseira':'Frente')+' '+(i+1)+' · '+t(!level?'Livre':!step?'Muito perto':'Próximo');
+  const segment=level?opsImg28(zone+step+(step&&zone.endsWith('a')?'soft':''),...frames[step]):'';
+  return '<button type="button" data-do="sector:'+index+'" aria-label="'+label+'"><span style="left:'+x+'px;top:'+(y-[0,85,150,215][i])+'px">'+opsImg28(zone)+segment+'</span></button>'
+ }).join('')+'</div>';
+ return topMenu12()+'<div class="parkTitle">'+btn('carMenu','','selectVW','','Seleção')+'ParkPilot'+btn('go:1',opsImg28('close'),'','','Fechar')+'</div>'+
+  '<div class="parkingVW">'+bank(0)+'<span class="roofVW"></span>'+bank(4)+'</div>'+
+  '<div class="parkHint"><span>'+opsImg28('warning')+t('Observe o percurso!')+'</span>'+btn('clearVW','','reset','','Limpar')+'</div>'
+}
+Object.assign(dict,{'Observe o percurso!':['Look! Safe to move?','¡Observe el recorrido!']});
 function compassPanel(){
  if(!compassOpen)return '';
  return '<div class="compassVW">'+btn('compassVW','<span>Bússola</span> ×','','','Fechar')+
@@ -118,13 +122,26 @@ function compassPanel(){
  '</div></div><span class="rearVW"></span></div>';
 }
 Object.assign(render12,{stateVW,journeyVW,parkVW,offroadVW,eco:ecoVW});
-Object.assign(sheetHints,{stateVW:'Simulação local',journeyVW:'Consumo e distância simulados',parkVW:'Percurso simulado',offroadVW:'Simulação local',eco:'Simulação local'});
+Object.assign(sheetHints,{stateVW:'Simulação local',journeyVW:'Consumo e distância simulados',parkVW:'Toque em um setor para simular a distância',offroadVW:'Simulação local',eco:'Simulação local'});
 function vehicleAction(a,key){
+ if(a==='setupNext'){
+   const list=glass.querySelector('.setup20');
+   list.scrollTo({top:list.scrollTop+list.clientHeight>=list.scrollHeight-1?0:list.scrollTop+list.clientHeight,behavior:reduce20()?'instant':'smooth'});return true
+ }
+ if(a==='pair20'){
+   paired20=!paired20;
+   if(!paired20&&callActive)mediaAction('call');
+   renderView();return true
+ }
  if(a==='carMenu'){selectionOpen=!selectionOpen;renderView();return true}
  if(vehicleViews.includes(a)){show(a);return true}
  if(a==='compassVW'){compassOpen=!compassOpen}
  else if(a==='journeyPrev'||a==='journeyNext')journeyPage=(journeyPage+(a==='journeyPrev'?2:1))%3;
- else if(a==='sector')sensors[key]=(sensors[key]+1)%3;
+ else if(a==='sector'){
+  const size=placement28[zones28[key]][2].length;
+  sensors[key]=(sensors[key]+1)%(size+1);
+  renderView();glass.querySelector('[data-do="sector:'+key+'"]').focus({preventScroll:true});return true
+ }
  else if(a==='clearVW')sensors.fill(0);
  else if(a==='prevVW'||a==='nextVW')instruments[key]=(instruments[key]+(a==='prevVW'?4:1))%5;
  else return false;
@@ -144,54 +161,269 @@ function city15(){
  labels.map(([x,y,angle,name])=>'<text transform="translate('+x+' '+y+') rotate('+angle+')" text-anchor="middle" font-size="15" fill="#e4e3df" stroke="#202128" stroke-width="3" paint-order="stroke">'+name+'</text>').join('')+
  (r.block?'<path d="M226 170H378" stroke="#ec8427" stroke-width="13" stroke-dasharray="5 8"/>':'')+
  '<polyline points="'+line+'" stroke="#111931" stroke-width="14"/><polyline id="road10" points="'+line+'" stroke="#48adfa" stroke-width="8"/>'+
- points10.map(([x,y],i)=>i===r.stop?'<g transform="translate('+x+' '+y+')"><path d="M0 0V-34" stroke="#fff" stroke-width="3"/><path d="M1 -34H24V-17H1Z" fill="#fff" stroke="#111"/><path d="M1 -34h11v8H1ZM12 -26h12v9H12Z" fill="#141414"/></g>':'<circle cx="'+x+'" cy="'+y+'" r="4" stroke="#fff" fill="#3984c3"/>').join('')+
- '<g id="self10"><circle r="21" fill="#3094fc33" stroke="#90c7ff" stroke-width="1"/><path d="M-16 -14L22 0L-16 14L-9 0Z" fill="#fcfcff" stroke="#12151d" stroke-width="3"/></g></g></svg>';
+ points10.map(([x,y],i)=>i===r.stop?'<g transform="translate('+x+' '+y+')"><image href="'+png33('icon_flag')+'" x="-19" y="-38" width="38" height="38"/></g>':'<circle cx="'+x+'" cy="'+y+'" r="4" stroke="#fff" fill="#3984c3"/>').join('')+
+ '<g id="self10"><circle r="21" fill="#3094fc33" stroke="#90c7ff" stroke-width="1"/><image href="'+png33('icon_navigation')+'" transform="rotate(90)" x="-30" y="-30" width="60" height="60"/></g></g></svg>';
 }
 const homeOptions={map:'Navegação',fm:'Rádio',phone:'Telefone',journeyVW:'Dados da viagem',media:'Mídias',stateVW:'Veículo',gli:'Monitor de desempenho'};
 function homeEdit(){
  const rows=prefs8.homeSlots.map((k,i)=>btn('homePick:'+i,'<span>'+['Principal','Superior','Inferior'][(i-Number(sticky[5])+3)%3]+'</span><span>'+t(homeOptions[k])+'   ›</span>')).join('');
  return topBar()+title('Tela Home','go:16')+'<div class="stack">'+rows+'</div>'+bar([home,['go:16','Concluído','check']])
 }
+function homeHeader17(key){
+ const item={map:'compassVW',fm:'radio',phone:'receiver',media:'note',stateVW:'car',journeyVW:'mode',gli:'sport'}[key];
+ return '<span class="tileTop">'+icon(item)+t(homeOptions[key])+icon('next')+'</span>'
+}
 function tile15(key){
- const values={
-  fm:['radio',mhz(prefs8.freq)+' MHz','FM'],
-  phone:['receiver',callActive?'Chamada em curso':'Conectar telefone',callActive?'Simulação':'Bluetooth'],
-  media:['note',track||'Selecionar fonte','Mídias'],
-  stateVW:['car',attention12<0?'Nenhum registro.':components12[attention12][0],attention12<0?'OK':'Atenção'],
-  journeyVW:['journey',fmt(engine.tripDistance())+' km',engine.stat(0)+' km/h'],
-  gli:['oil',fmt(measures12()[0],0)+' °C','Óleo']
+ if(key==='map')return '<span class="mapTile">'+city15()+'</span><span class="north17">N</span><span class="tileBottom">'+icon('mode')+'<span>'+t(stops10[route10.stop])+'</span><span id="remaining10"></span><i class="progress17"></i></span>';
+ if(key==='fm'){
+   const preset=prefs8.stations.indexOf(prefs8.freq);
+   return '<span class="homeData radio17"><span><small>FM</small> '+mhz(prefs8.freq)+' <small>MHz</small></span><i class="scale17" style="--station:'+((prefs8.freq-875)/2.05)+'%"></i><span class="radioInfo17"><small>87,5</small><small>'+(preset<0?t('Manual'):t('Memória')+' '+(preset+1))+'</small><small>108</small></span></span>'
+ }
+ if(key==='phone')return '<span class="homeData phone17"><i>'+icon(callActive?'receiver':'phoneUSB')+'</i><span><span>'+t(callActive?'Chamada em curso':paired20?'Telefone conectado':'Conectar telefone')+'</span><small>'+icon('bluetooth17')+' Bluetooth · '+t(paired20?'Conectado':'Desconectado')+'</small></span></span>';
+ if(key==='stateVW'){
+   const state=attention12<0?'OK':t('Atenção')+' · '+notices12.size;
+   return '<span class="vehicle17"><i class="frontVW"></i><span>'+t(attention12<0?'Nenhum registro.':components12[attention12][0])+'<small>'+state+'</small></span></span>'
+ }
+ const readings=journeyReadings(),m=measures12();
+ const data={
+   media:['note',track||t('Selecionar fonte'),track?mmss(audio.currentTime)+' / '+mmss(audio.duration):t('Áudio local'),track&&audio.duration?audio.currentTime/audio.duration:null],
+   stateVW:['car',t(attention12<0?'Nenhum registro.':components12[attention12][0]),attention12<0?'OK':t('Atenção')+' · '+notices12.size,null],
+   journeyVW:['mode',readings[0],readings[1]+'  ·  '+readings[5],null],
+   gli:['oil',fmt(m[0],0)+' °C',t('Óleo')+'  ·  '+fmt(m[1],2)+' bar',m[0]/160]
  };
- if(key==='map')return '<span class="mapTile">'+city15()+'</span><span class="tileBottom"><span>'+t(stops10[route10.stop])+'</span><span id="remaining10"></span></span>';
- const [ic,name,detail]=values[key];
- return '<span class="homeData">'+icon(ic==='journey'?'car':ic)+'<span><span data-user>'+esc(key==='media'&&track?name:t(name))+'</span><small>'+t(detail)+'</small></span></span>';
+ const [ic,name,detail,level]=data[key];
+ return '<span class="homeData">'+icon(ic)+'<span><span data-user>'+esc(name)+'</span><small>'+esc(detail)+'</small>'+(level==null?'':'<i class="meter17" style="--level:'+Math.min(100,level*100)+'%"></i>')+'</span></span>'
 }
 
-// Optional pre-rendered Blender sequence. The dashboard never starts a 3D renderer.
-const jettaFrames16=/* COLAB_FRAMES */[];
-let film16,playToken16=0;
-async function playJetta16(replay=false){
- const button=glass.querySelector('.tripCar');
- if(!button||!jettaFrames16.length||(!replay&&matchMedia('(prefers-reduced-motion: reduce)').matches))return;
- const token=++playToken16;
- if(!film16)film16=Promise.all(jettaFrames16.map(async bytes=>{
-   const im=new Image();im.src='data:image/webp;base64,'+bytes;im.alt='';await im.decode();return im;
- }));
- let frames;
- try{frames=await film16}catch{return}
- if(!button.isConnected||token!==playToken16)return;
- const start=performance.now();
- const step=now=>{
-   if(token!==playToken16||!button.isConnected)return;
-   const index=Math.floor((now-start)*.03);
-   const old=button.querySelector('img');
-   if(index>=frames.length){button.classList.remove('playing');old?.remove();return}
-   const frame=frames[Math.max(0,index)];
-   if(old!==frame){
-     if(old)old.replaceWith(frame);else button.append(frame);
-     button.classList.add('playing');
-   }
-   requestAnimationFrame(step)
- };
- requestAnimationFrame(step)
-}
+Object.assign(dict,{'Unidades':['Units','Unidades'],'Memória':['Preset','Memoria'],'Desconectado':['Disconnected','Desconectado']});
 Object.assign(dict,{'Velocidade média':['Average speed','Velocidad media'],'Instantâneo':['Instantaneous','Instantáneo'],'Consumo médio':['Average consumption','Consumo medio'],'Autonomia':['Range','Autonomía'],'Distância':['Distance','Distancia'],'Tempo':['Time','Tiempo']});
+
+// Status indicators reflect only the simulated phone session.
+let paired20=false;
+
+const fixed20=$('#fixedVW');
+fixed20.addEventListener('click',e=>{if(e.target.closest('button'))go(0)});
+function updateBar20(){
+ fixed20.hidden=!!native||(view?!glass.querySelector('.barSpace'):![1,2,3,6,8,14,15,16].includes(engine.page()));
+ if(fixed20.hidden)return;
+ const key=[feed32?.outside,!!feed32,engine.stat(2),prefs8.lang,playing,callActive,paired20].join('/');
+ if(fixed20.dataset.key!==key){
+  fixed20.dataset.key=key;
+  const slot=(name,visible)=>'<i data-indicator="'+name+'" style="visibility:'+(visible?'visible':'hidden')+'">'+icon(name)+'</i>';
+  fixed20.innerHTML='<button aria-label="Menu" data-do="menu">'+icon('car')+(feed32?'Jetta':t(names[engine.stat(2)]))+'</button><time></time>'+
+   '<div class="signals20">'+slot('note',playing)+slot('receiver',callActive)+slot('bluetooth17',paired20)+slot('signal20',paired20)+slot('cell20',paired20)+'</div><span>'+(feed32?(feed32.outside==null?'—':fmt(feed32.outside)+' °C'):'21,0 °C')+'</span>';
+ }
+ const stamp=fixed20.querySelector('time'),value=time();
+ if(stamp.textContent!==value)stamp.textContent=value
+}
+function setup20(){
+ const rows=[setupMenu[1],['units34','Unidades','speed'],setupMenu[4],['phone','Bluetooth','bluetooth17'],setupMenu[0],setupMenu[2],
+  setupMenu[5],setupMenu[3],setupMenu[8],setupMenu[7],create,['standby32','Desligar tela','power'],['about','Informações do sistema','gear']];
+ if(developer31)rows.push(['developer','Desenvolvedor','gear']);
+ const values={lang:languageNames[prefs8.lang],phone:t(paired20?'Conectado':'Desconectado'),'go:14':prefs8.profileName};
+ return topMenu12()+title('Ajustes do sistema','menu',btn('setupNext','','next','','Mais funções'))+'<div class="stack setup20">'+rows.map(([id,label,art])=>
+  btn(id,'<b>'+t(label)+'</b><span data-user>'+esc(values[id]||'')+'</span>'+icon('next'),art)).join('')+
+  '</div>'+bar([home,['extra','Mais funções','plus'],['about','Sistema','gear']])
+}
+Object.assign(dict,{
+ 'Ajustes do sistema':['System settings','Ajustes del sistema'],'Informações do sistema':['System information','Información del sistema'],
+ 'Conectar':['Connect','Conectar'],'Desconectar':['Disconnect','Desconectar'],'Conectado':['Connected','Conectado'],
+ 'Telefone conectado':['Phone connected','Teléfono conectado'],'Pare!':['Stop!','¡Pare!'],
+ 'Ativar som':['Unmute','Activar sonido'],'Silenciar':['Mute','Silenciar'],'Obstáculo próximo':['Obstacle nearby','Obstáculo cercano']
+});
+
+let gaugeStart20;
+glass.addEventListener('pointerdown',e=>{
+ const face=e.target.closest('.selectGauge');
+ gaugeStart20=null;
+ if(!face||!e.isPrimary)return;
+ face.setPointerCapture(e.pointerId);
+ gaugeStart20={face,y:e.clientY,x:e.clientX,id:e.pointerId}
+});
+glass.addEventListener('pointercancel',()=>gaugeStart20=null);
+glass.addEventListener('pointerup',e=>{
+ const start=gaugeStart20;gaugeStart20=null;
+ if(!start||e.pointerId!==start.id)return;
+ const dy=e.clientY-start.y;
+ if(Math.abs(dy)<22||Math.abs(dy)<Math.abs(e.clientX-start.x))return;
+ action((dy<0?'upDial:':'downDial:')+start.face.dataset.do.split(':')[1])
+});
+
+// Keep the rail fixed. Only the two pages move, with no per-frame rasterization.
+const reduce20=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let outgoing20=null,swipe20=0,progress20=0;
+function clearSlide20(){
+ if(outgoing20){if(outgoing20.dataset.restore)draw(true);outgoing20.remove()}
+ outgoing20=null;swipe20=progress20=0;
+ for(const el of [canvas,overlay]){
+  el.getAnimations().filter(a=>a.id==='paging20').forEach(a=>a.cancel());
+  el.style.translate=''
+ }
+}
+function capture20(){
+ clearSlide20();
+ if(reduce20())return;
+ const snap=outgoing20=document.createElement('canvas');
+ snap.width=canvas.width;snap.height=canvas.height;
+ snap.style.cssText='position:absolute;inset:0;pointer-events:none';
+ const pen=snap.getContext('2d');
+ pen.drawImage(canvas,0,0);pen.drawImage(overlay,0,0);
+ screenBox.insertBefore(snap,$('#rail'))
+}
+function move20(dir,fraction){
+ progress20=fraction;
+ outgoing20.style.translate=(-dir*fraction*100)+'% 0';
+ canvas.style.translate=overlay.style.translate=(dir*(1-fraction)*100)+'% 0'
+}
+function settle20(dir,start=0,commit=true){
+ const snap=outgoing20;
+ swipe20=0;
+ move20(dir,start);
+ const duration=commit?Math.max(170,445*(1-start)):220;
+ const end=commit?1:0;
+ const steps=[snap,canvas,overlay].map(el=>el.animate([{translate:el.style.translate},
+  {translate:(dir*((el===snap?0:1)-end)*100)+'% 0'}],
+  {id:'paging20',duration,easing:'cubic-bezier(.23,.66,.29,1)',fill:'forwards'}));
+ if(!commit){engine.change(dir===1?0:9);snap.dataset.restore='1'}
+ steps[0].onfinish=()=>{
+  if(outgoing20!==snap)return;
+  clearSlide20()
+ }
+}
+
+function fitSetup25(){
+ for(const el of glass.querySelectorAll('.setup20 b,.setup20 [data-user]')){
+  let size=parseFloat(getComputedStyle(el).fontSize);
+  while(el.scrollWidth>el.clientWidth+1&&size>14)el.style.fontSize=--size+'px'
+ }
+}
+
+// PNGs from the 5532 export. The first seven selections stay in the native renderer.
+const editions25=[
+ ['GTD','@@START_GTD@@'],['e-Golf','@@START_E_Golf@@'],['BlueMotion','@@START_Blue_Motion@@'],
+ ['Dynaudio','@@START_Dynaudio@@'],['BeatsAudio','@@START_Beats_Audio@@'],
+ ['Family','@@START_Family@@'],['TwinDrive','@@START_Twin_Drive@@']
+].map(([name,png])=>{
+ const im=new Image();
+ im.src='data:image/png;base64,'+png;
+ return [name,im]
+});
+function choose25(step){
+ const count=7+editions25.length;
+ const pos=prefs8.edition25?6+prefs8.edition25:engine.stat(5);
+ const target=(pos+count+step)%count;
+ prefs8.edition25=target>=7?target-6:0;
+ if(target<7)for(let i=0;i<7&&engine.stat(5)!==target;i++)engine.press(723,215);
+ draw(true);save8()
+}
+function paintStart25(page){
+ const c=inkCtx,n=prefs8.edition25,edition=editions25[n-1];
+ c.save();c.setTransform(3,0,0,3,0,0);
+ if(page===17&&edition)c.drawImage(edition[1],0,0,800,480);
+ if(page===14){
+  const label=(str,x,y,w,size)=>{
+   c.fillStyle='#0e0f13';c.fillRect(x,y,w,57);c.font=size+'px VWStudio';c.fillStyle='#fafafa';
+   c.textAlign='center';c.textBaseline='middle';c.fillText(str,x+w/2,y+29,w-6)
+  };
+  label((n?7+n:1+engine.stat(5))+' / '+(7+editions25.length),547,188,130,27);
+  if(edition){
+   label(edition[0],436,115,348,27);
+   c.drawImage(edition[1],23,122,408,244)
+  }
+ }
+ c.restore()
+}
+
+// Lab controls are intentionally session-only, separate from saved preferences.
+let developer31=false,versionTaps31=0;
+const homeResize31=new ResizeObserver(()=>{if(view==='overview'&&$('.mapTile'))sync10()});
+function developerPanel31(){
+ const entries=[['go:8','Velocidade e carga','sim'],['parkVW','ParkPilot','parkingVW'],['health','Componentes','car'],['phone','Telefone','receiver'],['roads','Trânsito','mode'],['hz','Meta de '+prefs8.hz+' fps','sport']];
+ return topBar()+title('Desenvolvedor','setup')+optionsGrid(entries)+bar([home,['setup','Ajustes','gear'],['endLab31','Encerrar testes','power']])
+}
+function developerAction31(a){
+ if(a==='version31'){
+  if(view==='about'&&++versionTaps31>=7){
+   developer31=true;$('#editBar').hidden=false;show('developer')
+  }
+  return true
+ }
+ if(!developer31&&['developer','sector','demo','pair20','call','hz','toggleBlock','clearVW'].includes(a))return true;
+ if(a==='developer'){show('developer');return true}
+ if(a==='endLab31'){
+  if(callActive)mediaAction('call');
+  paired20=false;sensors.fill(0);route10.block=route10.detour=false;
+  notices12.clear();notices12.add(5);attention12=5;
+  engine.change(8);engine.press(555,335);engine.change(0);
+  developer31=false;$('#editBar').hidden=true;show('setup');return true
+ }
+ return false
+}
+Object.assign(dict,{'Desenvolvedor':['Developer','Desarrollador'],'Prévia offline':['Offline preview','Vista previa local'],'Encerrar testes':['End tests','Finalizar pruebas'],'Velocidade e carga':['Speed and load','Velocidad y carga']});
+
+// The host supplies a complete read-only sample, never raw vehicle frames.
+let gaugeSlot32=null,sleeping32=false,clockTimer32,resume32=false,feed32=null;
+const inputs32=['oilC','boostBar','powerKW','coolantC','rpm','g','speedKmh','loadPct','litersHour','torqueNm'];
+function values32(){return inputs32.map(k=>feed32[k])}
+function receive32(sample={}){
+ const valid=(k,min,max)=>Number.isFinite(sample?.[k])&&sample[k]>=min&&sample[k]<=max?sample[k]:null;
+ feed32={};
+ const ranges=[[-50,250],[0,8],[0,1000],[-50,180],[0,15000],[0,10],[0,400],[0,100],[0,500],[0,5000]];
+ inputs32.forEach((k,i)=>feed32[k]=valid(k,...ranges[i]));
+ feed32.outside=valid('outsideC',-70,80);
+ feed32.trips=[0,1,2].map(i=>['km','minutes','kmL','meanKmh'].map(k=>valid(k+i,0,1e7)));
+ feed32.range=valid('rangeKm',0,5000);
+ const zones=sample?.zones;
+ feed32.park=Array.isArray(zones)&&zones.length===8&&zones28.every((z,i)=>Number.isInteger(zones[i])&&zones[i]>=0&&zones[i]<=placement28[z][2].length);
+ sensors.fill(0);
+ if(feed32.park)sensors.splice(0,8,...zones);
+ if(!supported32.includes(view))show('gli');
+ if(view==='parkVW')renderView();
+ updateGauges();updateJourney();updateBar20();
+}
+let stale32;
+window.visteonSample=sample=>{
+ if(!engine||booting)return false;
+ clearTimeout(stale32);receive32(sample);
+ stale32=setTimeout(()=>receive32(),2500);return true
+};
+const oem33=/* OEM_INSTRUMENTS */{};
+const png33=id=>'data:image/png;base64,'+oem33[id];
+const faces33=[1751,1750,1709];
+let reading33=false;
+function clock32(){
+ const now=new Date(),minutes=now.getMinutes(),seconds=now.getSeconds();
+ const face=$('#standby32');
+ const ticks={hour:(now.getHours()%12)*5+Math.floor(minutes/12),minute:minutes,second:seconds};
+ for(const hand of Object.keys(ticks)){
+  const img=face.querySelector('.'+hand);
+  const frame=hand+'_'+String(ticks[hand]).padStart(2,'0');
+  if(img.dataset.frame!==frame){img.src=png33(frame);img.dataset.frame=frame}
+ }
+ face.setAttribute('aria-label',time()+' · Ligar tela');
+ clockTimer32=setTimeout(clock32,1000-now.getMilliseconds());
+}
+function power32(){
+ if(!engine||booting)return;
+ const face=$('#standby32');
+ sleeping32=!sleeping32;face.hidden=!sleeping32;
+ if(!sleeping32){
+  clearTimeout(clockTimer32);last=performance.now();
+  if(resume32)audio.play().catch(()=>{});
+  return
+ }
+ resume32=!audio.paused;audio.pause();
+ face.innerHTML='<img class="light33" alt="" src="'+png33('spotlight')+'"><img class="shade33" alt="" src="'+png33('shadow')+'"><span><img alt="" src="'+png33('face')+'"><img class="hour" alt=""><img class="minute" alt=""><img class="second" alt=""></span>';
+ clock32();face.focus({preventScroll:true})
+}
+$('#power32').onclick=$('#standby32').onclick=power32;
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ const toggle=e.key.toLowerCase()==='p'&&!e.ctrlKey&&!e.metaKey&&!e.altKey;
+ if(sleeping32||toggle){
+  e.stopImmediatePropagation();e.preventDefault();
+  if(!e.repeat&&(toggle||['Enter','Escape',' '].includes(e.key)))power32()
+ }
+},true);
+
+const supported32=["gli","journeyVW","parkVW","units34"];

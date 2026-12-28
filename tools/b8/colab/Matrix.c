@@ -40,7 +40,7 @@ static void checkInputs(void){
  bTouch(66,434);bTouch(741,449);bTouch(121,320);assert(bpage==13);save("12-auto-sport");
  bTouch(45,76);assert(bpage==9);bTouch(260,312);assert(bpage==14);
  bTouch(723,225);save("13-gtiselecao");bTouch(604,312);assert(bpage==17);save("14-gti");bTouch(320,241);
- bTouch(488,210);bTouch(488,210);assert(splash==6);bTouch(590,302);save("15-gabriel");bTouch(232,212);
+ bTouch(488,210);bTouch(488,210);assert(splash==6);bTouch(590,302);save("15-demo");bTouch(232,212);
  bTouch(47,65);bTouch(520,299);assert(bpage==16);save("16-home");
  bTouch(426,375);assert(tiles==1);save("17-home2");
  bTouch(706,435);assert(bpage==6);save("18-ajustes");bTouch(280,340);assert(bpage==8);save("19-simulador");

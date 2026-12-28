@@ -11,6 +11,7 @@ static char savedVisual[8];
 API("atlas") uint8_t* getArt(void){return tiles_data;}
 API("font") uint8_t* getFont(void){return font;}
 API("frame") uint8_t* frame(void){return fb;}
+API("setUnits") void setUnits(unsigned flags){unitMask=flags&7;bDraw();}
 API("setMenuTone") void setMenuTone(int n){menuTone=n>=0&&n<24?n:-1;bDraw();}
 API("personalStart") void personalStart(void){splash=6;bShow(14);}
 API("menuTone") int getMenuTone(void){return menuTone;}

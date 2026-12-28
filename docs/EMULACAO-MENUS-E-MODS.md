@@ -1,6 +1,6 @@
 # Emulador real, personalização e extensões — 27/12/2026
 
-A central física de Gabriel continua com SW 5516/HW557 (6RF035187C). Os testes abaixo foram no Mac, com o pacote local 5532. Não houve conexão ao carro, alteração da proteção antifurto física ou gravação em central/pendrive. Nenhum arquivo de variante deve ser usado para atualizar a central.
+A central física do projeto continua com SW 5516/HW557 (6RF035187C). Os testes abaixo foram no Mac, com o pacote local 5532. Não houve conexão ao carro, alteração da proteção antifurto física ou gravação em central/pendrive. Nenhum arquivo de variante deve ser usado para atualizar a central.
 
 ## Emulação
 - QEMU: corrigida drenagem da saída do processo para evitar travamentos; comunicação com a ponte com timeout e encerramento controlado.

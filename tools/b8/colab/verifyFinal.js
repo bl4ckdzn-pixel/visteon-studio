@@ -1,14 +1,19 @@
 async function verify(){
  function test(x,v){if(!x)throw new Error(v)}
  function page(p){test(engine.page()===p&&view==='', 'page '+p+' actual '+engine.page()+' '+view)}
- function tap(x,y){let r=canvas.getBoundingClientRect();press({clientX:r.left+(x+.5)*r.width/800,clientY:r.top+(y+.5)*r.height/480})}
- function click(k){const b=glass.querySelector('[data-do="'+k+'"]');test(b,'missing '+k+' in '+view);if(b instanceof SVGElement)b.dispatchEvent(new MouseEvent('click',{bubbles:true}));else b.click()}
+ function tap(x,y){let r=screenBox.getBoundingClientRect();press({clientX:r.left+(x+.5)*r.width/800,clientY:r.top+(y+.5)*r.height/480})}
+ function click(k){const b=glass.querySelector('[data-do="'+k+'"]')||(k==='menu'&&fixed20.querySelector('button'));test(b,'missing '+k+' in '+view);if(b instanceof SVGElement)b.dispatchEvent(new MouseEvent('click',{bubbles:true}));else b.click()}
  function layout(label){let bar=glass.querySelector('.bar')?.getBoundingClientRect();
  for(const n of glass.querySelectorAll('input,button')){
    if(bar&&!n.closest('.bar,.stack')&&n.getBoundingClientRect().bottom>bar.top+1)bad.push(label+' overlap '+n.dataset.do);
  }
  for(const n of glass.querySelectorAll('button'))if(n.scrollHeight>n.clientHeight+4||n.scrollWidth>n.clientWidth+4)bad.push(label+' '+n.dataset.do+' '+n.scrollWidth+'/'+n.clientWidth)}
  const bad=[];go(0);page(0);
+ test(!developer31,'developer defaults to off');
+ go(8);test(view==='setup'&&!glass.querySelector('[data-do="go:8"]'),'no simulator shortcut');
+ click('about');for(let i=0;i<6;i++)click('version31');
+ test(!developer31,'hidden until seventh tap');click('version31');
+ test(developer31&&view==='developer','developer session');go(0);
  const pause=ms=>new Promise(r=>setTimeout(r,ms));
  async function untilBar(el,h) {
     const end=performance.now()+idleDelay+2800;
@@ -64,7 +69,7 @@ async function verify(){
  test(glass.querySelectorAll('.tripRows>div').length===5,'trip rows');click('journeyNext');click('journeyNext');test(journeyPage===2&&$('.sideVW'),'school');
  click('journeyNext');test(journeyPage===0,'trip wrap');
  click('carMenu');click('parkVW');click('sector:0');test(sensors[0]===1&&$('.roofVW'),'parking');
- click('sector:0');click('sector:0');test(sensors[0]===0,'reset sector');
+ for(let j=0;j<6;j++)click('sector:0');test(sensors[0]===0,'reset sector');
  click('carMenu');click('offroadVW');click('nextVW:1');test(instruments[1]===2,'instrument');click('prevVW:1');
  click('carMenu');click('eco');test($('.ecoRing'),'think blue');
  click('menu');tap(546,302);click('compassVW');test($('.rearVW')&&$('.roseVW'),'compass');click('compassVW');
@@ -103,7 +108,7 @@ async function verify(){
  tap(603,24);test(sticky[1]==='1'&&!view,'display auto');
  tap(685,242);test(sticky[1]==='0','display manual');tap(482,244);
  go(4);for(const [i,k] of [0,9,4,1,7].entries()){tap(90+147*i,150);test(engine.stat(3)===k,'automatic '+i)}
- go(14);for(let i=0;i<7;i++){tap(723,215);test(engine.stat(5)===i,'opening '+i);tap(615,312);page(17);tap(250,280);page(14)}
+ go(14);for(let i=0;i<14;i++){tap(723,215);const index=(i+7)%14;test((prefs8.edition25?6+prefs8.edition25:engine.stat(5))===index,'opening '+index);tap(615,312);page(17);tap(250,280);page(14)}
  go(14);tap(592,349);test(view==='profileName','profile editor');$('#profileInput').value='João';click('saveProfile');page(14);
  test(engine.stat(5)===6&&prefs8.profileName==='João','custom name');tap(615,304);page(17);tap(250,280);
  go(16);click('homeEdit');click('homePick:2');test(new Set(prefs8.homeSlots).size===3&&prefs8.homeSlots[2]==='journeyVW','home custom');
