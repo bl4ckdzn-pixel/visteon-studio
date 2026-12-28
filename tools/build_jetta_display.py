@@ -1,4 +1,4 @@
-"""Assemble a UI20 test guest locally. Never write a head-unit update."""
+"""Assemble a UI20 or UI21 test guest locally. Never write a head-unit update."""
 import copy
 import hashlib
 import io
@@ -13,18 +13,40 @@ unset LD_PRELOAD
 echo /sbin/mdev > /proc/sys/kernel/hotplug
 # The deferred phase registers the virtual Atmel touchscreen.
 cat /proc/deferred_initcalls >/dev/null &
-echo "JETTA20: ARM display bench"
-exec /opt/vstudio/jetta20
+echo "JETTA21: ARM display bench"
+exec /opt/vstudio/jetta21
 """
-ASSETS = {"arm.raw": "b8.raw", "font.raw": "font.raw", "jetta20": "jetta20"}
+VOLUME_DIGEST = "7cfa2894825681477bc58a04b6db1866df28a808f456ae72bd65241d53ec1204"
+
+
+def volume_art():
+    """Decode only the original, local 5532 rail and media icons, without resizing."""
+    from PIL import Image
+    root = Path(__file__).resolve().parents[1] / "emulator/redux-lab/gallery-5532"
+    assets = [(f"99-outros/img_popup_volume_value_{layer}_{part}.png", (width, 11))
+              for layer in ("bg", "fg") for part, width in (("ml", 10), ("mc", 28), ("mr", 10))]
+    assets += [("10-icones/img_popup_volume_icon_entertaiment.png", (39, 39)),
+               ("01-menu-principal/img_main_page_status_line_mute.png", (39, 27))]
+    payload = bytearray()
+    for file, size in assets:
+        with Image.open(root / file) as image:
+            if image.size != size:
+                raise ValueError(f"Unexpected dimensions for {file}")
+            payload.extend(image.convert("RGBA").tobytes())
+    if hashlib.sha256(payload).hexdigest() != VOLUME_DIGEST:
+        raise ValueError("Volume artwork differs from the local 5532 LS reference")
+    return bytes(payload)
 
 
 def assemble(source, lab, out):
-    if source.name != "5532-redesign-QEMU-APENAS.tar" or not out.name.endswith("-UI20-JETTA-BR10-QEMU-APENAS.tar"):
-        raise ValueError("Use only the QEMU base and UI20 QEMU output")
+    version = "20" if out.name.endswith("-UI20-JETTA-BR10-QEMU-APENAS.tar") else "21"
+    binary = "jetta" + version
+    assets = {"arm.raw": "b8.raw", "font.raw": "font.raw", binary: binary}
+    if source.name != "5532-redesign-QEMU-APENAS.tar" or not out.name.endswith(f"-UI{version}-JETTA-BR10-QEMU-APENAS.tar"):
+        raise ValueError("Use only the QEMU base and UI20 or UI21 QEMU output")
     if out.exists():
         raise FileExistsError(out)
-    with (lab / "jetta20").open("rb") as stream:
+    with (lab / binary).open("rb") as stream:
         header = stream.read(20)
         if header[:6] != b"\x7fELF\x01\x01" or header[18:20] != b"\x28\x00":
             raise ValueError("Expected a little-endian ARM32 binary")
@@ -34,7 +56,7 @@ def assemble(source, lab, out):
              if line.startswith("#define B8_BYTES ")]
     if not sizes or (lab / "arm.raw").stat().st_size != sizes[-1]:
         raise ValueError("The atlas does not match ui_assets.h")
-    pending = {"etc/rc.d/rcS": BOOT, "opt/launch.sh": LAUNCH}
+    pending = {"etc/rc.d/rcS": BOOT, "opt/launch.sh": LAUNCH.replace(b"21", version.encode("ascii"))}
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         staged = Path(tmp) / "guest.tar"
         with tarfile.open(source) as base, tarfile.open(staged, "x") as dst:
@@ -53,9 +75,14 @@ def assemble(source, lab, out):
                     dst.addfile(item, base.extractfile(item) if item.isfile() else None)
             if pending:
                 raise ValueError("QEMU startup files missing")
-            for name, target in ASSETS.items():
+            if version == "21":
+                volume = volume_art()
+                entry = tarfile.TarInfo("opt/vstudio/volume5532.raw")
+                entry.size = len(volume)
+                dst.addfile(entry, io.BytesIO(volume))
+            for name, target in assets.items():
                 entry = tarfile.TarInfo("opt/vstudio/" + target)
-                entry.mode = 0o755 if name == "jetta20" else 0o644
+                entry.mode = 0o755 if name == binary else 0o644
                 path = lab / name
                 entry.size = path.stat().st_size
                 with path.open("rb") as stream:

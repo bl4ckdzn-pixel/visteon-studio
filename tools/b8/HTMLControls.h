@@ -81,8 +81,11 @@ static int htmlPage(void){
  return 1;
 }
 static int bound16(int v){return v<-10?-10:v>10?10:v;}
-static void audioChange(void){
+static void sendMix(void){
  fprintf(stderr,"VST-B8: MIX %d %d %d %d %d %d\n",audioLevel,bands[0],bands[1],bands[2],bands[3],bands[4]);
+}
+static void audioChange(void){
+ sendMix();
  bShow(bpage);
 }
 static void page16(int target){

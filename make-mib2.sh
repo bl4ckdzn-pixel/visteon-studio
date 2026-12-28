@@ -22,7 +22,7 @@ cat > "$app/Info.plist" <<'P'
 <key>CFBundleName</key><string>Visteon Studio MIB2</string>
 <key>CFBundleExecutable</key><string>VisteonStudio</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.20.0</string>
+<key>CFBundleShortVersionString</key><string>0.21.0</string>
 <key>CFBundleDevelopmentRegion</key><string>pt_BR</string>
 <key>CFBundleDocumentTypes</key><array><dict>
 <key>CFBundleTypeName</key><string>Pacote de firmware</string>

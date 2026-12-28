@@ -242,6 +242,9 @@ static void smallIcon(B8Sprite s,int cx,int cy,int w,int quarter,int mask){
    px(xx,yy,(r<<16)|(g<<8)|b);
  }
 }
+#ifdef VST_UI21
+#include "Sport21.h"
+#else
 static void pqTexture(const unsigned char *src,int size,int cx,int cy,double angle){
  const double ca=cos(angle)/.93,sa=sin(angle)/.93;
  for(int y=-size/2;y<(size+1)/2;y++)for(int x=-size/2;x<(size+1)/2;x++){
@@ -252,6 +255,7 @@ static void pqTexture(const unsigned char *src,int size,int cx,int cy,double ang
  }
 }
 #endif
+#endif
 static void bDial(int n,int kind){
  int x=10+n*264;double r=response_factor(),v1=load*.0165*r+speed/360.;
  double rpm=800+speed*(14+4*r)+load*25*r,kw=load*1.18*r;
@@ -261,27 +265,60 @@ static void bDial(int n,int kind){
  const char*unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
  int cy=230,cx=x+125;
 #ifdef VST_PQ_DIALS
+#ifdef VST_UI21
+ cx=138+262*n;cy=222;
+ // Both selectors share the same axis, clear of the bezel and the legend.
+ if(sportBackdrop){
+   smallIcon(ui_next,cx+105,111,24,3,-1);
+   smallIcon(ui_next,cx+105,334,24,1,-1);
+   if(kind==5)pqImage21(pqForce,254,cx,cy);
+   else if(facePQ[n]==2)pqImage21(pqDial,231,cx,cy);
+   else pqImage21(facePQ[n]==1?pqRed:pqBlack,254,cx,cy);
+   return;
+ }
+ double lat,lon;
+ sportValues(sportSampleAt-sportSince,vv,&lat,&lon);
+#else
  cx=138+262*n;cy=241;
  smallIcon(ui_next,cx,108,27,3,-1);
  smallIcon(ui_next,cx+118,375,27,1,-1);
 #endif
+#endif
    if(kind==5){
-#ifdef VST_PQ_DIALS
+#ifdef VST_UI21
+     // The G-meter background is part of the static layer.
+#elif defined(VST_PQ_DIALS)
      smallIcon(b8_gForce,cx,cy,220,0,-1);
 #else
      sprite(b8_gForce,cx-119,cy-119,-1);
 #endif
      double lateral=(load-30)*.0075,longitudinal=(speed-60)*.005;
+#ifdef VST_UI21
+     lateral=lat;longitudinal=lon;
+#endif
      char grav[24];bNum(grav,24,sqrt(lateral*lateral+longitudinal*longitudinal),2);
+#ifdef VST_UI21
+     double len=hypot(lateral,longitudinal),gain=len>1.5?106./len:106./1.5;
+     int mx=cx+(int)lround(lateral*gain),my=cy+(int)lround(longitudinal*gain);
+     for(int dy=-7;dy<=7;dy++)for(int dx=-7;dx<=7;dx++){
+       int d=dx*dx+dy*dy;
+       if(d<49)alpha_px(mx+dx,my+dy,0xff2521,d<36?255:(49-d)*19);
+     }
+     vc(cx,cy+46,grav,1,0xffffff);vc(cx,cy+78,"g",0,0xffffff);
+     vc(cx,355,"Força G",0,0xffffff);return;
+#else
      vc(cx,cy-39,grav,3,0xffffff);vc(cx,cy+24,"g",1,0xffffff);
      int mx=cx+(int)(lateral*170.),my=cy-74+(int)(longitudinal*39.);
      for(int yy=-5;yy<=5;yy++)for(int xx=-5;xx<=5;xx++)if(xx*xx+yy*yy<=25)px(mx+xx,my+yy,0xfe3723);
      vc(cx,cy+120,"Força G",0,0xdde1e7);return;
+#endif
    }
 
  int face=facePQ[n];
  double v=vv[kind],a=(-135.+270.*fmin(1.,v/max[kind]))*3.14159265359/180.;
-#ifdef VST_PQ_DIALS
+#ifdef VST_UI21
+ pqHand21(cx,cy,a);
+#elif defined(VST_PQ_DIALS)
  if(face==2)pqTexture(pqDial,231,cx,cy,0);
  else smallIcon(face==1?b8_redscale:b8_scale,cx,cy,232,0,-1);
  pqTexture(pqHand,254,cx,cy,a);
@@ -304,10 +341,17 @@ static void bDial(int n,int kind){
  B8Sprite icon=kind==1?b8_mini_oil:kind==4?b8_mini_coolant:(B8Sprite){0};
 #ifdef VST_PQ_DIALS
  if(kind==2)icon=b8_mini_engine;
+#ifdef VST_UI21
+ int extra=icon.w?icon.w+5:0;
+ int left=cx-(measure(label,0)+extra)/2;
+ if(icon.w)sprite(icon,left,350,0xffffff);
+ vt(left+extra,355,label,0,0xffffff);
+#else
  int extra=icon.w?32:0;
  int left=cx-(measure(label,0)+extra)/2;
  if(icon.w)smallIcon(icon,left+13,374,27,0,0xffffff);
  vt(left+extra,361,label,0,0xffffff);
+#endif
 #else
  int z=measure(label,1)+(icon.w?44:0)>248?0:1;
  int left=cx-(measure(label,z)+(icon.w?44:0))/2;
@@ -602,16 +646,46 @@ static void drawPanel(void){
  }
  bFooter();
 }
+#ifdef VST_UI21
+// Only the standalone emulator uses the spare buffer to cache the static
+// dial artwork. Preserve the clock, popup, title, and bottom bar separately.
+#ifdef VST_B8_PREVIEW
+#define SPORT_STRIDE (800*3)
+#else
+#define SPORT_STRIDE fix.line_length
+#endif
+static void sportFrame(double now,int first){
+ const size_t start=94*SPORT_STRIDE,length=(393-94)*SPORT_STRIDE;
+ if(first)memcpy(saved+start,fb+start,length);
+ else memcpy(fb+start,saved+start,length);
+ sportSampleAt=now;
+ for(int i=0;i<3;i++)bDial(i,dialset[i]);
+}
+#endif
 static void bDraw(void){
+#ifdef VST_UI21
+ sportBackdrop=bpage==3;
+#endif
  drawPanel();
+#ifdef VST_UI21
+ sportBackdrop=0;
+ if(bpage==3&&art&&fb&&firstUntil<=last)sportFrame(last,1);
+#endif
 #ifdef VST_PQ_DIALS
  if(!art||!fb||firstUntil>last)return;
  if(bpage==18){bBorder(15,7,60,46,0x54555a);bArrow(45,30,-1);}
  if(bpage!=0&&bpage!=9&&bpage!=13&&bpage!=17&&bpage!=34&&bpage!=36&&bpage!=42)
    box(0,393,800,2,accents[bstyle]);
+#ifdef VST_UI21
+ drawVolume21(last);
+#endif
 #endif
 }
 static void bShow(int p){
+#ifdef VST_UI21
+ if(p==3&&p!=bpage)sportSince=last;
+ if(p!=bpage)volumeUntil=0;
+#endif
 #ifdef VST_PQ_DIALS
  if(p!=bpage&&nested(p)&&bpage!=34&&!(nested(bpage)&&parentPanel[bpage]==p))parentPanel[p]=bpage;
 #endif

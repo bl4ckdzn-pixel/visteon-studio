@@ -14,7 +14,7 @@ struct EmulatorView: View {
     @State private var showLightMIB = false
     @State private var ptFailed = false
     @AppStorage("emulator.passatB8") private var preferPassat = (StudioEdition.startsInMIB)
-    private let passatRelative = "variants/5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar"
+    private let passatRelative = "variants/5532-passat-b8-UI21-JETTA-BR10-QEMU-APENAS.tar"
     @State private var showConfig = false
     @State private var vehicleMode = false
     @State private var vehicleLab = VehicleLab()
@@ -42,7 +42,7 @@ struct EmulatorView: View {
         VStack(spacing: 8) {
             Picker("Modo", selection: $interactive) {
                 Text("Jetta UI17 · HTML interativo").tag(true)
-                Text("Jetta UI20 · ARM / QEMU").tag(false)
+                Text("Jetta UI21 · ARM / QEMU").tag(false)
             }.labelsHidden().pickerStyle(.segmented).frame(maxWidth:480).disabled(engine.running)
             if interactive {
                 JettaInteractivePanel(directory: emulatorBase.deletingLastPathComponent().appendingPathComponent("dist"))
@@ -57,7 +57,7 @@ struct EmulatorView: View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "cpu")
-                Text(engine.jetta20 ? "Jetta UI20 · bancada ARM independente" : "Emulador QEMU · firmware da central")
+                Text(engine.jetta21 ? "Jetta UI21 · bancada ARM independente" : "Emulador QEMU · firmware da central")
                     .font(.callout).foregroundStyle(.orange)
                 Spacer()
                 Button { showLightMIB = true } label: {
@@ -73,7 +73,7 @@ struct EmulatorView: View {
             }
 
             HStack(spacing: 10) {
-                preset("Jetta UI20 • ARM", relative: passatRelative)
+                preset("Jetta UI21 • ARM", relative: passatRelative)
                 preset("Original", relative: originalRelative)
                 preset("Executivo B8", relative: executiveRelative)
                 preset("Redesign nativo", relative: redesignRelative)
@@ -316,6 +316,15 @@ struct EmulatorView: View {
                 }
             }
             HStack(spacing: 10) {
+                if engine.jetta21 {
+                    Text("Volume").font(.caption).foregroundStyle(.secondary)
+                    Button { engine.volume(-1) } label: { Image(systemName: "minus") }
+                        .controlSize(.small).help("Diminuir o volume da mídia")
+                    Button("Mudo") { engine.volume(0) }.controlSize(.small).help("Silenciar ou restaurar")
+                    Button { engine.volume(1) } label: { Image(systemName: "plus") }
+                        .controlSize(.small).help("Aumentar o volume da mídia")
+                    Divider().frame(height: 14)
+                }
                 Text("Knob TUNE").font(.caption).foregroundStyle(.secondary)
                 Button { engine.knob(-1) } label: { Image(systemName: "minus") }.controlSize(.small)
                 Button { engine.knob(1) } label: { Image(systemName: "plus") }.controlSize(.small)

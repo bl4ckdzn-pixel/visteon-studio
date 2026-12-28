@@ -113,7 +113,7 @@ final class PassatB8Tests: XCTestCase {
         e.refreshSeconds = 0.55
         e.vipPort = 4478
         e.firmwareTar = ProcessInfo.processInfo.environment["VS_B8_IMAGE"] ?? URL(fileURLWithPath:e.forkDir).deletingLastPathComponent()
-            .appendingPathComponent("variants/5532-passat-b8-UI20-JETTA-BR10-QEMU-APENAS.tar").path
+            .appendingPathComponent("variants/5532-passat-b8-UI21-JETTA-BR10-QEMU-APENAS.tar").path
         // Reproduce a slow launch (e.g. macOS file access dialog) without
         // changing the actual runner or granting any system permissions.
         let originalFork = e.forkDir
@@ -149,7 +149,8 @@ final class PassatB8Tests: XCTestCase {
         let initialDir = try XCTUnwrap(e.logFile).deletingLastPathComponent()
         var dir: URL { e.logFile?.deletingLastPathComponent() ?? initialDir }
         let folder: String
-        if e.jetta20 { folder = "qemu20" }
+        if e.jetta21 { folder = "qemu21" }
+        else if e.jetta20 { folder = "qemu20" }
         else if ui19 { folder = "qemu19" }
         else if ui18 { folder = "qemu18" }
         else if ui17 { folder = "qemu17" }
@@ -203,8 +204,9 @@ final class PassatB8Tests: XCTestCase {
         if e.jetta20 {
             XCTAssertEqual(initialDir,dir)
             let log = String(decoding:try Data(contentsOf:dir.appendingPathComponent("boot.log")), as:UTF8.self)
-            XCTAssertEqual(log.components(separatedBy:"JETTA20: first frame").count,2)
-            XCTAssertTrue(log.contains("JETTA20: touch ready"))
+            let guest = e.jetta21 ? "JETTA21" : "JETTA20"
+            XCTAssertEqual(log.components(separatedBy:guest + ": first frame").count,2)
+            XCTAssertTrue(log.contains(guest + ": touch ready"))
             for name in ["vip.log","arm.log"] {
                 XCTAssertTrue(FileManager.default.fileExists(atPath:dir.appendingPathComponent(name).path))
             }
@@ -213,7 +215,51 @@ final class PassatB8Tests: XCTestCase {
             XCTAssertFalse(log.contains("VPageManager::ShowPage"))
             XCTAssertFalse(log.contains("Segmentation fault"))
             XCTAssertNil(e.currentPage)
-            print("UI20 MENU",Date().timeIntervalSince(e.bootStarted ?? Date()))
+            print(e.jetta21 ? "UI21 MENU" : "UI20 MENU",Date().timeIntervalSince(e.bootStarted ?? Date()))
+            if e.jetta21 && ProcessInfo.processInfo.environment["VS_SPORT21"] == "1" {
+                try await tap(747,450,"page-two",9)
+                try await tap(492,135,"sport",3)
+                func rail(_ name: String, y: Int = 40) throws -> Data {
+                    let data = try Data(contentsOf:out.appendingPathComponent(name + ".ppm"))
+                    let start = "P6\n800 480\n255\n".utf8.count + y*800*3
+                    return data.subdata(in:start..<(start+800*3))
+                }
+                if ProcessInfo.processInfo.environment["VS_SPORT_CLIP"] == "1" {
+                    try await recordSportFrames(dir: dir, out: out)
+                }
+                let theme = Array(try rail("sport",y:393).prefix(3))
+                XCTAssertNotEqual(theme,[88,88,88])
+                for (step,name,level) in [(1,"vol-up",70),(-1,"vol-down",65),(0,"vol-mute",0),(0,"vol-back",65)] {
+                    e.volume(step)
+                    let frame = try await settledVolumeFrame(in:dir,level:level,theme:theme)
+                    try frame.write(to:out.appendingPathComponent(name + ".ppm"),options:.atomic)
+                    XCTAssertEqual(e.b8Page,3)
+                    XCTAssertEqual(try rail(name,y:65),try rail("sport",y:65),"Title must be visible")
+                    let row = try rail(name)
+                    // The two end masks have partially transparent pixels.
+                    for x in 2..<798 where abs(x - level*8) > 3 {
+                        let expected: [UInt8] = x < level*8 ? theme : [88,88,88]
+                        XCTAssertEqual(Array(row[(x*3)..<(x*3+3)]),expected,"\(name) x=\(x)")
+                    }
+                    XCTAssertNotEqual(Array(row.prefix(3)),[0,0,0])
+                    XCTAssertNotEqual(Array(row.suffix(3)),[0,0,0])
+                }
+                try await Task.sleep(nanoseconds:3_200_000_000)
+                try await wait("vol-dismiss",page:3)
+                XCTAssertEqual(try rail("vol-dismiss").prefix(310*3), try rail("sport").prefix(310*3))
+                let events = String(decoding:try Data(contentsOf:dir.appendingPathComponent("boot.log")),as:UTF8.self)
+                let levels = events.components(separatedBy:"VST-B8: MIX ").dropFirst().compactMap {
+                    Int($0.prefix(while: { $0.isNumber }))
+                }
+                XCTAssertEqual(Array(levels.suffix(4)),[70,65,0,65])
+                try await tap(660,223,"sport-choice",37)
+                try await tap(660,223,"sport-face",3)
+                try await tap(765,334,"sport-next",3)
+                try await tap(765,111,"sport-prev",3)
+                try await tap(755,70,"sport-timer",15)
+                try await tap(755,70,"sport-return",3)
+                return
+            }
             if ProcessInfo.processInfo.environment["VS_BOOT_ONLY"] == "1" {
                 try await tap(747,450,"boot-second",9)
                 try await tap(300,310,"boot-maintenance",23)

@@ -15,15 +15,23 @@ final class JettaPlayback {
     private(set) var playing = false
     private var generation = 0
     private var offset: AVAudioFramePosition = 0
+    // Snapshot the file frame before pausing. AVAudioPlayerNode can return
+    // nil for playerTime while paused and during the first render after resume.
+    private var heldFrame: AVAudioFramePosition = 0
     private var mode = 0
     private var choosing = false
     private(set) var message = ""
     var track: String? { files.indices.contains(index) ? files[index].deletingPathExtension().lastPathComponent : nil }
     var duration: Double { guard let file else { return 0 }; return Double(file.length)/file.processingFormat.sampleRate }
+    private var currentFrame: AVAudioFramePosition {
+        guard let file else { return 0 }
+        guard playing, let render = player.lastRenderTime,
+              let elapsed = player.playerTime(forNodeTime: render)?.sampleTime else { return heldFrame }
+        return min(file.length, max(heldFrame, offset + elapsed))
+    }
     var position: Double {
         guard let file else { return 0 }
-        let elapsed = player.lastRenderTime.flatMap { player.playerTime(forNodeTime:$0) }?.sampleTime ?? 0
-        return min(duration,Double(offset+elapsed)/file.processingFormat.sampleRate)
+        return Double(currentFrame) / file.processingFormat.sampleRate
     }
 
     init() {
@@ -51,6 +59,8 @@ final class JettaPlayback {
         player.stop()
         engine.stop()
         playing = false
+        heldFrame = 0
+        offset = 0
         file = nil
         files = []
         message = ""
@@ -68,9 +78,13 @@ final class JettaPlayback {
             guard let self else { return }
             self.choosing = false
             guard token == self.generation, result == .OK, !panel.urls.isEmpty else { return }
-            self.files = panel.urls
-            self.select(0)
+            self.openLocalFiles(panel.urls)
         }
+    }
+    func openLocalFiles(_ urls: [URL]) {
+        guard !urls.isEmpty, urls.allSatisfy({ $0.isFileURL }) else { return }
+        files = urls
+        select(0)
     }
     func select(_ n: Int) {
         guard files.indices.contains(n) else { return }
@@ -78,6 +92,8 @@ final class JettaPlayback {
         player.stop()
         engine.stop()
         playing = false
+        heldFrame = 0
+        offset = 0
         file = nil
         index = n
         do {
@@ -100,6 +116,7 @@ final class JettaPlayback {
         let token = generation
         player.stop()
         offset = min(max(0,frame),file.length-1)
+        heldFrame = offset
         player.scheduleSegment(file, startingFrame:offset,frameCount:AVAudioFrameCount(file.length-offset),
                                at:nil,completionCallbackType:.dataPlayedBack) { [weak self] _ in
             Task { @MainActor in
@@ -116,8 +133,16 @@ final class JettaPlayback {
         guard let file, !files.isEmpty else { if ["previous","play","next"].contains(action) { choose() }; return }
         switch action {
         case "play":
-            if playing { player.pause() } else { player.play() }
-            playing.toggle()
+            if playing {
+                heldFrame = currentFrame
+                player.pause()
+                playing = false
+            } else {
+                // Resume the scheduled segment. Its sample clock already
+                // includes the time played before pause, so keep offset intact.
+                player.play()
+                playing = true
+            }
         case "seek": schedule(file.length * Int64(min(1000,max(value,0)))/1000,play:playing)
         case "restart": schedule(0,play:true)
         case "previous", "next":

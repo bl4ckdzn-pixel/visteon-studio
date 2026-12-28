@@ -120,5 +120,47 @@ int main(void){
    menuTone=i;bShow(4);
    assert(get(334,110)==0xe0e2e6&&get(374,190)==0xb2b6bd);
  }
- free(art);puts("UI20_OK");return 0;
+#ifdef VST_UI21
+ // Synthetic opaque masks for sanitizer coverage. QEMU tests load the
+ // original local assets and check their real colors and edge coverage.
+ memset(volumeArt,255,2*V21_RAIL);
+ for(int t=-2;t<24;t++){
+   menuTone=t;bShow(3);
+   audioLevel=100;volumeUntil=9;drawVolume21(5);
+   assert(get(0,40)==accents[bstyle]&&get(799,40)==accents[bstyle]);
+   audioLevel=50;drawVolume21(5);
+   assert(get(399,40)==accents[bstyle]&&get(400,40)==0xffffff);
+   audioLevel=0;drawVolume21(5);assert(get(0,40)==0xffffff);
+   for(int n=1;n<=8;n++)volumeRail(1,n,40);
+   volumeUntil=0;
+ }
+ bShow(3);audioLevel=65;last=12;
+ bTouch(713,2);assert(audioLevel==70&&bpage==3);
+ assert(fabs(volumeNow(last+.08)-67.5)<.01);
+ last+=.23;bTouch(652,2);assert(audioLevel==65);
+ last+=.2;bTouch(700,2);assert(audioLevel==0);
+ last+=.2;bTouch(700,2);assert(audioLevel==65);
+ last+=.2;bTouch(300,30);assert(!volumeUntil&&bpage==3);
+ audioLevel=100;bTouch(713,2);assert(audioLevel==100);
+ audioLevel=0;bTouch(652,2);assert(audioLevel==0);
+ last+=3;bDraw();assert(last>volumeUntil);
+ bDraw();
+ const int speedBefore=speed, loadBefore=load;
+ for(int step=0;step<200;step++){
+   double values[10],lat,lon;
+   sportValues(step*.1,values,&lat,&lon);
+   assert(values[1]>=92&&values[1]<=100&&values[0]>=0&&values[0]<=2.5);
+   assert(values[2]>0&&values[2]<=200&&values[8]<=100);
+   sportFrame(last+step*.1,0);
+ }
+ assert(speed==speedBefore&&load==loadBefore);
+ for(int angle=0;angle<360;angle+=3)pqHand21(138,222,angle*3.14159265/180.);
+ int previous=dialset[2];bTouch(765,334);assert(bpage==3&&previous!=dialset[2]);
+ bShow(U_SLEEP);bTouch(713,2);assert(!audioLevel&&!volumeUntil);
+ bShow(U_PARK);bTouch(713,2);assert(!audioLevel&&!volumeUntil);
+ puts("UI21_OK");
+#else
+ puts("UI20_OK");
+#endif
+ free(art);return 0;
 }

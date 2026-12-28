@@ -159,6 +159,9 @@ static void trip16(void){
 }
 static void sleep16(void);
 #include "HTMLControls.h"
+#ifdef VST_UI21
+#include "Volume21.h"
+#endif
 // DOM metric order differs from the native telemetry indexes.
 static const int metric17[]={1,0,2,4,3,5,7,8,9,6};
 static int selectionOrigin=1;
@@ -333,11 +336,21 @@ static int uiTouch(int x,int y){
  int row=y>=104&&y<393?(y-104)/58:-1;
  if(y<5){
    // QEMU host keys. Ordinary touches are clamped below this strip.
+#ifdef VST_UI21
+   if(x>=640&&x<720&&(x<664||x>=692)){
+     volumeKey(x<664?-5:x>=707?5:0);
+     drawVolume21(last);
+     return 1;
+   }
+#endif
    int k=x/80;int dest[]={19,U_MEDIA,U_PHONE,U_APP,22,0,U_AUDIO,U_SLEEP,0,0};
    if(k==7)sleep16();
    else{if(k==4)settingsOffset=0;if(k==8){jLang=0;fprintf(stderr,"VST-B8: LANG 0\n");}bShow(dest[k]);}
    return 1;
  }
+#ifdef VST_UI21
+ if(last<volumeUntil&&y<volumeHeight()){volumeUntil=0;bShow(bpage);return 1;}
+#endif
  if(bpage==U_SLEEP){sleep16();return 1;}
  if(htmlTouch(x,y))return 1;
  developerTaps=0;
@@ -409,7 +422,11 @@ static int uiTouch(int x,int y){
  }
  if(bpage==3&&y>=90&&y<393){
    slot16=x/267;
+#ifdef VST_UI21
+   if(y>=125&&y<355&&!(y>=308&&x>138+262*slot16+75))bShow(U_FACES);
+#else
    if(y>=125&&y<355)bShow(U_FACES);
+#endif
    else{int n=dialset[slot16];do{n=(n+(y<125?9:1))%10;}while(n==dialset[0]||n==dialset[1]||n==dialset[2]);setReading(slot16,n);bShow(3);}
    return 1;
  }

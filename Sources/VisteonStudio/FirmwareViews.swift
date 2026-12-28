@@ -402,7 +402,7 @@ struct FindingsView: View {
         .init(id: "Consumo médio", verdict: "Condicional", color: .orange, text: "Os quadros do computador de bordo seguem o mesmo caminho do óleo, com as mesmas dúvidas."),
         .init(id: "Velocidade, rotação e temperatura externa", verdict: "Viável", color: .green, text: "Já chegam ao programa de interface nas versões PQ documentadas."),
         .init(id: "CarPlay sem fio nativo", verdict: "Sem evidência", color: .red, text: "Nenhuma fonte analisada mostra um rádio Wi-Fi na placa, e o sistema documentado usa CarPlay por USB. O caminho realista é um adaptador externo na porta USB."),
-        .init(id: "Compatibilidade da 5516 com o hardware 557", verdict: "Não confirmada", color: .secondary, text: "A referência cobre a 5515 com hardware 555. A semelhança é provável, mas só o firmware da sua central pode confirmar."),
+        .init(id: "Software da central e backup", verdict: "5516 no Jetta", color: .secondary, text: "O proprietário confirmou a 5516 instalada e a 5532 como backup de referência. A UI21 é exclusiva do QEMU. A restauração completa e a instalação na central ainda precisam de validação."),
     ]
     var body: some View {
         Page {

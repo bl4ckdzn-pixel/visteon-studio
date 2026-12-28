@@ -137,6 +137,9 @@ def handle(line):
             r = qmp_cmd("screendump", {"filename": parts[1]})
             return "OK" if "return" in r else "ERR " + json.dumps(r.get("error", {}))
         if op == "tap":
+            # These UI21-only soft keys must release before the end of the
+            # level animation so the same serial bridge can sample live frames.
+            volume_key = parts[2] == "2" and parts[1] in ("652", "700", "713")
             ax, ay = abs_xy(parts[1], parts[2])
             # Report QMP failures. Always send the release, even on timeout,
             # because the guest may already have consumed the press.
@@ -150,10 +153,10 @@ def handle(line):
                     {"type":"abs","data":{"axis":"y","value":ay}},
                     {"type":"btn","data":{"down":True,"button":"left"}}
                 ])
-                time.sleep(0.21)
+                time.sleep(0.036 if volume_key else 0.21)
             finally:
                 touch_event([{"type":"btn","data":{"down":False,"button":"left"}}])
-            time.sleep(0.055)
+            time.sleep(0.014 if volume_key else 0.055)
             return "OK"
         if op == "btn":
             vip_send([f"BTN {parts[1]} 1", f"BTN {parts[1]} 0"])

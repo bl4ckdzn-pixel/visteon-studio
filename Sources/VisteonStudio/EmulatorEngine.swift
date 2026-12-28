@@ -153,7 +153,8 @@ final class EmulatorEngine {
     var devicePage: DevicePage?
     // Volatile and opt-in. The simulated values only go to the QEMU test guest.
     var demoTires = false
-    var jetta20: Bool { firmwareTar.hasSuffix("UI20-JETTA-BR10-QEMU-APENAS.tar") }
+    var jetta21: Bool { firmwareTar.hasSuffix("UI21-JETTA-BR10-QEMU-APENAS.tar") }
+    var jetta20: Bool { jetta21 || firmwareTar.hasSuffix("UI20-JETTA-BR10-QEMU-APENAS.tar") }
     var jetta19: Bool { jetta20 || firmwareTar.hasSuffix("UI19-JETTA-BR10-QEMU-APENAS.tar") }
     var delayedAtlas: Bool { jetta19 || firmwareTar.hasSuffix("UI18-JETTA-BR10-QEMU-APENAS.tar") || firmwareTar.hasSuffix("UI17-JETTA-BR10-QEMU-APENAS.tar") }
     var jetta16: Bool { delayedAtlas || firmwareTar.hasSuffix("UI16-JETTA-BR10-QEMU-APENAS.tar") }
@@ -465,7 +466,10 @@ final class EmulatorEngine {
                 if Task.isCancelled { break }
                 // Avoid unnecessary frame transfers until the 5532 HMI is ready.
                 let s = !self.guestUIVisible && self.currentPage == nil ? max(1.25,self.refreshSeconds) : self.refreshSeconds
-                try? await Task.sleep(nanoseconds: UInt64(max(0.3, s) * 1_000_000_000))
+                // Sample only the visible ARM instruments at high frequency.
+                // The guest generates the values, pointers and dial artwork.
+                let interval = self.jetta21 && self.b8Page == 3 ? 0.032 : max(0.3, s)
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
             }
         }
     }
@@ -520,7 +524,7 @@ final class EmulatorEngine {
             frame = img
             if !guestUIVisible && (!jetta20 || vehiclePanelOpen) && Self.hasLitPixels(raw) { guestUIVisible = true }
             if jetta20, !guestUIVisible, let start = bootStarted, Date().timeIntervalSince(start) > 90 {
-                bootStage = "Sem imagem da UI20. Confira os eventos JETTA20 em Ver log."
+                bootStage = "Sem imagem da bancada ARM. Confira a inicialização em Ver log."
             }
             if !jetta20, !guestUIVisible, b8MenuPending, !vehiclePanelOpen,
                firmwareTar.hasSuffix("-BR10-QEMU-APENAS.tar"), let start = bootStarted {
@@ -646,7 +650,7 @@ final class EmulatorEngine {
             if text.contains("VST-B8: READY") { seenReady = true }
             if !guestUIVisible {
                 if text.contains("Starting headless") { bootStage = "Inicializando o QEMU…" }
-                if text.contains("JETTA20: starting display") { bootStage = "Preparando o visor ARM…" }
+                if text.contains("JETTA21: starting display") || text.contains("JETTA20: starting display") { bootStage = "Preparando o visor ARM…" }
                 if text.contains("Linux version") { bootStage = "Carregando o sistema da central…" }
                 if text.contains("HMI main start") { bootStage = "Iniciando a interface da central…" }
                 if text.contains("VPageManager::ShowPage") { bootStage = "Aguardando a primeira imagem…" }
@@ -734,14 +738,26 @@ final class EmulatorEngine {
 
     /// Report delivery errors instead of silently losing touch or faceplate input.
     private var tapSerial = 0
-    private func forwardInput(_ command: String) {
+    private func forwardInput(_ command: String, animateVolume: Bool = false) {
         tapSerial &+= 1
+        let serial = tapSerial
         guard running, let active = bridge else { return }
         Task { [weak self] in
             let response = await active.command(command)
             guard let self, self.running, self.bridge === active else { return }
-            if self.jetta20 && response == "OK" { await self.refresh() }
             self.inputWarning = response == "OK" ? nil : "Controle: \(response ?? "ponte desconectada")"
+            guard self.jetta20, response == "OK" else { return }
+            // Keep the normal sampling interval on idle pages. During a knob
+            // turn, sample the ARM framebuffer through the end of its motion.
+            let deadline = ProcessInfo.processInfo.systemUptime + 0.23
+            await self.refresh()
+            if animateVolume {
+                while ProcessInfo.processInfo.systemUptime < deadline {
+                    try? await Task.sleep(nanoseconds: 17_000_000)
+                    guard self.running, self.bridge === active, self.tapSerial == serial else { return }
+                    await self.refresh()
+                }
+            }
         }
     }
 
@@ -787,6 +803,14 @@ final class EmulatorEngine {
         guard Self.buttons.contains(name) else { return }
         if br10 && name != "RADIO" && guestUIVisible { b8MenuPending = false }
         forwardInput("btn \(name)")
+    }
+
+    // Reserved virtual keys are interpreted by the UI21 ARM guest.
+    // The guest sends the same MIX event as the on-screen volume slider.
+    func volume(_ direction: Int) {
+        guard jetta21, guestUIVisible, vehiclePanelOpen, welcome == nil else { return }
+        let key = direction < 0 ? 652 : direction > 0 ? 713 : 700
+        forwardInput("tap \(key) 2", animateVolume: true)
     }
 
     /// Rotate the TUNE knob (+clockwise / −counter-clockwise) over the VIP port.
@@ -870,20 +894,15 @@ final class EmulatorEngine {
         guard (1...8192).contains(w), (1...8192).contains(h) else { return nil }
         let need = w * h * 3
         guard data.count - i >= need else { return nil }
-        var rgba = [UInt8](repeating: 255, count: w * h * 4)
-        data.withUnsafeBytes { raw in
-            let src = raw.baseAddress!.advanced(by: i).assumingMemoryBound(to: UInt8.self)
-            for px in 0..<(w * h) {
-                rgba[px*4+0] = src[px*3+0]
-                rgba[px*4+1] = src[px*3+1]
-                rgba[px*4+2] = src[px*3+2]
-            }
-        }
-        let cs = CGColorSpaceCreateDeviceRGB()
-        let info = CGImageAlphaInfo.noneSkipLast.rawValue
-        guard let ctx = CGContext(data: &rgba, width: w, height: h, bitsPerComponent: 8,
-                                  bytesPerRow: w*4, space: cs, bitmapInfo: info) else { return nil }
-        return ctx.makeImage()
+        // QMP already supplies tightly packed 24-bit RGB in display order.
+        // Let Core Graphics retain these bytes instead of running a per-pixel
+        // Swift expansion to RGBA on the main actor for every live frame.
+        let bytes = data.subdata(in: i..<(i + need))
+        guard let provider = CGDataProvider(data: bytes as CFData) else { return nil }
+        return CGImage(width:w, height:h, bitsPerComponent:8, bitsPerPixel:24,
+                       bytesPerRow:w*3, space:CGColorSpaceCreateDeviceRGB(),
+                       bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.none.rawValue),
+                       provider:provider, decode:nil, shouldInterpolate:true, intent:.defaultIntent)
     }
 
     #if canImport(AppKit)

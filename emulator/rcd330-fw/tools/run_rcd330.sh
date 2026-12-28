@@ -486,18 +486,18 @@ KERNEL_APPEND="console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
 # Only the isolated MIB2 test guest reads this bounded display preference.
 if [[ ( "$FW_SRC" == *-BR[6789]-QEMU-APENAS.tar || "$FW_SRC" == *-BR10-QEMU-APENAS.tar ) && "${VST_VISUAL:-}" =~ ^[0-9][01][0-9][0-6][01][0-2]$ ]]; then
     KERNEL_APPEND="$KERNEL_APPEND vst.mib=$VST_VISUAL"
-    if [[ ( "$FW_SRC" == *UI19-JETTA-BR10-QEMU-APENAS.tar || "$FW_SRC" == *UI20-JETTA-BR10-QEMU-APENAS.tar ) && "${VST_THEME:-}" =~ ^(-[12]|[0-9]|1[0-9]|2[0-3])$ ]]; then
+    if [[ ( "$FW_SRC" == *UI19-JETTA-BR10-QEMU-APENAS.tar || "$FW_SRC" == *UI2[01]-JETTA-BR10-QEMU-APENAS.tar ) && "${VST_THEME:-}" =~ ^(-[12]|[0-9]|1[0-9]|2[0-3])$ ]]; then
         KERNEL_APPEND="$KERNEL_APPEND vst.theme=$VST_THEME"
     fi
-    if [[ ( "$FW_SRC" == *UI16-JETTA-BR10-QEMU-APENAS.tar || "$FW_SRC" == *UI20-JETTA-BR10-QEMU-APENAS.tar ) && "${VST_UNITS:-}" =~ ^[0-7]$ ]]; then
-        if [[ "$FW_SRC" == *UI20-JETTA-BR10-QEMU-APENAS.tar && "${VS_B8:-}" == 1 ]]; then
+    if [[ ( "$FW_SRC" == *UI16-JETTA-BR10-QEMU-APENAS.tar || "$FW_SRC" == *UI2[01]-JETTA-BR10-QEMU-APENAS.tar ) && "${VST_UNITS:-}" =~ ^[0-7]$ ]]; then
+        if [[ "$FW_SRC" == *UI2[01]-JETTA-BR10-QEMU-APENAS.tar && "${VS_B8:-}" == 1 ]]; then
             DISPLAY_SECONDS=50760
         else
             DISPLAY_SECONDS=$((10#$(date +%H)*3600+10#$(date +%M)*60+10#$(date +%S)))
         fi
         KERNEL_APPEND="$KERNEL_APPEND vst.units=$VST_UNITS vst.clock=$DISPLAY_SECONDS"
     fi
-    if [[ "$FW_SRC" == *UI20-JETTA-BR10-QEMU-APENAS.tar && "${VST_TIRE_PSI:-}" =~ ^[0-9]{1,2}(,[0-9]{1,2}){3}$ ]]; then
+    if [[ "$FW_SRC" == *UI2[01]-JETTA-BR10-QEMU-APENAS.tar && "${VST_TIRE_PSI:-}" =~ ^[0-9]{1,2}(,[0-9]{1,2}){3}$ ]]; then
         KERNEL_APPEND="$KERNEL_APPEND vst.psi=$VST_TIRE_PSI"
     fi
     if [[ "$FW_SRC" == *-BR10-QEMU-APENAS.tar && "${VST_LANG:-}" =~ ^[012]$ ]]; then
@@ -690,7 +690,7 @@ UI20_LOG_DIR=""
 if [[ "$HEADLESS" -eq 1 ]]; then
     echo "Starting headless dual-QEMU RCD 330 ($FW_ID + RH850 VIP $(basename "$VIP_IMAGE"), bridge ${VIP_BRIDGE_SOCK})..."
     trap cleanup EXIT INT TERM
-    if [[ "$FW_SRC" == *-UI20-JETTA-BR10-QEMU-APENAS.tar && "$QMP_SOCK" == /tmp/vs-emu-*/qmp.sock ]]; then
+    if [[ "$FW_SRC" == *-UI2[01]-JETTA-BR10-QEMU-APENAS.tar && "$QMP_SOCK" == /tmp/vs-emu-*/qmp.sock ]]; then
         UI20_LOG_DIR="${QMP_SOCK%/*}"
         "${QEMU_CMD[@]}" <&0 2>"$UI20_LOG_DIR/arm.log" &
     else
