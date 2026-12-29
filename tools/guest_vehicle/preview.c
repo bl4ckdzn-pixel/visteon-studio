@@ -26,6 +26,7 @@ static uint32_t get(int x,int y) {
 static void box(int x,int y,int w,int h,uint32_t c){for(int i=y;i<y+h;i++)for(int j=x;j<x+w;j++)px(j,i,c);}
 #include "style_render.h"
 #include "vehicle_pro.h"
+#ifndef VST_IN_PROCESS23
 int main(int argc,char **argv) {
  assert(argc==3);
  FILE *f=fopen(argv[1],"rb"); assert(f&&fread(font,1,sizeof(font),f)==sizeof(font)); fclose(f);
@@ -36,3 +37,4 @@ int main(int argc,char **argv) {
  for(int t=0;t<4;t++)for(int p=0;p<3;p++)for(int n=0;n<=1;n++){profile=p;tab=t;load=n*100;speed=n*160;draw_pro();}
  return 0;
 }
+#endif

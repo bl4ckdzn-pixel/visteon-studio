@@ -2,6 +2,14 @@
 
 No Visteon Studio MIB2, abra **Emulador → MIB2.5 Discover Pro · ARM / QEMU → Discover Pro • UI23.1 → Iniciar**. Pare a sessão em andamento antes de trocar a variante. A imagem UI23 usa os recursos da bancada local 5532 e serve exclusivamente para simulação em 800 × 480. A prévia HTML anterior e a opção Original continuam disponíveis separadamente.
 
+A variante **UI23 + 5532** usa os [serviços originais em QEMU](TELEMETRIA-5532.md). Depois que o rádio FM abrir e os dados da ré estiverem disponíveis, use MENU ou HOME. O botão **Engatar ré** aciona o controle virtual de marcha. A tela de câmera é a do programa VW e a área do vídeo fica preta sem captura. **Desengatar ré** devolve a exibição ao rádio. O visor volta ao programa VW se faltar comunicação.
+
+## Central do Jetta
+
+O proprietário confirmou o **SW 5532** instalado na Visteon. O número da versão, por si só, não identifica a variante do barramento CAN. O perfil da bancada usa HS e o pacote local de referência indica LS. Falta conferir essa informação na unidade física.
+
+O TAR **5532 LS** preserva a interface original `opt/hmi`. A imagem **UI23.1** do QEMU inicia diretamente o programa de teste `opt/vstudio/jetta23` e não contém `config.txt` nem os scripts de atualização. A UI23.1 ainda não tem instalador para a central. [Histórico e identificação dos arquivos](HISTORICO-MIB2.md).
+
 ## Conferência visual
 
 - Em **MENU → segunda página → Imagens**, confira as quatro vistas do Jetta, a rotação, o ajuste de tamanho e a apresentação. A ilustração do Golf no [guia Discover Pro, página 167](https://volkswagen-forest.jp/wp-content/themes/www.volkswagen-forest.jp.v.1.4/assets/pdf/9inch.pdf#page=169) corresponde ao visualizador.
@@ -42,7 +50,7 @@ Cada arquivo inclui o renderizador em WebAssembly e os recursos necessários par
 
 ## Validação local
 
-A pasta privada `emulator/b8-lab/ui23` contém o atlas, o arquivo da fonte e as tabelas da bancada. O script aceita outro caminho em `VST_UI23_LAB`. A montagem também usa os PNGs locais de `emulator/mib-reference/skin1-images-reference-png` e o backup 5532 verificado. A opção `--check` executa a verificação do renderizador sem substituir o TAR. A compilação ARM requer o Zig e a base `5532-redesign-QEMU-APENAS.tar`. Sem argumentos, o script preserva qualquer variante UI23 já existente.
+A pasta privada `emulator/b8-lab/ui23` contém o atlas, o arquivo da fonte e as tabelas da bancada. O script aceita outro caminho em `VST_UI23_LAB`. A montagem também usa os PNGs locais de `emulator/mib-reference/skin1-images-reference-png` e o pacote de referência 5532 LS. A opção `--check` executa a verificação do renderizador sem substituir o TAR. A compilação ARM requer o Zig e a base `5532-redesign-QEMU-APENAS.tar`. Sem argumentos, o script preserva qualquer variante UI23 já existente.
 
 ```sh
 tools/b8/build_ui23.sh --check

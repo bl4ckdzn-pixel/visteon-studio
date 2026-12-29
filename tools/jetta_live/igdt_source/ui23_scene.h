@@ -1,0 +1,45 @@
+#ifndef JETTA_UI23_SCENE_H
+#define JETTA_UI23_SCENE_H
+
+#include "igdt23.h"
+#include "ui23_sample.h"
+
+// The integrator must supply these from the display owner, in-process.
+// They run under the existing IGDT lock and must not acquire page locks.
+// The grant must be revoked independently of the refresh task on loss
+// of authorization, screen sleep, priority overlays or touch ownership.
+// No grant can be inferred from a window ID, reports or time since boot.
+struct Ui23Owner {
+    void* ctx;
+    uint64_t (*milliseconds)(void*);
+    uint64_t (*jointGrant)(void*);
+    // Under the owner's focus lock, recheck the epoch and expiry, arm its
+    // independent timeout, then call the supplied swap synchronously once.
+    bool (*commit)(void*,uint64_t,uint64_t,bool (*swap)());
+    void (*retire)(void*,uint64_t);
+    ui23_request navigate;
+    // Permission to attach the host's callbacks, not a grant to present.
+    bool (*canAttach)();
+    // Optional notification for an explicit host lock observed at repaint.
+    // The wrapper already holds the IGDT lock, even on a native page.
+    void (*hostLocked)();
+};
+const Ui23Owner& Ui23OriginalOwner();
+
+// All calls serialized by the IGDT runtime lock. Only Input and Invalidate
+// may run outside the GL thread. The runtime and tables outlive the scene.
+bool Ui23SceneOpen(const Ui23Owner&,const IgdtSkinTables&,IgdtRuntime&);
+bool Ui23ScenePrepared();
+void Ui23SceneClose();
+bool Ui23SceneFrame(bool originalContact);
+bool Ui23RecentVehicle(uint64_t now);
+bool Ui23SceneInput(const IgdtTouchEvent&, uint64_t sampledMs);
+bool Ui23DiscardQueuedInput(const IgdtTouchEvent&, const Ui23InputStamp&, IgdtTouchState&);
+void Ui23CancelOriginalLift(IgdtTouchState&);
+void Ui23SceneInvalidate();
+
+// Called only inside the corresponding layer pass.
+bool Ui23DrawAssignedPage();
+bool Ui23DrawPageTexture(unsigned texture);
+bool Ui23SwapChecked();
+#endif

@@ -25,6 +25,11 @@ VIP_PORT = int(VIP_PORT)
 
 _qmp = None  # (sock, file)
 _vip = None
+_panel = None
+if os.environ.get("VS_EMU_PANEL23") == "1":
+    from jetta_live.display23 import VMFDisplay
+    directory = os.path.dirname(QMP_PATH)
+    _panel = VMFDisplay(os.path.join(directory, "vmf.sock"), directory)
 QMP_TIMEOUT = max(0.1, min(10.0, float(os.environ.get("VS_EMU_QMP_TIMEOUT", "2.0"))))
 
 
@@ -158,6 +163,29 @@ def handle(line):
                 touch_event([{"type":"btn","data":{"down":False,"button":"left"}}])
             time.sleep(0.014 if volume_key else 0.055)
             return "OK"
+        if _panel is not None or os.environ.get("VS_EMU_PANEL23") == "guest":
+            if op == "panel23" and _panel is not None:
+                return "TICKET " + str(_panel.request(" ".join(parts[1:])))
+            if op == "ops23" and os.environ.get("VS_EMU_PANEL23") == "guest" and parts[1:] in (["0"], ["1"], ["2"]):
+                # Local virtual VIP only. Four raw samples are mirrored by QEMU.
+                vip_send([{"0": "OPS 255 255 255 255", "1": "OPS 40 30 30 40",
+                           "2": "OPS 10 10 10 10"}[parts[1]]])
+                return "OK"
+            if op == "parkreverse23" and os.environ.get("VS_EMU_PANEL23") == "guest" and parts[1:] in (["0"], ["1"]):
+                vip_send(["REV 1", "OPS 40 30 30 40"] if parts[1] == "1" else
+                         ["REV 0", "OPS 255 255 255 255"])
+                return "OK"
+            if op == "reverse23" and parts[1:] in (["0"], ["1"]):
+                vip_send(["REV " + parts[1]])
+                return "OK"
+            if op == "volume23" and parts[1:] in (["-1"], ["1"]):
+                # In the tested VW PQ 5532 fixture the positive raw detent
+                # decreases volume. Keep the public control in UI direction.
+                vip_send(["ENC VOL " + ("-1" if parts[1] == "1" else "1")])
+                return "OK"
+            if op == "mute23" and len(parts) == 1:
+                vip_send(["SWC MUTE"])
+                return "OK"
         if op == "btn":
             vip_send([f"BTN {parts[1]} 1", f"BTN {parts[1]} 0"])
             return "OK"
@@ -193,4 +221,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    finally:
+        if _panel is not None:
+            _panel.close()

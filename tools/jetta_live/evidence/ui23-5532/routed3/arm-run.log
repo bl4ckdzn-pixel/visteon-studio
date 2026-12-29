@@ -1,0 +1,34 @@
+OK: BAP parking veto covers both four-sensor banks and popup transitions
+[UI23] input ready
+[UI23] page prepared
+[UI23] input lost
+OK: launch waited for the configured device, Qt route and running touch reader
+[UI23] input ready
+OK: persisted clear status did not open UI23 before startup and window removal
+OK: stale HMI run flag and standby during startup preserved the pending request
+[UI23] first presentation with input
+OK: source owner required confirmed unlock, clear telemetry, focus and explicit page assignment
+[UI23] input lost
+[UI23] input ready
+OK: reader failure retired the display and touch target until a fresh poll
+OK: protected window requests wait for matching removals and fresh polls
+OK: touch and lock suspension renewed the same page only after both permissions returned
+OK: lock veto restored the source page without waiting for the display timer
+OK: OPS before first base, queued taps, held lifts and other window captures
+OK: 5532 LS OPS touch map, both transitions and first subsequent tap
+[UI23] input ready
+[UI23] page prepared
+OK: four passive LS layers isolate the covered page
+OK: initial screen f9, timer, page lifecycle, OPS interruption and first tap
+[UI23] input ready
+[UI23] page prepared
+OK: initial screen 52, timer, page lifecycle, OPS interruption and first tap
+[UI23] input ready
+[UI23] page prepared
+OK: four passive LS layers isolate the covered page
+OK: initial screen 0a, timer, page lifecycle, OPS interruption and first tap
+[UI23] input ready
+[UI23] page prepared
+[UI23] first presentation with input
+OK: initial screen direct, radio already clear, no keypad or parking overlay
+PASS IGDT ARM

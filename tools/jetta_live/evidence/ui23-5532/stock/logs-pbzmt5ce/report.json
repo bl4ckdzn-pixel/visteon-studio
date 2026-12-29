@@ -1,0 +1,39 @@
+{
+  "profile": "6RF035187C 5532 LS PQ 8K RVC=0",
+  "scope": "QEMU startup only",
+  "application": "original LS",
+  "graphics": "explicit QEMU GL shim",
+  "sha256": {
+    "opt/hmi": "44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2",
+    "usr/lib/libEGL.so.1": "234648bed6d8e000aaad410741c2e586b845e600447d88f49ab02bc6d99ea39c"
+  },
+  "spi_start": true,
+  "buffered": true,
+  "ops_reply": "OK OPS_CFG",
+  "sensors": [
+    4,
+    4,
+    0,
+    0
+  ],
+  "first": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a"
+  },
+  "settled": {
+    "nonblank": true,
+    "sha256": "6acf104561ed9a503d6c49a2e6c867df1ad62043ea60f0cbd7ecd9fa3a1fa769",
+    "matches_stock": true
+  },
+  "late": {
+    "nonblank": true,
+    "sha256": "6acf104561ed9a503d6c49a2e6c867df1ad62043ea60f0cbd7ecd9fa3a1fa769",
+    "matches_stock": true
+  },
+  "main": true,
+  "wake": true,
+  "errors": [
+    "(media:708): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed"
+  ],
+  "failure": "Runtime errors. Inspect arm.log and vip.log."
+}

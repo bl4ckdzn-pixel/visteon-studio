@@ -1,0 +1,52 @@
+Jetta TSI • 6RF035187C • 5532 PQ ROW LS
+VERIFICAÇÃO EM BANCADA • SEM ATUALIZAÇÃO DE FIRMWARE
+
+Na execução combinada, o teste ARM e o do ParkPilot terminaram. A partida seguinte da 5532 para o clima não alcançou a confirmação do aplicativo em 120 s. A repetição isolada com a mesma biblioteca recompilada e um disco temporário novo completou o ensaio e confirmou a ausência de eventos de climatização nos dois canais observados. A partida que falhou não entra na contagem de quadros reproduzidos.
+
+O leitor direto reconheceu a mudança de A/C e as duas de ventilação no registro de um Passat B7. Os níveis ativos dos bancos e os desembaçadores foram testados com dados sintéticos. O código de teste não concede acesso ao visor da central no carro.
+
+Resultados de tela e estacionamento (trechos do registro)
+
+Overlapping OPS signals and incomplete priority reports OK
+PQ Klima1: status baseline, air, fan animation, synthetic seats, OPS priority and reset OK
+Host revocation, expiry, failed commit, disconnect, standby and restart OK
+Overlapping OPS signals and incomplete priority reports OK
+PQ Klima1: status baseline, air, fan animation, synthetic seats, OPS priority and reset OK
+Host revocation, expiry, failed commit, disconnect, standby and restart OK
+ARM32 link OK. 5188380 bytes, 8 imports found in 5532 LS libc, libm and libz
+ARM guest passed with 192 test frames. Synthetic focus, touch and vehicle events.
+Virtual approach: HMI and UI23 agree on 4+4 sensors
+Virtual approach: parking, changed pixels 0
+Virtual clear: HMI and UI23 agree on 4+4 sensors
+Virtual clear: clear, changed pixels 0
+Virtual reverse: parking, changed pixels 0
+Virtual both: HMI and UI23 agree on 4+4 sensors
+Virtual both: parking held, changed pixels 0
+Virtual still-near: parking held, changed pixels 0
+Virtual depart: HMI and UI23 agree on 4+4 sensors
+Virtual depart: clear, changed pixels 78
+Virtual near-again: HMI and UI23 agree on 4+4 sensors
+Virtual near-again: parking, changed pixels 78
+Virtual both-again: parking held, changed pixels 78
+Virtual still-reversing: HMI and UI23 agree on 4+4 sensors
+Virtual still-reversing: parking held, changed pixels 78
+Virtual end: clear, changed pixels 78
+
+Repetição isolada da climatização, sem envio de pedidos ao veículo
+
+Static PQ RX candidates: {'matches_reference': True, 'unique_ids': 32, 'bap_ops': True, 'bap_clima': False, 'mclima_ids': []}
+Verified 15 staged OEM files against 5532 LS
+Virtual PQ control: MFA2 OK
+Virtual PQ baseline: 0 changes in cumulative candidate mask
+Virtual PQ A/C, seats, air distribution and fan: 0 changes in cumulative candidate mask
+Virtual PQ control: oil OK
+Passat B7 DF3.3: 90 virtual replies, 0 reports on 52/1, 0 changes in 112/1 candidate mask. No 0x6CB requests or live session.
+Candidate BAP climate / seat fields observed: 0/10
+Passive tuner status in stock guest: observed
+Passive media status in stock guest: not observed
+Passive balance status in stock guest: not observed
+Passive fader status in stock guest: not observed
+5532 LS VMF: passive listener only. No OEM grant or physical installation tested.
+
+Fonte da captura de referência
+https://github.com/MIGINC/BAP_RE/blob/f18e1adb17d6d939eab2033b751607a15ea7a9dc/Traces/PQ/README.md#L9

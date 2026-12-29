@@ -483,6 +483,9 @@ if [[ -n "$SNAP_IMG" ]]; then
 fi
 
 KERNEL_APPEND="console=ttymxc0,115200 lpj=1000000 rdinit=/sbin/init"
+if [[ "$FW_BASE" == 5532-ARM23-*-QEMU-APENAS ]]; then
+    KERNEL_APPEND="$KERNEL_APPEND vst.arm23=1"
+fi
 # Only the isolated MIB2 test guest reads this bounded display preference.
 if [[ ( "$FW_SRC" == *-BR[6789]-QEMU-APENAS.tar || "$FW_SRC" == *-BR10-QEMU-APENAS.tar ) && "${VST_VISUAL:-}" =~ ^[0-9][01][0-9][0-6][01][0-2]$ ]]; then
     KERNEL_APPEND="$KERNEL_APPEND vst.mib=$VST_VISUAL"

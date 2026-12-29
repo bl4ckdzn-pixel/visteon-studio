@@ -12,7 +12,7 @@ static double response_factor(void){
  const double ratio[]={.72,.88,1.,1.27};
  return profile==4?ratio[individual[0]]:ratio[profile];
 }
-#ifndef VST_WEB23
+#if !defined(VST_WEB23) && !defined(VST_PANEL23)
 // Check the visible shape, not the transparent padding of the sprite.
 static void checkClimateIcon(int cx,int radius,int active){
  int minX=800,maxX=0,minY=480,maxY=0,lit=0;

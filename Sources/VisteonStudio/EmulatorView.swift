@@ -14,6 +14,8 @@ struct EmulatorView: View {
     @State private var showLightMIB = false
     @State private var ptFailed = false
     @AppStorage("emulator.passatB8") private var preferPassat = (StudioEdition.startsInMIB)
+    private let armRelative = "variants/5532-ARM23-guest-QEMU-APENAS.tar"
+    private let vmfRelative = "variants/5532-VMF-UI23-QEMU-APENAS.tar"
     private let passatRelative = "variants/5532-passat-b8-r1-UI23-JETTA-BR10-QEMU-APENAS.tar"
     @State private var showConfig = false
     @State private var vehicleMode = false
@@ -57,7 +59,7 @@ struct EmulatorView: View {
         VStack(spacing: 12) {
             HStack(spacing: 10) {
                 Image(systemName: "cpu")
-                Text(engine.jetta23 ? "Discover Pro · UI23.1 · simulação ARM" : engine.jetta22 ? "Jetta UI22 · bancada ARM independente" : "Emulador QEMU · firmware da central")
+                Text(engine.arm23 ? "UI23 no ARM · bancada QEMU" : engine.vmf23 ? "UI23 + 5532 · bancada QEMU" : engine.jetta23 ? "Discover Pro · UI23.1 · simulação ARM" : engine.jetta22 ? "Jetta UI22 · bancada ARM independente" : "Emulador QEMU · firmware da central")
                     .font(.callout).foregroundStyle(.orange)
                 Spacer()
                 Button { showLightMIB = true } label: {
@@ -74,6 +76,12 @@ struct EmulatorView: View {
 
             HStack(spacing: 10) {
                 preset("Discover Pro • UI23.1", relative: passatRelative)
+                if FileManager.default.fileExists(atPath: emulatorBase.appendingPathComponent(armRelative).path) {
+                    preset("5532 · UI23 no ARM", relative: armRelative)
+                }
+                if FileManager.default.fileExists(atPath: emulatorBase.appendingPathComponent(vmfRelative).path) {
+                    preset("UI23 + 5532", relative: vmfRelative)
+                }
                 preset("Original", relative: originalRelative)
                 preset("Executivo B8", relative: executiveRelative)
                 preset("Redesign nativo", relative: redesignRelative)
@@ -98,6 +106,13 @@ struct EmulatorView: View {
                 }
             }
             .padding(8).background(.quaternary, in: .rect(cornerRadius: 8))
+            if engine.arm23 {
+                Text("Visor e toque no ARM emulado. No FM de teste, aguarde a abertura da UI23. A ré volta à tela original, sem fonte de vídeo.")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            } else if engine.vmf23 {
+                Text("Abra o rádio FM para acessar a UI23. O ParkPilot original tem prioridade durante a manobra. O emulador repete os mesmos valores nos sensores dianteiros e traseiros.")
+                    .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if engine.b8Selected {
                 HStack(spacing: 12) {
                     if engine.running {
@@ -194,6 +209,7 @@ struct EmulatorView: View {
         }
         .padding(20)
         .onAppear {
+            guard !engine.running, !engine.vmf23, !engine.arm23 else { return }
             if preferPassat || StudioEdition.name == "Visteon Studio MIB2" {
                 engine.firmwareTar = emulatorBase.appendingPathComponent(passatRelative).path
             } else if preferPerformance && FileManager.default.fileExists(atPath: emulatorBase.appendingPathComponent(performanceRelative).path) {
@@ -344,8 +360,43 @@ struct EmulatorView: View {
                         .disabled(engine.languageProgress || (engine.jetta16 ? !engine.vehiclePanelOpen : ((performanceActive || engine.b8Selected) && engine.vehiclePanelOpen)))
                 }
             }
+            if engine.vmf23 {
+                HStack(spacing: 8) {
+                    Group {
+                        Button("MENU") { engine.openVMF(.menu) }
+                        Button("HOME") { engine.openVMF(.home) }
+                        Button("Desempenho") { engine.openVMF(.sport) }
+                        Button("Som") { engine.openVMF(.audio) }
+                    }.disabled(!engine.panel23.ready)
+                    if engine.panel23.busy { ProgressView().controlSize(.small) }
+                    Divider().frame(height: 14)
+                    Button(engine.panel23.reversing ? "Desengatar ré" : "Engatar ré") {
+                        engine.virtualReverse(!engine.panel23.reversing)
+                    }
+                    if let report = engine.panel23.report, report.reverse == 1 {
+                        Text("Ré engatada").foregroundStyle(.orange)
+                    }
+                }.controlSize(.small)
+                if let warning = engine.panel23.warning {
+                    Text(warning).font(.caption).foregroundStyle(.orange)
+                }
+            }
             HStack(spacing: 10) {
-                if engine.jetta21 {
+                if engine.arm23 {
+                    Picker("Sensores", selection: Binding(
+                        get: { engine.parkingPreset },
+                        set: { engine.virtualParking($0) }
+                    )) {
+                        Text("Automático").tag(0)
+                        Text("Botão").tag(1)
+                        Text("Aproximação").tag(2)
+                    }.frame(width: 207).controlSize(.small)
+                        .help("Automático acompanha a ré. Botão e Aproximação acionam o ParkPilot sem a ré.")
+                    Button(engine.panel23.reversing ? "Desengatar ré" : "Engatar ré") {
+                        engine.virtualReverse(!engine.panel23.reversing)
+                    }.controlSize(.small)
+                }
+                if engine.jetta21 || engine.vmf23 || engine.arm23 {
                     Text("Volume").font(.caption).foregroundStyle(.secondary)
                     Button { engine.volume(-1) } label: { Image(systemName: "minus") }
                         .controlSize(.small).help("Diminuir o volume da mídia")

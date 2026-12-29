@@ -1,15 +1,24 @@
 # Jetta · identificação da Visteon e histórico
 
-## Jetta com SW 5516 e backup de referência 5532 LS
+## Rádio anterior do Jetta Highline TSI 2014
 
-A [matriz](MATRIZ_COMPATIBILIDADE.md) registra Visteon 6RF035187C, HW 557, SW **5516**, MIB2 STD+ PQ de 6,5″, tela 800 × 480, Bluetooth C210, CarPlay 210.81 e Android Auto 1.3.0. O proprietário confirmou a **5516 instalada** e adotou a **5532 como backup e referência de interface e operação**. Os demais campos vêm do histórico do projeto. O código 5516 sozinho não identifica uma imagem recuperável.
+O proprietário confirmou que o Jetta saiu de fábrica com o **Volkswagen RCD 510**, com tela grande, sem GPS nem tecla NAV. A [tabela brasileira de oferta MY14, página 3](https://pt.scribd.com/document/234701487/Jetta-Diagrama-de-Oferta-MY14-Novo-Layout-21-02-14) lista o RCD 510 de série e o RNS 315 com navegação nos pacotes Exclusive e Premium. O vídeo mostra a central atual. O código da peça anterior permanece desconhecido.
+
+Segundo o proprietário, o rádio antigo mostrava avisos do ar e dos bancos. O [manual brasileiro do Jetta, página 249 do PDF](https://www.vw.com.br/idhub/content/dam/onehub_pkw/importers/br/literatura-de-bordo/manual-jetta/my-2014_142-5b1-jbj_66.pdf#page=249) confirma a exibição temporária de informações do Climatronic no equipamento de fábrica. Na 187C com SW 5532, o proprietário relatou que esses avisos não aparecem. A [verificação dos sinais PQ](TELEMETRIA-5532.md#climatronic-no-jetta-2014-e-na-187c) mantém a origem dos avisos em investigação.
+
+## Jetta com SW 5532 e pacote de referência 5532 LS
+
+O proprietário confirmou que instalou na central do Jetta o **mesmo pacote 5532 PQ ROW LS do projeto**. A [matriz](MATRIZ_COMPATIBILIDADE.md) descreve a configuração anterior com o SW **5516** e registra Visteon 6RF035187C, HW 557, MIB2 STD+ PQ de 6,5″, tela 800 × 480, Bluetooth C210, CarPlay 210.81 e Android Auto 1.3.0. O perfil HS salvo no projeto é uma referência de bancada. A identificação do pacote LS pelo proprietário não mede o barramento físico nem revela as codificações persistentes.
 
 | Material | Uso e procedência |
 |---|---|
-| 5516 do Jetta | Nenhuma imagem integral da unidade foi identificada. Nenhuma gravação foi feita. |
+| 5532 do Jetta | O proprietário identificou o arquivo LS local como o usado na atualização. ParkPilot original com quatro sensores dianteiros e quatro traseiros, sem câmera. |
+| 5516 do Jetta | Versão anterior. Nenhuma imagem integral da unidade foi identificada no projeto. |
 | Relatórios 5516 e arquivos de terceiros | Referências de análise. O [estudo do backup](ANALISE-MODS-5516.md) aponta que a cópia parcial de aplicativos e codificações deixa de fora a imagem integral. |
-| 5532 original preservado | Backup indicado pelo proprietário, variante LS. O pacote de atualização tem 3.749 entradas e CODINGS=0. A restauração integral da unidade não foi demonstrada. Documentos antigos que dizem “5532 original” se referem ao arquivo sem modificações. A variante de barramento do carro continua por confirmar. |
-| UI21 de testes | [Bancada ARM/QEMU atual](BANCADA-UI21.md). Monitor de desempenho e volume. |
+| 5532 LS de referência | Pacote de atualização com 3.749 entradas, CODINGS=0 e a interface original `opt/hmi`. Os documentos antigos chamam esse arquivo sem modificações de “5532 original” ou “backup”. A restauração integral da unidade ainda não foi demonstrada. |
+| UI23.1 com VMF | [Ensaio com os serviços da 5532 LS](TELEMETRIA-5532.md). O Studio alterna entre a tela VW e os quadros do leitor ARM, encaminha toques e dá prioridade à ré. Essa integração depende do Mac. |
+| UI23.1 de testes | [Bancada ARM/QEMU atual](BANCADA-UI23.md). A imagem de 885 entradas executa `opt/vstudio/jetta23`. Ela não inclui `opt/hmi`, `config.txt` nem os scripts de atualização. Ainda não há instalador da UI23.1 para a central. |
+| UI21 de testes | [Bancada ARM/QEMU anterior](BANCADA-UI21.md). Monitor de desempenho e volume. |
 | UI20 de testes | [Bancada anterior](BANCADA-UI20.md). Aplicativo independente, sem o processo de interface anterior. |
 | UI19 sobre 5532 | [Bancada anterior ARM/QEMU](BANCADA-UI19.md). Rolagem, temas e Climatronic. |
 | UI18 sobre 5532 | [Bancada anterior ARM/QEMU](BANCADA-UI18.md). Barra retrátil, Climatronic e menu. |
@@ -35,9 +44,9 @@ Esses valores identificam os arquivos lidos. Não comprovam compatibilidade com 
 
 ## Antes de testar na central
 
-1. A versão instalada é 5516, conforme o proprietário. Para a conferência de hardware, preservar apenas peça e revisão da unidade nos registros técnicos, sem número de série ou chassi.
-2. Conferir a identificação, a variante de barramento e a configuração de fábrica com a documentação da unidade. Registrar procedência e hash de uma cópia integral da própria central e validar a restauração em bancada com um especialista.
-3. Só então avaliar uma adaptação específica para a base confirmada. Verificar inicialização, retomada, áudio, volume, comandos físicos, toque, Bluetooth, câmera de ré, sensores e desligamento em bancada antes de uso no carro. Nenhum desses testes físicos foi concluído. Não usar o TAR do emulador em USB ou SD na Visteon.
+1. Usar o pacote 5532 LS identificado acima para comparar os serviços e os arquivos da bancada.
+2. Verificar a inicialização e a retomada da interface após autorização original da central, a devolução do visor e do toque, o áudio, o volume, os comandos físicos, o Bluetooth e o desligamento.
+3. Confirmar a prioridade do ParkPilot pela ré, pelo botão e pela aproximação, incluindo acionamentos simultâneos. A validação física e a recuperação da unidade ainda estão pendentes. Não usar o TAR do emulador em USB ou SD na Visteon.
 
 ## Como os requisitos evoluíram
 

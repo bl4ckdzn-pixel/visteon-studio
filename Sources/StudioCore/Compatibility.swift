@@ -3,7 +3,7 @@ import Foundation
 public struct UnitProfile: Codable, Hashable, Sendable {
     public var partNumber = "6RF035187C"
     public var hardware = "557"
-    public var firmware = "5516"
+    public var firmware = "5532"
     public var bluetooth = "C210"
     public var carPlay = "210.81"
     public var androidAuto = "1.3.0"
@@ -59,7 +59,7 @@ public enum Compatibility {
 
         if let own = unit.packType, let type = fw.packType {
             add("Velocidade do CAN", own == type ? .pass : .fail,
-                own == type ? "PACK_TYPE igual ao lido na central." : "Central: \(own). Pacote: \(type). O firmware do processador veicular é diferente.", .verified)
+                own == type ? "PACK_TYPE coincide com a ficha informada. Confirme a variante na central." : "A ficha indica \(own) e o pacote usa \(type). Confira a variante física.", .inferred)
         } else {
             add("Velocidade do CAN", .unknown,
                 "Existem versões PQ de 100 kbps (VW_PQ_PSS) e 500 kbps (VW_PQ_PSS_HS). O valor da sua central ainda não foi lido.", .unknown)
@@ -87,9 +87,8 @@ public enum Compatibility {
             risky.isEmpty ? "Só a camada de aplicativos seria tocada." : "O pacote original regravaria também: \(risky.joined(separator: ", ")).", .verified)
 
         if let known = fw.knownBuild {
-            let official = known.label.contains("oficial") || known.label.contains("referência")
-            add("Origem", official ? .pass : .warning,
-                official ? "Hash idêntico a \(known.label)." : "Hash reconhecido, mas não oficial: \(known.label).", .verified)
+            add("Origem", .warning,
+                "Hash idêntico a \(known.label). A correspondência identifica o arquivo. A procedência e a compatibilidade exigem verificação.", .verified)
         } else {
             add("Origem", .warning, "Hash fora da lista de versões conhecidas. Confirme de onde veio o arquivo.", .verified)
         }
@@ -114,7 +113,7 @@ public struct RecoveryPlan: Codable, Hashable, Sendable {
     public init() {
         steps = [
             .init(id: "identity", title: "Ler a identidade completa da central", why: "PACK_TYPE, CANSPEED, hardware e versões definem qual firmware pertence a ela."),
-            .init(id: "stock", title: "Obter a 5516 exata da central, por meio legítimo", why: "Restaurar com outra versão não é restaurar."),
+            .init(id: "stock", title: "Identificar a imagem exata do software instalado", why: "O número da versão sozinho não identifica a variante da central."),
             .init(id: "nand", title: "Copiar a memória NAND inteira (mtd0 a mtd5)", why: "Inclui bootloader, codificação e logotipo, que o pacote de atualização não traz."),
             .init(id: "verify", title: "Ler duas vezes e comparar os hashes", why: "Uma cópia não conferida não serve como backup."),
             .init(id: "vip", title: "Copiar firmware e DataFlash do processador veicular", why: "Ele controla energia, CAN e amplificador, e fica fora da NAND."),

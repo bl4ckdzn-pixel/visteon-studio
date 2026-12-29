@@ -29,19 +29,9 @@ static void dpHomeMain(void){
  vc(cx,49,dpMainNames[dpMainPanel],0,0xffffff);
  box(0,82,543,1,0x39393c);
  if(dpMainPanel==1){
-  double values[10],lat,lon;
-  sportValues(last-sportSince,values,&lat,&lon);
   int k=dialset[1];
-  const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
-  double v=values[k];
   dpPlate(cx,244,k==5,127);
-  if(k==5){
-   if(v>.001)dpNeedle(cx,244,atan2(lat,-lon),1,127);
-  }else dpNeedle(cx,244,126.*(2.*fmin(1.,v/limits[k])-1.)*.01745329252,0,127);
-  char digits[20];
-  dpFormatReading(digits,k,k==2?displayPower(v):k==6?displayTorque(v):k==7?displayDistance(v):v);
-  dpDigits(cx,220,digits,0);
-  vc(cx,262,readingUnit(k),0,0xf7f7f7);
+  dpSportReading(cx,244,127,0,k,126.,last-sportSince);
   vc(cx,390,read16[k],1,0xffffff);
  }else if(dpMainPanel==2){
   static const B8Sprite scenes[]={dpScene0,dpScene1,dpScene2,dpScene3,dpScene4};
@@ -51,9 +41,12 @@ static void dpHomeMain(void){
   vc(cx,407,modes[profile],1,0xffffff);
  }else{
   sprite(ui_face,cx-143,124,-1);
-  int sec=(uiTime+(int)last+dpClockOffset+86400)%86400;
-  struct clock_frame hands[]={ui_hour[sec/720%60],ui_minute[sec/60%60],ui_second[sec%60]};
-  for(int i=0;i<3;i++)sprite(hands[i].sprite,cx-143+hands[i].x,124+hands[i].y,-1);
+  int sec=dpClockSeconds();
+  if(sec<0)vc(cx,245,"--:--",2,0xffffff);
+  else{
+   struct clock_frame hands[]={ui_hour[sec/720%60],ui_minute[sec/60%60],ui_second[sec%60]};
+   for(int i=0;i<3;i++)sprite(hands[i].sprite,cx-143+hands[i].x,124+hands[i].y,-1);
+  }
  }
  for(int i=0;i<4;i++)dpDot(cx-19+13*i,466,3,i==dpMainPanel?0x57a8f3:0x545456);
 }

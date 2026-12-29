@@ -1,0 +1,249 @@
+--- a/tools/arm_gl/gl_fb_shim.c
++++ b/tools/arm_gl/gl_fb_shim.c
+@@ -31,6 +31,7 @@
+ 
+ typedef struct {
+     int used;
++    uint32_t target; /* Reserved names become objects on the first successful bind. */
+     int width;
+     int height;
+     uint32_t fmt;
+@@ -108,7 +109,10 @@
+     int sc_x, sc_y, sc_w, sc_h;
+ 
+     uint32_t bound_tex[8];
++    uint32_t bound_cube[8];
+     int active_tex;
++    int unpack_alignment, pack_alignment;
++    uint32_t error;
+     uint32_t bound_vbo;
+     uint32_t bound_ibo;
+     uint32_t bound_fbo;
+@@ -126,6 +130,7 @@
+ {
+     memset(&g_gl, 0, sizeof(g_gl));
+     g_gl.fb_fd = -1;
++    g_gl.unpack_alignment = g_gl.pack_alignment = 4;
+     g_gl.fb_swap_rb = 1;
+     g_gl.dirty_y0 = 0;
+     g_gl.dirty_y1 = FB_H;
+@@ -489,7 +494,14 @@
+ void glFrontFace(uint32_t mode) { (void)mode; }
+ void glFlush(void) {}
+ void glFinish(void) {}
+-uint32_t glGetError(void) { return 0; }
++static void gl_error(uint32_t error) {
++    if (!g_gl.error) g_gl.error = error;
++}
++uint32_t glGetError(void) {
++    uint32_t error = g_gl.error;
++    g_gl.error = 0;
++    return error;
++}
+ const char *glGetString(uint32_t name) {
+     if (name == 0x1f02) return "OpenGL ES 2.0 RCD330-FB";
+     return "RCD330-QEMU";
+@@ -506,6 +518,7 @@
+     }
+ }
+ void glGetIntegerv(uint32_t pname, int *params) {
++    init_gl_once();
+     if (!params) return;
+     switch (pname) {
+     case 0x0d33: /* GL_MAX_TEXTURE_SIZE */
+@@ -523,7 +536,19 @@
+         params[1] = g_gl.sc_y;
+         params[2] = g_gl.sc_w;
+         params[3] = g_gl.sc_h;
++        break;
++    case 0x84e0: /* GL_ACTIVE_TEXTURE */
++        *params = 0x84c0 + g_gl.active_tex;
+         break;
++    case 0x0cf5: /* GL_UNPACK_ALIGNMENT */
++        *params = g_gl.unpack_alignment;
++        break;
++    case 0x0d05: /* GL_PACK_ALIGNMENT */
++        *params = g_gl.pack_alignment;
++        break;
++    case 0x8514: /* GL_TEXTURE_BINDING_CUBE_MAP */
++        *params = (int)g_gl.bound_cube[g_gl.active_tex];
++        break;
+     case 0x8069: /* GL_TEXTURE_BINDING_2D */
+         *params = (int)g_gl.bound_tex[g_gl.active_tex];
+         break;
+@@ -745,35 +770,61 @@
+ 
+ void glGenTextures(int n, uint32_t *tex) {
+     init_gl_once();
++    if (n < 0) { gl_error(0x0501); return; }
+     for (int i = 0; i < n; i++) {
+         tex[i] = 0;
+         for (int j = 1; j < MAX_TEXTURES; j++) {
+             if (!g_gl.textures[j].used) {
+                 g_gl.textures[j].used = 1;
+-                g_gl.textures[j].wrap_s = 0x812Fu; /* GL_CLAMP_TO_EDGE */
+-                g_gl.textures[j].wrap_t = 0x812Fu;
+                 tex[i] = j;
+                 break;
+             }
+         }
++        if (!tex[i]) gl_error(0x0505);
+     }
++}
++uint8_t glIsTexture(uint32_t id) {
++    return id && id < MAX_TEXTURES && g_gl.textures[id].target != 0;
+ }
+ void glDeleteTextures(int n, const uint32_t *tex) {
++    init_gl_once();
++    if (n < 0) { gl_error(0x0501); return; }
+     for (int i = 0; i < n; i++) {
+         uint32_t id = tex[i];
+-        if (id > 0 && id < MAX_TEXTURES) {
++        if (id > 0 && id < MAX_TEXTURES && g_gl.textures[id].used) {
++            for (int u = 0; u < 8; ++u) {
++                if (g_gl.bound_tex[u] == id) g_gl.bound_tex[u] = 0;
++                if (g_gl.bound_cube[u] == id) g_gl.bound_cube[u] = 0;
++            }
++            /* FBOs here keep integer indices, never alias a reused name. */
++            for (int j = 1; j < MAX_FBOS; ++j) {
++                if (g_gl.fbos[j].tex_id == (int)id) g_gl.fbos[j].tex_id = 0;
++            }
+             free(g_gl.textures[id].pixels);
+             memset(&g_gl.textures[id], 0, sizeof(GlTex));
+         }
+     }
+ }
+ void glActiveTexture(uint32_t tex) {
+-    int u = (int)(tex - 0x84c0);
+-    if (u >= 0 && u < 8) g_gl.active_tex = u;
++    init_gl_once();
++    if (tex < 0x84c0 || tex >= 0x84c8) { gl_error(0x0500); return; }
++    g_gl.active_tex = (int)(tex - 0x84c0);
+ }
+ void glBindTexture(uint32_t target, uint32_t tex) {
+-    (void)target;
+-    g_gl.bound_tex[g_gl.active_tex] = tex;
++    init_gl_once();
++    if (target != 0x0de1 && target != 0x8513) { gl_error(0x0500); return; }
++    if (tex >= MAX_TEXTURES) { gl_error(0x0505); return; }
++    if (tex) {
++        GlTex *t = &g_gl.textures[tex];
++        if (t->target && t->target != target) { gl_error(0x0502); return; }
++        if (!t->target) {
++            t->used = 1;
++            t->target = target;
++            t->wrap_s = t->wrap_t = 0x812Fu; /* shim's initial clamp */
++        }
++    }
++    if (target == 0x0de1) g_gl.bound_tex[g_gl.active_tex] = tex;
++    else g_gl.bound_cube[g_gl.active_tex] = tex;
+ }
+ void glTexParameteri(uint32_t target, uint32_t pname, int param) {
+     (void)target;
+@@ -782,7 +833,15 @@
+     if (pname == 0x2802) g_gl.textures[id].wrap_s = (uint32_t)param;
+     else if (pname == 0x2803) g_gl.textures[id].wrap_t = (uint32_t)param;
+ }
+-void glPixelStorei(uint32_t pname, int param) { (void)pname; (void)param; }
++void glPixelStorei(uint32_t pname, int param) {
++    init_gl_once();
++    if (pname != 0x0cf5 && pname != 0x0d05) { gl_error(0x0500); return; }
++    if (param != 1 && param != 2 && param != 4 && param != 8) {
++        gl_error(0x0501); return;
++    }
++    if (pname == 0x0cf5) g_gl.unpack_alignment = param;
++    else g_gl.pack_alignment = param;
++}
+ 
+ static void convert_row(uint32_t *dst, const uint8_t *src, int count,
+                         uint32_t fmt, uint32_t type) {
+@@ -874,43 +933,57 @@
+     return 1;
+ }
+ 
++static size_t unpack_pitch(int w, uint32_t fmt, uint32_t type) {
++    size_t mask = (size_t)g_gl.unpack_alignment - 1;
++    return ((size_t)w * pixel_bytes(fmt, type) + mask) & ~mask;
++}
++
+ void glTexImage2D(uint32_t target, int level, int intfmt, int w, int h,
+                   int border, uint32_t fmt, uint32_t type, const void *data) {
+-    (void)target; (void)intfmt; (void)border;
+-    if (level != 0 || w <= 0 || h <= 0) return;
++    (void)intfmt;
++    if (target != 0x0de1) { gl_error(0x0500); return; }
++    if (level != 0 || border || w < 0 || h < 0 || w > 2048 || h > 2048) {
++        gl_error(0x0501); return;
++    }
+     uint32_t id = g_gl.bound_tex[g_gl.active_tex];
+     if (id == 0 || id >= MAX_TEXTURES) return;
+     GlTex *t = &g_gl.textures[id];
++    uint32_t *pixels = NULL;
++    if (w && h) {
++        pixels = realloc(t->pixels, (size_t)w * h * 4);
++        if (!pixels) { gl_error(0x0505); return; }
++    } else free(t->pixels);
++    t->pixels = pixels;
+     t->width = w;
+     t->height = h;
+     t->fmt = fmt;
+-    t->pixels = realloc(t->pixels, (size_t)w * h * 4);
++    if (!w || !h) return;
+     if (!data) {
+         memset(t->pixels, 0, (size_t)w * h * 4);
+         return;
+     }
+-    convert_row(t->pixels, (const uint8_t *)data, w * h, fmt, type);
++    size_t pitch = unpack_pitch(w, fmt, type);
++    for (int y = 0; y < h; ++y)
++        convert_row(t->pixels + y * w, (const uint8_t *)data + y * pitch, w, fmt, type);
+ }
+ 
+ void glTexSubImage2D(uint32_t target, int level, int xoff, int yoff,
+                      int w, int h, uint32_t fmt, uint32_t type, const void *data) {
+-    (void)target;
+-    if (level != 0 || !data || w <= 0 || h <= 0) return;
++    if (target != 0x0de1) { gl_error(0x0500); return; }
++    if (level != 0 || xoff < 0 || yoff < 0 || w < 0 || h < 0) {
++        gl_error(0x0501); return;
++    }
+     uint32_t id = g_gl.bound_tex[g_gl.active_tex];
+-    if (id == 0 || id >= MAX_TEXTURES) return;
++    if (!glIsTexture(id)) { gl_error(0x0502); return; }
+     GlTex *t = &g_gl.textures[id];
+-    if (!t->pixels) return;
+-    int pb = pixel_bytes(fmt, type);
++    if (!t->pixels || t->fmt != fmt) { gl_error(0x0502); return; }
++    if (xoff > t->width - w || yoff > t->height - h) { gl_error(0x0501); return; }
++    if (!data || !w || !h) return;
++    size_t pitch = unpack_pitch(w, fmt, type);
+     const uint8_t *src = (const uint8_t *)data;
+-    int sx0 = (xoff < 0) ? -xoff : 0;
+-    int copy_w = w - sx0;
+-    if (xoff + sx0 + copy_w > t->width) copy_w = t->width - (xoff + sx0);
+-    if (copy_w <= 0) return;
+     for (int y = 0; y < h; y++) {
+         int dy = yoff + y;
+-        if (dy < 0 || dy >= t->height) continue;
+-        convert_row(&t->pixels[dy * t->width + xoff + sx0],
+-                    src + (y * w + sx0) * pb, copy_w, fmt, type);
++        convert_row(&t->pixels[dy * t->width + xoff], src + y * pitch, w, fmt, type);
+     }
+ }
+ 
+@@ -942,7 +1015,14 @@
+         g_gl.fbos[g_gl.bound_fbo].tex_id = tex;
+     }
+ }
+-uint32_t glCheckFramebufferStatus(uint32_t target) { (void)target; return 0x8cd5; }
++uint32_t glCheckFramebufferStatus(uint32_t target) {
++    if (target != 0x8d40) { gl_error(0x0500); return 0; }
++    uint32_t id = g_gl.bound_fbo;
++    if (id == 0) return 0x8cd5;
++    if (id >= MAX_FBOS || !g_gl.fbos[id].used || !g_gl.fbos[id].tex_id) return 0x8cd7;
++    uint32_t tex = g_gl.fbos[id].tex_id;
++    return glIsTexture(tex) && g_gl.textures[tex].pixels ? 0x8cd5 : 0x8cd6;
++}
+ void glGenRenderbuffers(int n, uint32_t *rb) {
+     for (int i = 0; i < n; i++) rb[i] = (uint32_t)(i + 1);
+ }

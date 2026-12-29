@@ -1,0 +1,6 @@
+ ==== HMI ==== INFO: [HMI_START]HMI main start
+[UI23] VMF attached
+[UI23] input ready
+[UI23] page prepared
+ ==== HMI ==== INFO: VPowerProxy::SendWakeStateToPowerAgent wakeState=2
+(media:711): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed

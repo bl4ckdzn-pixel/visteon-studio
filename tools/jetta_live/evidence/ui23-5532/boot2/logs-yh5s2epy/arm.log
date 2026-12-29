@@ -1,0 +1,20 @@
+ ==== HMI ==== INFO: [HMI_START]HMI main start
+[UI23] VMF attached
+ ==== HMI ==== INFO: ts_open error retry 1 times
+ ==== HMI ==== INFO: ts_open error retry 2 times
+ ==== HMI ==== INFO: ts_open error retry 3 times
+ ==== HMI ==== INFO: ts_open error retry 4 times
+ ==== HMI ==== INFO: ts_open error retry 5 times
+ ==== HMI ==== INFO: ts_open error retry 6 times
+ ==== HMI ==== INFO: ts_open error retry 7 times
+ ==== HMI ==== INFO: ts_open error retry 8 times
+[UI23] page prepared
+ ==== HMI ==== INFO: ts_open error retry 9 times
+ ==== HMI ==== INFO: ts_open error retry 10 times
+ ==== HMI ==== INFO: ts_open error retry 11 times
+ ==== HMI ==== INFO: ts_open error retry 12 times
+ ==== HMI ==== INFO: ts_open error retry 13 times
+ ==== HMI ==== INFO: ts_open error retry 14 times
+ ==== HMI ==== INFO: ts_open error retry 15 times
+ ==== HMI ==== INFO: ts_open error
+(media:688): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed

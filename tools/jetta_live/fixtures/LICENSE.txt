@@ -1,0 +1,31 @@
+pq33_rx.crtd is the receive-only 0x6DB subset of
+https://github.com/MIGINC/BAP_RE/blob/f18e1adb17d6d939eab2033b751607a15ea7a9dc/Traces/PQ/LSG_0x01_Klima1_controls_Passat_B7.crtd
+Passat B7, comfort CAN. The four 0x6CB radio requests were removed.
+pq41_ops_startup_rx.crtd and pq41_ops_ack_rx.crtd are the receive-only
+0x6DA subsets of these public Passat B7 records (OPS DF 4.1).
+https://github.com/MIGINC/BAP_RE/blob/f18e1adb17d6d939eab2033b751607a15ea7a9dc/Traces/PQ/LSG_0x0A_OPS_startup_Passat_B7.crtd
+https://github.com/MIGINC/BAP_RE/blob/f18e1adb17d6d939eab2033b751607a15ea7a9dc/Traces/PQ/LSG_0x0A_OPS_ack_Passat_B7.crtd
+Only the module replies are retained, with their original timestamps.
+Used exclusively by offline tests. Source license follows.
+
+MIT License
+
+Copyright (c) 2025 Max
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

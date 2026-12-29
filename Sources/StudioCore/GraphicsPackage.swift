@@ -62,7 +62,7 @@ public enum GraphicsPackageBuilder {
     /// `u-boot.bin`, `vipImage.bin`, `bt_ac_firm/` e `script/`.
     public static let configText = """
     # EXPERIMENTAL: somente recursos graficos (opt/gresfiles).
-    # NAO instalar sem dump do 5516 e recuperacao validada.
+    # NAO instalar sem dump da central e recuperacao validada.
     kernel_update:0
     bootloader_update:0
     vip_update:0
@@ -135,9 +135,9 @@ public enum GraphicsPackageBuilder {
         let data = writer.finish()
 
         let warnings = [
-            "Pacote EXPERIMENTAL de teste offline. A aceitação de um pacote só-gráfico pelo atualizador OEM da 5516 NÃO está verificada.",
-            "Não substitui o executável opt/hmi: os descriptors vêm do 5532 e podem não casar com os do 5516. Confirme a compatibilidade antes.",
-            "Não instalar sem dump completo do 5516 e procedimento de recuperação validado.",
+            "Pacote EXPERIMENTAL de teste offline. A aceitação de um pacote só de imagens pelo atualizador da central ainda não foi verificada.",
+            "O executável opt/hmi permanece inalterado. Confirme se os descritores da referência coincidem com os da central.",
+            "Não instalar sem cópia completa da unidade e procedimento de recuperação validado.",
         ]
         let manifest = GraphicsPackageManifest(
             basePackage: base.name, baseSHA256: base.sha256,

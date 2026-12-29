@@ -313,7 +313,7 @@ static int page22(void){
    }break;
  case U_SYSTEM:
    title22("Informações do sistema");plain22(0,"Visteon Studio   UI22 · ARM / QEMU");
-   plain22(1,"Referência de interface   5532 LS");plain22(2,"Versão no veículo   5516 (informada)");
+   plain22(1,"Referência de interface   5532 LS");plain22(2,"Versão no veículo   5532 (informada)");
    plain22(3,"Bancada para testes");break;
  case U_CREDIT:
    title22("Direitos autorais");vt(30,94,"Volkswagen AG",2,0xffffff);

@@ -1,6 +1,10 @@
 # Visteon Studio · Jetta UI23.1
 
+[Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
+
 A versão [Discover Pro para o Jetta](docs/BANCADA-UI23.md) roda no emulador ARM e no navegador. O painel de teste simula os botões físicos. O visor de 800 × 480 confirma cada ajuste de climatização e aquecimento. A indicação dura quatro segundos, ou 1,6 segundo ao desligar o último banco.
+
+O proprietário confirmou que a Visteon do Jetta já usa o **SW 5532**. A variante do barramento CAN da central ainda precisa ser confirmada. O TAR **5532 LS** guardado no Mac contém a interface original. A **UI23.1** é uma versão de bancada sem instalador para a central. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md). O [cliente ARM de leitura](docs/TELEMETRIA-5532.md) foi testado no QEMU com os serviços da 5532 LS. No perfil UI23 + 5532, o Studio apresenta quadros ARM e encaminha os toques. A tela original assume a exibição durante a ré. A entrada de vídeo e a saída de áudio físicas continuam sem validação.
 
 | Climatização e som | Bancos e desempenho |
 |---|---|
@@ -15,7 +19,7 @@ Em **Som → Balanço - Fader**, toque nos bancos ou arraste o ponto azul. Em **
 
 Interface de bancada para a multimídia do Jetta. A UI21 roda como aplicativo ARM dentro do QEMU. O programa desenha em 800 × 480, recebe os toques do controlador virtual e abre o menu diretamente.
 
-**Uso exclusivo no emulador.** **5516** é a versão instalada no Jetta, confirmada pelo proprietário. **5532 LS** é o backup de referência para interface e funcionamento. O arquivo original fica no Mac. A restauração completa ainda precisa de validação. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md).
+**Uso exclusivo no emulador.** Os registros da UI21 citam a versão anterior **5516**. A restauração completa da central ainda precisa de validação.
 
 A [comparação de partida da 5532](docs/BANCADA-UI21.md#resultado-dos-ensaios) usa uma cópia com a UI21 desativada. A compactação do atlas permitiu recuperar o vídeo do programa original nessa cópia. O teste verifica pixels no visor. A execução da UI21 com os serviços da central continua pendente.
 

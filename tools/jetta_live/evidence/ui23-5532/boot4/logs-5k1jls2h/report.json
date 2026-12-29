@@ -1,0 +1,64 @@
+{
+  "profile": "6RF035187C 5532 LS PQ 8K RVC=0",
+  "scope": "QEMU startup only",
+  "application": "passive LS reconstruction with shared UI23",
+  "graphics": "explicit QEMU GL shim",
+  "host_needed": [
+    "libui23page.so",
+    "libui23.so",
+    "libQtCore.so.4",
+    "libOSAL.so.1",
+    "libEGL.so.1",
+    "libGLESv2.so.2",
+    "libfreetype.so.6",
+    "libvmf_client.so",
+    "libts-1.0.so.0",
+    "libstdc++.so.6",
+    "libgcc_s.so.1",
+    "libm.so.6",
+    "libc.so.6",
+    "libpthread.so.0"
+  ],
+  "sha256": {
+    "opt/hmi": "d44f39037fcab57f1cebbab0d59fb13fef191b525dec796c461f8bd6bae9a8ea",
+    "usr/lib/libui23page.so": "a4ea8d075a1fd08fd199b4b5eba1e3e721202b8cd045291bfa50b5f6ea7e76e4",
+    "usr/lib/libui23.so": "7fc14a2bbba72f111981bbcadd1c54d5c941e860f81974801501d3e0ac0f76d5",
+    "usr/lib/libEGL.so.1": "234648bed6d8e000aaad410741c2e586b845e600447d88f49ab02bc6d99ea39c"
+  },
+  "spi_start": true,
+  "buffered": true,
+  "ops_reply": "OK OPS_CFG",
+  "sensors": [
+    4,
+    4,
+    0,
+    0
+  ],
+  "first": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a"
+  },
+  "settled": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a",
+    "matches_stock": true
+  },
+  "late": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a",
+    "matches_stock": true
+  },
+  "ui23": {
+    "vmf_attached": true,
+    "page_prepared": true,
+    "input_ready": true,
+    "input_lost": false,
+    "presented_with_input": false
+  },
+  "main": true,
+  "wake": true,
+  "errors": [
+    "(media:711): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed"
+  ],
+  "failure": "Runtime errors. Inspect arm.log and vip.log."
+}

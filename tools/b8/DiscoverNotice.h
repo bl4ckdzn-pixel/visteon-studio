@@ -35,7 +35,7 @@ static void dpWindStreaks(int x,int cy,int fan16,double elapsed){
   }
  }
 }
-static void dpControlNotice(int bottom,double stamp,int fan16){
+static void dpPropertyNotice(int bottom,double stamp,int fan16,int reported){
  const int k=dpNoticeKey;
  if(!k||k==20)return;
  const char *name="",*state=NULL;
@@ -89,6 +89,9 @@ static void dpControlNotice(int bottom,double stamp,int fan16){
  }
  default:return;
  }
+ // A single property from the PQ receiver can be known even when the
+ // rest of the Climatronic display (for example fan power) is unavailable.
+ if(reported>=0){on=reported;wind=k==330&&on;}
  if(!state)state=on?dpNoticeLang(feminine?"LIGADA":"LIGADO","ON",feminine?"ACTIVADA":"ACTIVADO")
                    :dpNoticeLang(feminine?"DESLIGADA":"DESLIGADO","OFF",feminine?"DESACTIVADA":"DESACTIVADO");
  int nameWidth=measure(name,0);
@@ -109,4 +112,7 @@ static void dpControlNotice(int bottom,double stamp,int fan16){
  x+=nameWidth+9;
  if(wind)dpWindStreaks(x,cy,fan16,stamp-dpChangeAt);
  else vt(x,cy-14,state,0,accent);
+}
+static void dpControlNotice(int bottom,double stamp,int fan16){
+ dpPropertyNotice(bottom,stamp,fan16,-1);
 }

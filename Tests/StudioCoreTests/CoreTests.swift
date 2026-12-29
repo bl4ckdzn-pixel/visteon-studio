@@ -84,7 +84,8 @@ final class CoreTests: XCTestCase {
         Compatibility.check(fw, for: unit).first { $0.title == title }?.status
     }
     func testCompatibilityNeverClaimsTheUnknown() throws {
-        let fw = try firmware()
+        let fw = try firmware("5532")
+        XCTAssertEqual(status(try firmware("5516"), "Versão"), .warning)
         XCTAssertEqual(status(fw, "Plataforma"), .pass)
         XCTAssertEqual(status(fw, "Versão"), .pass)
         XCTAssertEqual(status(fw, "Velocidade do CAN"), .unknown)

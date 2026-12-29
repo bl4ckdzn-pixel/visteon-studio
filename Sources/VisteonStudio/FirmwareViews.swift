@@ -398,11 +398,11 @@ struct FindingsView: View {
         .init(id: "Trocar o logotipo de inicialização", verdict: "Viável", color: .green, text: "Fica em partição própria, em 800 × 480. O cabeçalho de 4 bytes da imagem oficial ainda não foi documentado, por isso não há exportação."),
         .init(id: "Mudar cores de texto e posições", verdict: "Condicional", color: .orange, text: "Estão compiladas dentro do programa de interface. Exigem alterar esse programa ou substituí-lo."),
         .init(id: "Criar telas novas", verdict: "Condicional", color: .orange, text: "Dependem de uma interface recriada. A do repositório de referência está incompleta: 1.849 de 9.580 funções."),
-        .init(id: "Óleo e turbo sem OBD2", verdict: "Condicional", color: .orange, text: "O quadro 0x555 traz os dois valores e o processador veicular o encaminha ao Linux. Falta provar isso no seu Jetta e na versão 5516."),
+        .init(id: "Óleo e turbo sem OBD2", verdict: "Condicional", color: .orange, text: "A base 5532 LS tem nomes de campos para óleo e pressão. O envio e a unidade de cada sinal precisam de confirmação no Jetta."),
         .init(id: "Consumo médio", verdict: "Condicional", color: .orange, text: "Os quadros do computador de bordo seguem o mesmo caminho do óleo, com as mesmas dúvidas."),
-        .init(id: "Velocidade, rotação e temperatura externa", verdict: "Viável", color: .green, text: "Já chegam ao programa de interface nas versões PQ documentadas."),
+        .init(id: "Velocidade, rotação e temperatura externa", verdict: "Em bancada", color: .orange, text: "Há um leitor passivo para esses sinais. A chegada deles ao rádio do Jetta ainda precisa de confirmação."),
         .init(id: "CarPlay sem fio nativo", verdict: "Sem evidência", color: .red, text: "Nenhuma fonte analisada mostra um rádio Wi-Fi na placa, e o sistema documentado usa CarPlay por USB. O caminho realista é um adaptador externo na porta USB."),
-        .init(id: "Software da central e backup", verdict: "5516 no Jetta", color: .secondary, text: "O proprietário confirmou a 5516 instalada e a 5532 como backup de referência. A UI23 é exclusiva do QEMU. A restauração completa e a instalação na central ainda precisam de validação."),
+        .init(id: "Software da central e backup", verdict: "5532 informada", color: .secondary, text: "A variante física segue por confirmar. A referência 5532 LS e a UI23.1 de bancada são arquivos distintos. A restauração completa e a instalação da nova interface ainda precisam de validação."),
     ]
     var body: some View {
         Page {

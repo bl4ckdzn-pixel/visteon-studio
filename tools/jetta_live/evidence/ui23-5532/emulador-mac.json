@@ -1,0 +1,21 @@
+{
+  "perfil": "Discover Pro UI23.1 • programa de bancada jetta23",
+  "destino": "macOS arm64",
+  "arquivo": "Emulador-UI23.1-Mac.zip",
+  "sha256_zip": "6d5c9ec1b1b41426f53c86803bac08127e6334ea7b1fce556740b1a183b6f312",
+  "sha256_imagem_ui23_1": "3e1127ae2cf8c8ca06ea748500578bbc7c48b87988dacae868adec515844a07f",
+  "instalavel_na_central": false,
+  "ensaio": "QEMU e ponte de toque da pasta extraída. O toque no menu abriu Veículo. Dois quadros diferentes de 800 × 480.",
+  "eventos": [
+    "VST-B8: READY",
+    "VST-B8: PAGE 0 MODE 2 SPEED 65 LOAD 35",
+    "JETTA23: first frame",
+    "JETTA23: touch ready",
+    "VST-B8: PAGE 1 MODE 2 SPEED 65 LOAD 35"
+  ],
+  "firmware_de_referencia_separado": {
+    "nome": "std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar",
+    "sha256": "7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f",
+    "bytes": 223362048
+  }
+}

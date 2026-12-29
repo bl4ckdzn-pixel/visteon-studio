@@ -1,4 +1,50 @@
 /* An ARM-owned RGB surface. Only the OEM program owns the real display. */
+#ifdef VST_TELEMETRY
+// Reuse the UI23 renderer. No UI event loop, input or main display.
+#define VST_PANEL23
+#include <fcntl.h>
+#include "../b8/preview23.c"
+#include "status23.h"
+#include "home23.h"
+#include "views23.h"
+#include "audio23.h"
+static struct audio23 panel_audio23;
+static int aux23;
+#ifdef VST_IN_PROCESS23
+#include "exlap23.h"
+static struct ex_data23 ex23;
+enum { AUX_VOLTS=0, AUX_OIL=1, AUX_FIRST=2, AUX_END=AUX_FIRST+EX_REFUEL };
+
+static void next_aux23(uint64_t now){
+    do {
+        aux23=(aux23+1)%AUX_END;
+    } while(aux23>=AUX_FIRST && !ex_fresh23(&ex23.field[aux23-AUX_FIRST],aux23-AUX_FIRST,now));
+}
+
+static void draw_engine23(int id,uint64_t now) {
+    static const char *const labels[EX_REFUEL]={"Potência","Torque","Pressão abs.","Turbo rel.","Líquido de arref."};
+    const struct ex_sample23 *s=&ex23.field[id];
+    int fresh=ex_fresh23(s,id,now);
+    if(id==EX_BAR || id==EX_PERCENT){
+        // The two reported quantities are absolute bar and relative %.
+        // Neither is boost in gauge bar. Do not assume sea-level pressure.
+        char text[20]="--";
+        if(fresh){
+            dpFormatReading(text,id==EX_BAR?0:8,s->value);
+            double fraction=s->value/(id==EX_BAR?5.1:100.);
+            dpNeedle(645,224,126.*(2.*fraction-1.)*.01745329252,0,98);
+        }
+        dpDigits(645,205,text,1);
+        vc(645,237,id==EX_BAR?"bar":"%",0,0xf7f7f7);
+    }else{
+        int kind=id==EX_KW?CAR_POWER:id==EX_NM?CAR_TORQUE:CAR_COOLANT;
+        if(fresh){car_frame.dial[kind]=s->value;car_sampled=1;}
+        dpSportReading(645,224,98,1,kind,126.,0.);
+    }
+    vc(645,359,labels[id],0,0xdddddd);
+}
+#endif
+#else
 #define VST_VMF_ONLY
 #include "pq_dials.h"
 static uint8_t font[3670912], pixels[480][800][3];
@@ -19,22 +65,118 @@ static void alpha_px(int x,int y,uint32_t fg,unsigned a) {
 }
 #include "../guest_vehicle/vehicle_pro.h"
 #include "../b8/Sport21.h"
+#endif
 
-static int load_font(void) {
-    FILE *f=fopen("/opt/vstudio/font.raw","rb");
+static int load_font_file23(const char *path) {
+    FILE *f=fopen(path,"rb");
     if(!f) return 0;
     int ok=fread(font,1,sizeof font,f)==sizeof font && fgetc(f)==EOF;
     fclose(f);
     return ok;
 }
+#ifndef VST_IN_PROCESS23
+static int load_font(void) { return load_font_file23("/opt/vstudio/font.raw"); }
+#endif
 
 static void format_number(char *buf,int n,int digits) {
     if(!digits) snprintf(buf,32,"%d",n);
     else snprintf(buf,32,"%s%d,%d",n<0?"-":"",abs(n)/10,abs(n)%10);
 }
 
-static int render(const struct live *s,int connected,uint64_t now) {
+static int save_surface(void) {
+#ifdef VST_TELEMETRY
+    draw_audio_notice23(&panel_audio23);
+#endif
+#ifdef VST_IN_PROCESS23
+    return 1; // The host submits the private RGB buffer after rechecking focus.
+#else
+    FILE *f=fopen("panel.new","wb");
+    if(!f) return 0;
+    int ok=fwrite(pixels,1,sizeof pixels,f)==sizeof pixels;
+    return fclose(f)==0 && ok && rename("panel.new","panel.rgb")==0;
+#endif
+}
+
+static void render_footer(const struct live *s,int connected,uint64_t now) {
+    const char *const status[]={"Ignição","Luzes","Marcha à ré","Modo noturno"};
+    const int keys[]={IGNITION,LIGHTS,REVERSE,NIGHT};
+    const char *const positive[]={"Ligada","Acesas","Engatada","Ligado"};
+    const char *const negative[]={"Desligada","Apagadas","Desengatada","Desligado"};
+    for(int i=0;i<4;i++) {
+        int id=keys[i],x=100+200*i;
+        if(i)for(int y=413;y<467;y++)px(x-100,y,0x53555a);
+        vc(x,409,status[i],0,0xb4b6bd);
+        const char *label=!connected||!available(s,id,now)?"--":s->field[id].value?positive[i]:negative[i];
+        vc(x,441,label,0,0xffffff);
+    }
+}
+
+static int render(const struct live *s,int connected,uint64_t now,int selected) {
+    (void)selected;
     memset(pixels,0,sizeof pixels);
+#ifdef VST_TELEMETRY
+    car_use_vmf(s,connected,now);
+    if (selected==MENU23 || selected==MORE23) {
+        if(!art)return 0;
+        bpage=selected==MORE23?9:0;
+        profile=2; // Tile illustration only.
+        dpMenu();
+        dpStatusLine();
+        return save_surface();
+    }
+    if (selected==AUDIO23) {
+        render_audio23(s,connected,now);
+        return save_surface();
+    }
+    if (selected==VEHICLE23) {
+        render_vehicle23(s,connected,now);
+        render_footer(s,connected,now);
+        return save_surface();
+    }
+    if (selected==STATUS23) {
+        render_status23(s,connected,now);
+        return save_surface();
+    }
+    if (selected==HOME23) {
+        render_home23(s,connected,now);
+        return save_surface();
+    }
+    const char *title=!connected?"Sem comunicação":car_sampled?"Monitor de desempenho":"Aguardando dados";
+    connected=car_sampled;
+    dpSportCompact=1;
+    dpStatusLine();
+    vc(400,53,title,1,0xffffff);
+    grad(0,100,800,161,0x030305,0x151516);
+    grad(0,261,800,132,0x1a1b1c,0x030304);
+    for (int i=0;i<2;i++) {
+        int cx=i?400:155,radius=i?125:98;
+        dpPlate(cx,224,0,radius);
+        dpSportReading(cx,224,radius,!i,i?CAR_RPM:CAR_SPEED,126.,0.);
+        vc(cx,359,i?"Rotação":"Velocidade",0,0xdddddd);
+    }
+    dpPlate(645,224,0,98);
+#ifdef VST_IN_PROCESS23
+    if(aux23>=AUX_FIRST)draw_engine23(aux23-AUX_FIRST,now);
+    else
+#endif
+    if(aux23==1) {
+        dpSportReading(645,224,98,1,CAR_OIL,126.,0.);
+        vc(645,359,"Óleo",0,0xdddddd);
+    } else {
+        char volts[32]="--";
+        if(car_sampled && available(s,VOLTS100,now)){
+            int n=s->field[VOLTS100].value;
+            format_number(volts,(n+5)/10,1);
+            char *comma=strchr(volts,',');
+            if(comma) *comma='.';
+            dpNeedle(645,224,126.*(2.*fmax(0.,fmin(1.,(n-800)/800.))-1.)*.01745329252,0,98);
+        }
+        dpDigits(645,205,volts,1);
+        vc(645,237,"V",0,0xf7f7f7);
+        vc(645,359,"Tensão",0,0xdddddd);
+    }
+    box(0,398,800,1,0xd71926);
+#else
     const int ids[]={KMH100,RPM4,VOLTS100};
     const char *const labels[]={"Velocidade","Rotação","Bateria"};
     const char *const units[]={"km/h","rpm","V"};
@@ -74,23 +216,12 @@ static int render(const struct live *s,int connected,uint64_t now) {
         vc(cx,cy+7,units[i],0,0xdddddf);
         vc(cx,357,labels[i],0,0xffffff);
     }
-    const char *const status[]={"Ignição","Luzes","Marcha à ré","Freio de mão"};
-    const int keys[]={IGNITION,LIGHTS,REVERSE,HANDBRAKE};
-    const char *const positive[]={"Ligada","Acesas","Engatada","Acionado"};
-    const char *const negative[]={"Desligada","Apagadas","Desengatada","Solto"};
-    for(int i=0;i<4;i++) {
-        int id=keys[i],x=100+200*i;
-        if(i)for(int y=413;y<467;y++)px(x-100,y,0x53555a);
-        vc(x,409,status[i],0,0xb4b6bd);
-        const char *label=!available(s,id,now)?"--":s->field[id].value?positive[i]:negative[i];
-        vc(x,441,label,0,0xffffff);
-    }
-    FILE *f=fopen("panel.new","wb");
-    if(!f) return 0;
-    int ok=fwrite(pixels,1,sizeof pixels,f)==sizeof pixels;
-    return fclose(f)==0 && ok && rename("panel.new","panel.rgb")==0;
+#endif
+    render_footer(s,connected,now);
+    return save_surface();
 }
 
+#if !defined(VST_ARM23_DISPLAY) && !defined(VST_IN_PROCESS23)
 // The emulator's test channel only transports ASCII. No live frame is sent
 // unless the test explicitly requests one, and the OEM surface is never read.
 extern int compress2(unsigned char *,unsigned long *,const unsigned char *,unsigned long,int);
@@ -111,3 +242,4 @@ static int encode_frame(void) {
     free(out);
     return 0;
 }
+#endif

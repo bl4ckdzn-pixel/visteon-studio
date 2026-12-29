@@ -62,7 +62,7 @@ static void dial(int x,const char *title,double value,double min,double max,cons
  snprintf(b,sizeof(b),"%.0f",min);vt(x+28,303,b,0,VMUTED);
  snprintf(b,sizeof(b),max==2.5?"%.1f":"%.0f",max);for(char *c=b;*c;c++)if(*c==46)*c=44;vt(x+216-measure(b,0),303,b,0,VMUTED);
 }
-static void stat(int x,int y,int w,const char*name,const char*num,const char*unit,uint32_t accent){
+static void vehicleStat(int x,int y,int w,const char*name,const char*num,const char*unit,uint32_t accent){
  card(x,y,w,86);vt(x+12,y+7,name,0,VMUTED);vt(x+12,y+31,num,2,accent);vt(x+16+measure(num,2),y+46,unit,0,VMUTED);
 }
 static void draw_pro(void){
@@ -99,12 +99,12 @@ static void draw_pro(void){
   vt(20,413,"Perfis alteram apenas o modelo virtual; não modificam motor ou câmbio.",0,VMUTED);
  }else{
   card(12,130,776,55);icon32(ico1551,24,142,VBLUE);vt(70,138,"Jetta · ambiente de teste",1,VTEXT);vt(463,146,"Visteon 187C / SW 5532",0,VMUTED);
-  snprintf(b,sizeof(b),"%d",speed);stat(12,197,244,"Velocidade",b,"km/h",VTEXT);
-  snprintf(b,sizeof(b),"%.0f",rpm);stat(278,197,244,"Rotação",b,"rpm",VTEXT);
-  snprintf(b,sizeof(b),"%.0f",oil);stat(544,197,244,"Óleo",b,"°C",VORANGE);
-  snprintf(b,sizeof(b),"%.0f",88+load*.08);stat(12,295,244,"Líquido de arrefecimento",b,"°C",VTEXT);
-  snprintf(b,sizeof(b),"%.1f",13.7+load*.003);stat(278,295,244,"Tensão",b,"V",VTEXT);
-  snprintf(b,sizeof(b),"%.2f",boost);stat(544,295,244,"Pressão turbo",b,"bar",VBLUE);
+  snprintf(b,sizeof(b),"%d",speed);vehicleStat(12,197,244,"Velocidade",b,"km/h",VTEXT);
+  snprintf(b,sizeof(b),"%.0f",rpm);vehicleStat(278,197,244,"Rotação",b,"rpm",VTEXT);
+  snprintf(b,sizeof(b),"%.0f",oil);vehicleStat(544,197,244,"Óleo",b,"°C",VORANGE);
+  snprintf(b,sizeof(b),"%.0f",88+load*.08);vehicleStat(12,295,244,"Líquido de arrefecimento",b,"°C",VTEXT);
+  snprintf(b,sizeof(b),"%.1f",13.7+load*.003);vehicleStat(278,295,244,"Tensão",b,"V",VTEXT);
+  snprintf(b,sizeof(b),"%.2f",boost);vehicleStat(544,295,244,"Pressão turbo",b,"bar",VBLUE);
   vt(20,412,"Fonte: modelo virtual local · CAN real desconectado",0,VORANGE);
  }
  box(12,468,776,1,VLINE);

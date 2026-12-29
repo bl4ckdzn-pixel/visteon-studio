@@ -446,6 +446,16 @@ for path in "${GUEST_MEDIA_FILES[@]}"; do
 done
 (cd "$FACTORY_BASE_STAGE" && tar "${FACTORY_TAR_ARGS[@]}" .) | (cd "$STAGE_DIR" && tar -Uxf -)
 
+# ARM23 is self-contained. Never add a missing program or startup command
+# from the host, as that would mask a failed guest boot.
+if [[ "$FW_BASE" == 5532-ARM23-*-QEMU-APENAS ]]; then
+    for program in jetta23-vmf arm23-display; do
+        [[ -x "$STAGE_DIR/opt/vstudio/$program" ]] &&
+            grep -Fq "/opt/vstudio/$program " "$STAGE_DIR/opt/launch.sh" ||
+            { echo "Rebuild the ARM23 test image with --compact --display (missing $program)" >&2; exit 1; }
+    done
+fi
+
 if [[ -n "$BASE_ROOTFS" ]]; then
     mkdir -p "$STAGE_DIR/usr/local/qte4.7.4/lib" "$STAGE_DIR/usr/lib"
     rm -f "$STAGE_DIR/usr/lib/libQtCore.so.4" "$STAGE_DIR/usr/local/qte4.7.4/lib/libQtCore.so.4"*

@@ -2,14 +2,16 @@
 // dial plate once, then restore it for each sample (Dashboard.h, sportFrame).
 static void dpFormatReading(char s[20],int kind,double value){
  snprintf(s,20,kind==0||kind==5?"%.2f":kind==9?"%.1f":"%.0f",value);
+ if(s[0]=='-'&&!s[1+strspn(s+1,"0.")])memmove(s,s+1,strlen(s));
 }
 
 // Seven-segment display with mitred ends. Cache coverage instead of doing
 // vector operations in the frame loop on the ARM CPU.
 static void dpDigit(int x,int y,int n,int w,int h){
- static unsigned char glyph[10][39][22],ready;
+ static unsigned char glyph[11][39][22],ready;
  if(!ready){
-  static const unsigned segments[]={63,6,91,79,102,109,125,7,127,111};
+  // The final glyph is the middle segment, used for signs and missing samples.
+  static const unsigned segments[]={63,6,91,79,102,109,125,7,127,111,64};
   // centre, orientation, half length
   const int strokes[][4]={{21,3,0,19},{39,20,1,18},{39,56,1,18},
                           {21,73,0,19},{3,56,1,18},{3,20,1,18},{21,38,0,19}};
@@ -21,7 +23,7 @@ static void dpDigit(int x,int y,int n,int w,int h){
     int alpha=(7-across)*102,edge=(seg[3]+2-dx-dy)*98;
     if(alpha>edge)alpha=edge;
     if(alpha<=0)continue;
-    for(int digit=0;digit<10;digit++)if(segments[digit]&(1<<k))
+    for(int digit=0;digit<11;digit++)if(segments[digit]&(1<<k))
      glyph[digit][j][i]=alpha>255?255:alpha;
    }
   }
@@ -43,9 +45,18 @@ static void dpDigits(int x,int y,const char *s,int side){
  int gap=side?3:4,h=side?31:39;
  int w=0,point=side?7:8,narrow=side?8:10,step=(side?21:26)-(four?2:0);
  for(const char *p=s;*p;p++)w+=*p=='.'?point:*p=='1'?narrow:step;
+#ifdef VST_TELEMETRY
+ // Allow a sign on -0.85 bar and five-digit RPM without hitting the bezel.
+ int maxWidth=side?78:98;
+ while(w-gap>maxWidth&&step>narrow){
+  step--;
+  for(const char *p=s;*p;p++)if(*p!='.'&&*p!='1')w--;
+ }
+#endif
  int left=x-(w-gap)/2;
  for(;*s;s++){
   if(*s=='.'){dpDot(left+1,y+h-3,2,0xffffff);left+=point;}
+  else if(*s=='-'){dpDigit(left,y,10,step-gap,h);left+=step;}
   else if(*s>='0'&&*s<='9'){
    if(*s=='1')left-=step-narrow;
    dpDigit(left,y,*s-'0',step-gap,h);left+=step;
@@ -129,6 +140,36 @@ static void dpPQPlate(int cx,int cy,int radius,int face){
    pqSample21(texture,size,center+x*step,v,cx+x,cy+y);
  }
 }
+// Both Sport surfaces must use one sample for the digits and the needle.
+static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc,double elapsed){
+ const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
+ const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
+ int y=cy-(side?19:24);
+ vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
+#ifdef VST_TELEMETRY
+ (void)elapsed;
+ double v;
+ // A G-vector cannot be inferred from the scalar vehicle signals.
+ if(kind==5||!car_read_dial(kind,&v)||!isfinite(v)){
+  dpDigits(cx,y,"--",side);
+  return;
+ }
+ // Gauge pressure can be below ambient. Clamp only the travel of the hand.
+ double min=kind==0?-1.:kind==1||kind==4?-60.:0.;
+ double fraction=fmax(0.,fmin(1.,(v-min)/(limits[kind]-min)));
+ dpNeedle(cx,cy,arc*(2.*fraction-1.)*.01745329252,0,radius);
+#else
+ double values[10],lat,lon;
+ sportValues(elapsed,values,&lat,&lon);
+ double v=values[kind];
+ if(kind==5){
+  if(v>.001)dpNeedle(cx,cy,atan2(lat,-lon),1,radius);
+ }else dpNeedle(cx,cy,arc*(2.*fmin(1.,v/limits[kind])-1.)*.01745329252,0,radius);
+#endif
+ double shown=kind==2?displayPower(v):kind==6?displayTorque(v):kind==7?displayDistance(v):v;
+ char s[20];dpFormatReading(s,kind,shown);
+ dpDigits(cx,y,s,side);
+}
 static void dpDial(int slot,int kind){
  int cx=400+(slot-1)*(dpSportCompact?245:229);
  int cy=dpSportCompact?224:244;
@@ -146,18 +187,9 @@ static void dpDial(int slot,int kind){
   else dpPQPlate(cx,cy,radius,face);
   return;
  }
- double values[10],lat,lon;
- sportValues(sportSampleAt-sportSince,values,&lat,&lon);
- const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
- double v=values[kind];
- if(kind==5){
-  if(v>.001)dpNeedle(cx,cy,atan2(lat,-lon),1,radius);
- }else{
-  double arc=face==3?126.:135.;
-  dpNeedle(cx,cy,arc*(2.*fmin(1.,v/limits[kind])-1.)*.01745329252,0,radius);
- }
- double shown=kind==2?displayPower(v):kind==6?displayTorque(v):kind==7?displayDistance(v):v;
- const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
- char s[20];dpFormatReading(s,kind,shown);
- dpDigits(cx,cy-(side?19:24),s,side);vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
+#ifdef VST_TELEMETRY
+ // The fast Sport loop normally caches the header until the next minute.
+ if(slot==0)dpStatusLine();
+#endif
+ dpSportReading(cx,cy,radius,side,kind,face==3?126.:135.,sportSampleAt-sportSince);
 }

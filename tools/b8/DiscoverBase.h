@@ -1,5 +1,8 @@
 // Discover Pro MY18, adapted to the Visteon 800 × 480 framebuffer.
 // Menu and Home are different surfaces. First page follows the Golf 7.5 Discover Pro (MY18, UK).
+#ifdef VST_TELEMETRY
+#include "../jetta_live/telemetry.h"
+#endif
 enum { DP_CLOCK=64,DP_WLAN,DP_VOICE,DP_ASSIST,DP_LOGO,DP_STATIONS,DP_IMAGES,
  DP_COMPASS,DP_TV,DP_BAND,DP_ADVANCED,DP_MANUAL,DP_SURFACE,DP_VOLUME,DP_UNITS,DP_SEATS };
 enum { DP_FACE=1, DP_FEET=2, DP_GLASS=4 };
@@ -11,16 +14,44 @@ static int dpMapPanel=1,dpSportCompact;
 static int dpClock12,dpClockOffset,dpNavVol=60,dpVoiceVol=50,dpParking=35,dpSpeech=25;
 static void dpTitle(const char *s);
 static void dpPicker(void);
+static int dpClockSeconds(void){
+#ifdef VST_TELEMETRY
+ int sec;
+ return car_clock(&sec)&&sec>=0&&sec<86400?sec:-1;
+#else
+ return (uiTime+(int)last+dpClockOffset+86400)%86400;
+#endif
+}
+static void dpStatusLine(void){
+ grad(0,0,800,41,0x101113,0x020204);box(0,41,800,1,0x404042);
+ int sec=dpClockSeconds();
+ char time[32]="--:--";
+ if(sec>=0){
+  int t=sec/60,h=t/60;
+  if(dpClock12)snprintf(time,sizeof time,"%d:%02d %s",h%12?h%12:12,t%60,h<12?"AM":"PM");
+  else snprintf(time,sizeof time,"%02d:%02d",h,t%60);
+ }
+ vc(400,8,time,0,0xffffff);
+ sprite(dpArtStatusCar,18,7,0xc3c5c7);
+#ifdef VST_TELEMETRY
+ // The current driving profile is not a measured vehicle signal.
+ vt(art?52:18,8,"Veículo",0,0xe7e7e9);
+ double outside;
+ char temp[32]="-- °C";
+ if(car_outside(&outside)&&isfinite(outside)){
+  snprintf(temp,sizeof temp,"%.1f °C",outside);
+  char *decimal=strchr(temp,'.');
+  if(decimal&&jLang!=1)*decimal=',';
+ }
+ vt(780-measure(temp,0),8,temp,0,0xffffff);
+#else
+ vt(52,8,modes[profile],0,0xe7e7e9);
+ vt(697,8,"21,0 °C",0,0xffffff);
+#endif
+}
 static void dpBase(void){
  box(0,0,800,480,0);
- grad(0,0,800,41,0x101113,0x020204);box(0,41,800,1,0x404042);
- int t=((uiTime+(int)last+dpClockOffset)/60+1440)%1440,h=t/60;
- char time[32];
- if(dpClock12)snprintf(time,sizeof time,"%d:%02d %s",h%12?h%12:12,t%60,h<12?"AM":"PM");
- else snprintf(time,sizeof time,"%02d:%02d",h,t%60);
- vc(400,8,time,0,0xffffff);
- sprite(dpArtStatusCar,18,7,0xc3c5c7);vt(52,8,modes[profile],0,0xe7e7e9);
- vt(697,8,"21,0 °C",0,0xffffff);
+ dpStatusLine();
 }
 static unsigned dpAccent(void){return menuTone==-1?0x489bff:accents[bstyle];}
 static void dpLight(void){

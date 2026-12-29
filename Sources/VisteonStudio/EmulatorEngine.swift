@@ -40,7 +40,16 @@ final class EmulatorEngine {
     var platform = "PQ"            // PQ | MQB
     var brand = "VW"               // VW | Skoda | SEAT | Audi
     var canSpeed = "HS"            // HS | LS
-    var codingHex = "0E000440040013"  // 7 bytes, VW370 (Golf/Jetta)
+    // Only the virtual Jetta ARM profile defaults to front/rear OPS without RVC.
+    // Always keep an explicit coding override and other vehicles intact.
+    private var customCodingHex: String?
+    private var jettaSensors: Bool {
+        arm23 && platform == "PQ" && brand == "VW" && codingFileOverride.isEmpty && codingHex == "0E000400040013"
+    }
+    var codingHex: String {
+        get { customCodingHex ?? (arm23 && platform == "PQ" && brand == "VW" ? "0E000400040013" : "0E000440040013") }
+        set { customCodingHex = newValue }
+    }
 
     // MARK: Vídeo
     var refreshSeconds = StudioEdition.startsInMIB ? 0.55 : 1.2       // live-frame interval (lower = more fps)
@@ -64,7 +73,18 @@ final class EmulatorEngine {
     var vipPort = StudioEdition.name == "Visteon Studio MIB2" ? 4479 : 4444
 
     private(set) var running = false
-    private(set) var frame: CGImage?
+    private var oemFrame: CGImage?
+    private(set) var panel23 = VMFPanel()
+    private(set) var parkingPreset = 0
+    var frame: CGImage? { panel23.image ?? oemFrame }
+    var arm23: Bool {
+        let name = URL(fileURLWithPath: firmwareTar).lastPathComponent
+        return name.hasPrefix("5532-ARM23-") && name.hasSuffix("-QEMU-APENAS.tar")
+    }
+    var vmf23: Bool {
+        let name = URL(fileURLWithPath: firmwareTar).lastPathComponent
+        return name.hasPrefix("5532-VMF-UI23-") && name.hasSuffix("-QEMU-APENAS.tar")
+    }
     private(set) var guestUIVisible = false
     private(set) var currentPage: Int?
     private(set) var bootStarted: Date?
@@ -351,7 +371,9 @@ final class EmulatorEngine {
         wakeAttempted = false
         seenReady = false
         lastVisitToDarkScreen = nil
-        frame = nil
+        oemFrame = nil
+        panel23 = VMFPanel()
+        parkingPreset = 0
         guestUIVisible = false
         radioRefresh = RadioRefresh()
         bootStarted = Date()
@@ -404,6 +426,7 @@ final class EmulatorEngine {
             }
             logFile = destination
             var args = [runner, "--fw", firmwareTar, "--coding-file", coding, "--headless", "--qmp", qmpSock]
+            if vmf23 { args += ["--cmd-sock", session.appendingPathComponent("vmf.sock").path] }
             if !vipImage.isEmpty { args += ["--vip-image", vipImage] }
             if !baseRootfs.isEmpty { args += ["--base-rootfs", baseRootfs] }
             for (flag, source, name) in [("--usb", usbImage, "usb.img"), ("--sd", sdImage, "sd.img")] where !source.isEmpty {
@@ -458,7 +481,8 @@ final class EmulatorEngine {
             running = true
             safeTicks = 0
             log = "Subindo QEMU; acompanhe o log durante o boot."
-            let environment = env(), script = daemon, port = vipPort
+            let script = daemon, port = vipPort
+            let environment = env().merging(["VS_EMU_PANEL23": vmf23 ? "1" : (arm23 ? "guest" : "0")]) { _, value in value }
             pendingBridge = PendingBridge(socket:qmpSock) {
                 try EmuBridge(python: "/usr/bin/env", env: environment,
                               daemon: script, qmpSock: qmpSock,
@@ -473,6 +497,7 @@ final class EmulatorEngine {
     }
 
     private func finishSession() {
+        panel23.hide()
         try? mediaPipe?.fileHandleForWriting.close()
         mediaPipe = nil
         pickerOpen = false
@@ -506,7 +531,7 @@ final class EmulatorEngine {
         // The runner's EXIT trap terminates its own ARM and RH850 children.
         // Never use pkill to stop unrelated emulators.
         if let proc, proc.isRunning { proc.terminate() }
-        frame = nil
+        oemFrame = nil
         guestUIVisible = false
         currentPage = nil
         log = "Encerrando QEMU…"
@@ -562,6 +587,7 @@ final class EmulatorEngine {
         }
         let reply = await active.command("shot \(path)")
         guard running, bridge === active, !Task.isCancelled else { return }
+        if vmf23 && reply != "OK" { panel23.hide() }
         let previousPage = currentPage
         updatePageFromLog()
         if let mediaPipe, vehiclePanelOpen, jetta22, b8Page == 25 || (jetta23 && b8Page == 16) {
@@ -592,7 +618,11 @@ final class EmulatorEngine {
         }
         if reply == "OK", let raw = FileManager.default.contents(atPath: path),
            let img = Self.decodePPM(raw) {
-            frame = img
+            oemFrame = img
+            if vmf23, let root = logFile?.deletingLastPathComponent() {
+                if panel23.restoredFM(page: currentPage, raw: raw) { currentPage = 249 }
+                panel23.sample(page: currentPage, raw: raw, bridge: active, root: root)
+            }
             if !guestUIVisible && (!jetta20 || vehiclePanelOpen) && Self.hasLitPixels(raw) { guestUIVisible = true }
             if jetta20, !guestUIVisible, let start = bootStarted, Date().timeIntervalSince(start) > 90 {
                 bootStage = "Sem imagem da bancada ARM. Confira a inicialização em Ver log."
@@ -687,6 +717,7 @@ final class EmulatorEngine {
             }
             log = guestUIVisible ? "Emulação em execução" : bootStage
         } else if let reply {
+            panel23.hide()
             log = "Aguardando frame — \(reply == "OK" ? "imagem inválida" : reply)"
         } else {
             log = "Ponte do emulador encerrou. Pare e reinicie; consulte o log."
@@ -733,6 +764,7 @@ final class EmulatorEngine {
                 hmiBegan = Date()
             }
             for line in lines {
+                if vmf23 { panel23.receive(line) }
                 if line.contains("VST-GUEST: native menu OPEN") {
                     vehiclePanelOpen = true
                     b8MenuPending = false
@@ -878,8 +910,34 @@ final class EmulatorEngine {
     }
 
     /// Inject a touch at display coordinate (0..799, 0..479).
+    func openVMF(_ page: VMFPanel.Page) {
+        guard vmf23, running, let bridge, let root = logFile?.deletingLastPathComponent() else { return }
+        panel23.request(page.command, bridge: bridge, root: root)
+    }
+
+    func virtualParking(_ preset: Int) {
+        guard arm23, running, bridge != nil, (0...2).contains(preset) else { return }
+        parkingPreset = preset
+        let bank = (jettaSensors && panel23.reversing && preset == 0) ? 1 : preset
+        forwardInput("ops23 \(bank)")
+    }
+
+    func virtualReverse(_ enabled: Bool) {
+        guard vmf23 || arm23, running, bridge != nil else { return }
+        panel23.setReverse(enabled)
+        // The virtual VIP models the gear and parking module separately.
+        // A button or proximity event stays selected when reverse ends.
+        let command = jettaSensors && parkingPreset == 0 ? "parkreverse23" : "reverse23"
+        forwardInput(command + (enabled ? " 1" : " 0"))
+    }
+
     func tap(x: Int, y: Int) {
         guard (0..<800).contains(x), (0..<480).contains(y) else { return }
+        if vmf23, panel23.active {
+            guard panel23.image != nil, let bridge, let root = logFile?.deletingLastPathComponent() else { return }
+            if let key = panel23.tap(x: x, y: y, bridge: bridge, root: root) { button(key) }
+            return
+        }
         // A tap on the welcome image skips it without selecting a hidden tile.
         if welcome != nil { redrawWelcome(); return }
         if br10 && guestUIVisible && b8MenuPending { b8MenuPending = false }
@@ -903,6 +961,10 @@ final class EmulatorEngine {
     func button(_ name: String) {
         if jetta16 && vehiclePanelOpen { jettaKey(name); return }
         guard Self.buttons.contains(name) else { return }
+        if vmf23 || arm23 {
+            if name == "MUTE" { forwardInput("mute23"); return }
+            panel23.hide()
+        }
         if br10 && name != "RADIO" && guestUIVisible { b8MenuPending = false }
         forwardInput("btn \(name)")
     }
@@ -910,6 +972,11 @@ final class EmulatorEngine {
     // Reserved virtual keys are interpreted by the UI21 ARM guest.
     // The guest sends the same MIX event as the on-screen volume slider.
     func volume(_ direction: Int) {
+        if vmf23 || arm23 {
+            if direction == 0 { button("MUTE") }
+            else { forwardInput(direction < 0 ? "volume23 -1" : "volume23 1") }
+            return
+        }
         guard jetta21, guestUIVisible, vehiclePanelOpen, welcome == nil else { return }
         let key = direction < 0 ? 652 : direction > 0 ? 713 : 700
         forwardInput("tap \(key) 2", animateVolume: true)
