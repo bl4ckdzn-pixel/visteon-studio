@@ -94,6 +94,10 @@ def prepare(src, dst, objects_only=False, passive_ls=False):
     target->active = false;''')
     edit(PAGES, '    target->scr_id = kNoScreen;', '''    target->scr_id = kNoScreen;
     Ui23ProtectedRemoved(scr_id, m_deferred_delete);''')
+    # Screens without a factory never reach the removal above. The host's
+    # own close request for them lands here, with no page to stop.
+    unbuilt = '    if (scr_id == kScrUnsupportedPopup) {'
+    edit(PAGES, unbuilt, '    Ui23ProtectedCancelled(scr_id);\n' + unbuilt)
     for dispatch in ('OnTouchEvent', 'OnIgdtTouchEvent'):
         start = files[PAGES].index('void VPageManager::' + dispatch + '(')
         end = files[PAGES].index('\n}', start)

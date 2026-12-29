@@ -148,6 +148,17 @@ void Ui23ProtectedRemoved(uint8_t screen, const void* instance) {
     __sync_fetch_and_and(&protectedMask, ~(1u << i));
 }
 
+void Ui23ProtectedCancelled(uint8_t screen) {
+    const int i = Ui23ProtectedIndex(screen);
+    if (i < 0) return;
+    Guard guard;
+    // A recorded instance means the window exists. Only its removal counts.
+    if (!guard.held || protectedInstance[i]) return;
+    Withdraw();
+    Ui23SceneInvalidate();
+    __sync_fetch_and_and(&protectedMask, ~(1u << i));
+}
+
 void Ui23VehiclePage(const void* page, bool active) {
     Guard guard;
     if (!guard.held || !page || (!active && state.assigned != page)) return;

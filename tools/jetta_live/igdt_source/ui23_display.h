@@ -21,6 +21,9 @@ inline int Ui23ProtectedIndex(uint8_t screen) {
 }
 void Ui23ProtectedWindow(uint8_t screen, const void* instance);
 void Ui23ProtectedRemoved(uint8_t screen, const void* instance);
+// The host explicitly closed a protected window that was never built. It
+// ends only that veto: a built window still needs its matching removal.
+void Ui23ProtectedCancelled(uint8_t screen);
 bool Ui23LockDisplay();
 void Ui23UnlockDisplay();
 bool Ui23DisplayAllowed(); // called only with the IGDT lock held

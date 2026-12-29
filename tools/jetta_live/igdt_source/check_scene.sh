@@ -42,6 +42,9 @@ set +e
         -I"$here" -I"$tmp/hmi" "$home/test_park_contact.cpp" -o park_contact
     ./park_contact
     nice -n 17 "${CXX:-c++}" -std=c++98 -UNDEBUG -I"$tmp/hmi" -I"$home" -I"$here" \
+        "$home/test_protected_cancel.cpp" "$home/ui23_owner.cpp" -o protected_cancel
+    ./protected_cancel
+    nice -n 17 "${CXX:-c++}" -std=c++98 -UNDEBUG -I"$tmp/hmi" -I"$home" -I"$here" \
         "$home/test_vmf_listener.cpp" "$tmp/hmi/service/vmf/vmf_frame.cpp" -o vmf_listener
     ./vmf_listener
     ./vmf_listener fail
