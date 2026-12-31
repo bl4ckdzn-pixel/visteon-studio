@@ -2,6 +2,53 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
+## UI23 para a central 5532 · versão 2
+
+Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A primeira versão abriu em uma central real, com defeitos. A versão 2 os corrige e ainda não foi testada na central.
+
+O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
+
+| | |
+|---|---|
+| ![Menu principal](docs/ui23-v2/menu-1.png)<br>Menu principal | ![Rádio com a barra diminuída](docs/ui23-v2/radio-barra-diminuida.png)<br>Rádio com a barra diminuída |
+| ![Estado do veículo com o menu de páginas](docs/ui23-v2/selecao-sport-offroad.png)<br>Estado do veículo com o menu de páginas | ![Monitor de desempenho](docs/ui23-v2/sport.png)<br>Monitor de desempenho |
+| ![Perfil de condução](docs/ui23-v2/modo-de-conducao.png)<br>Perfil de condução | ![Climatização](docs/ui23-v2/climatizacao.png)<br>Climatização |
+| ![Balanço e fader](docs/ui23-v2/balanco-fader.png)<br>Balanço e fader | ![Aplicativos](docs/ui23-v2/aplicativos.png)<br>Aplicativos |
+
+As 34 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
+
+### Funções
+
+| Área | O que a UI23 faz |
+|---|---|
+| Rádio | FM e AM, 15 memórias, busca, varredura, sintonia manual e lista de emissoras |
+| Mídia | Troca de fonte, tocar, pausar, avançar, voltar, repetir e misturar |
+| Telefone | Bluetooth, busca de aparelhos, discar, atender e desligar |
+| Som | Volume, mudo, equalizador, balanço, fader e volumes por função |
+| Veículo | Velocidade, rotação, portas, luzes, bateria, viagem, autonomia e revisão |
+| Condução | Só os perfis que o carro anuncia |
+| Climatização | Temperaturas, ventilador, A/C e aquecimento dos bancos, com animação |
+| Personalização | Cor do tema, HOME, páginas próprias, tela de inicialização e nome do perfil |
+| App-Connect | O CarPlay abre pela UI23. Android Auto e MirrorLink abrem pela tela original |
+| Spotify | Por Bluetooth, com o aplicativo no telefone |
+| Outros | Cronômetro, imagens, idiomas, unidades, data e hora |
+
+Quando a central não informa um valor, a tela mostra `--` ou "Sem dados". A lista completa, com o que falta em cada item, está na [auditoria de funções](docs/AUDITORIA-FUNCOES-UI23.md).
+
+### Uso na central
+
+- **Antifurto:** a tela e a verificação são as de fábrica.
+- **Trocar de interface:** segure os dois botões giratórios e o SETUP por 15 segundos. O mesmo gesto volta para a UI23.
+- **Queda:** a UI23 reabre sozinha. Depois de 4 quedas em 10 minutos, a original abre até a próxima partida.
+- **ParkPilot:** o aviso de fábrica aparece por cima e, quando fecha, a UI23 volta.
+
+### Ainda não funciona
+
+- Câmera de ré, navegação, trânsito e Car-Net.
+- Turbo, potência e torque: dependem da [ponte ESP32-S3](tools/jetta_bridge/README.md), que não foi montada.
+- Waze e espelhamento do iPhone: dependem da ponte e do [receptor de tela](tools/tela23/README.md), sem ensaio com iPhone.
+- Android Auto e MirrorLink dentro da UI23.
+
 ## Visteon Studio para macOS
 
 O aplicativo trabalha com os TARs da **5532 LS** e da **UI23.1**. Para montá-lo no Mac com o ambiente de bancada, execute `sh make-mib2.sh` e abra `dist/Visteon Studio MIB2.app`.
