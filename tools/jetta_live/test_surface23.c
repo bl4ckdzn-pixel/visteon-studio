@@ -123,6 +123,7 @@ static uint64_t tap(int x,int y) {
     ui23_touch(f.serial,UI23_DOWN,x,y);
     ui23_touch(f.serial,UI23_UP,x,y);
     assert(ui23_draw());
+    while(ui23_animating()){f.now+=60;assert(ui23_draw());}   // the page at rest
     return f.checksum;
 }
 

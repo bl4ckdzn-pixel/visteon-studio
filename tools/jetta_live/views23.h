@@ -25,17 +25,71 @@ static void paging_title23(const char *title) {
     }
 }
 
-// Guarda o fundo antes de desenhar o rodapé e, sem toque recente, devolve a
-// parte de cima dele. Sobram os ícones, sem rótulos, numa barra mais baixa.
-static unsigned char footer_under23[(FOOTER_FOLD23-FOOTER_TOP23)*800*3];
+// A barra inferior é desenhada sempre inteira e guardada em duas camadas: o
+// fundo sem ela e a barra pronta. fold23 (0 inteira, 256 baixa) mistura as duas:
+// a barra desce, os rótulos somem e os ícones se centram na altura que sobra.
+enum { FOOT_H23=480-FOOTER_TOP23, FOLD_MS23=240 };
+static unsigned char footer_under23[FOOT_H23][800][3], footer_full23[FOOT_H23][800][3];
+static short footer_rule23[8];               // divisórias verticais
+static int footer_rules23, footer_ready23;
+static int fold23, fold_from23, fold_to23;
+static uint64_t fold_at23;
+static int footer_page_now23(void);          // a página atual tem barra que diminui
+static int fold_eased23(void);               // só o menu principal anima
+static int fold_moving23(void) { return fold23!=fold_to23; }
+static void fold_step23(uint64_t now) {
+    int want=footer_page_now23() && !footer_visible23(now)?256:0;
+    if(want!=fold_to23){fold_from23=fold23;fold_to23=want;fold_at23=now;}
+    if(fold23==fold_to23)return;
+    int p=!fold_eased23() || now-fold_at23>=FOLD_MS23?1024:(int)((now-fold_at23)*1024/FOLD_MS23);
+    p=p*p/1024*(3072-2*p)/1024;              // acelera e desacelera
+    fold23=fold_from23+(fold_to23-fold_from23)*p/1024;
+}
+static int footer_taken23;
 static void footer_begin23(void) {
     memcpy(footer_under23,pixels[FOOTER_TOP23],sizeof footer_under23);
+    footer_taken23=1;
+}
+// Clareia: a barra é preta, então cada camada só acrescenta o próprio traço.
+static void footer_add23(int from,int to,int alpha) {
+    if(to<FOOTER_TOP23 || to>=480)return;
+    const uint8_t *s=footer_full23[from-FOOTER_TOP23][0];
+    uint8_t *d=pixels[to][0];
+    for(int i=0;i<2400;i++){int v=s[i]*alpha>>8;if(v>d[i])d[i]=v;}
+}
+static void footer_compose23(void) {
+    if(!fold23){memcpy(pixels[FOOTER_TOP23],footer_full23,sizeof footer_full23);return;}
+    int top=FOOTER_TOP23+(FOOTER_FOLD23-FOOTER_TOP23)*fold23/256,drop=3*fold23/256;
+    memcpy(pixels[FOOTER_TOP23],footer_under23,(top-FOOTER_TOP23)*2400);
+    memset(pixels[top],0,(480-top)*2400);
+    memcpy(pixels[470],footer_full23[470-FOOTER_TOP23],10*2400);   // feixe de luz da base
+    int alpha=256-2*fold23;
+    if(alpha>0)for(int y=FOOTER_TOP23+4;y<430;y++)if(y>top+1)footer_add23(y,y,alpha);
+    for(int y=430;y<470;y++)if(y+drop>top+1)footer_add23(y,y+drop,256);
+    memcpy(pixels[top],footer_full23,2*2400);                      // linha do topo
+    for(int i=0;i<footer_rules23;i++){
+        int x=footer_rule23[i];
+        const uint8_t *c=footer_full23[440-FOOTER_TOP23][x];
+        box(x,top+2,1,468-top,0);
+        for(int y=470;y<474;y++)memcpy(pixels[y][x],footer_full23[y-FOOTER_TOP23][x],3);
+        box(x,405+33*fold23/256,1,64-30*fold23/256,c[0]<<16|c[1]<<8|c[2]);
+    }
 }
 static void footer_fold23(int keep) {
-    if(footer_visible23(frame_now23))return;
-    if(keep)memcpy(pixels[FOOTER_TOP23],footer_under23,sizeof footer_under23);
-    else box(0,FOOTER_TOP23,800,FOOTER_FOLD23-FOOTER_TOP23,0);
-    box(0,FOOTER_FOLD23,800,2,dpAccent());
+    memcpy(footer_full23,pixels[FOOTER_TOP23],sizeof footer_full23);
+    if(!keep && !footer_taken23)memset(footer_under23,0,sizeof footer_under23);
+    footer_taken23=0;
+    footer_rules23=0;
+    for(int x=1;x<799 && footer_rules23<8;x++){
+        const uint8_t *c=footer_full23[440-FOOTER_TOP23][x];
+        int rule=c[0]>32;
+        for(int y=409;rule && y<466;y+=4)
+            rule=!memcmp(footer_full23[y-FOOTER_TOP23][x],c,3) &&
+                 footer_full23[y-FOOTER_TOP23][x-1][0]<24 && footer_full23[y-FOOTER_TOP23][x+1][0]<24;
+        if(rule)footer_rule23[footer_rules23++]=x;
+    }
+    footer_ready23=1;
+    footer_compose23();
 }
 static void footer23(const char *l,const char *r) {
     box(0,398,800,82,0);
@@ -166,8 +220,9 @@ static void vnav23(void){
 }
 // Rodapé b8 que diminui para a barra só de ícones após FOOTER_IDLE_MS.
 static void dpFooterAuto23(void){
-    footer_begin23(); dpFooter(); footer_fold23(1);
+    footer_begin23(); dpFooter();
     dpLight();   // feixe de luz accent na base (muda com a cor do tema)
+    footer_fold23(1);
 }
 #endif
 static int load_side_file23(const char *atlas_path,const char *name,uint8_t *dest,size_t size) {
@@ -212,6 +267,7 @@ static void vehicle_footer23(void){
     vt(35,402,"Seleção",0,0xffffff);  layer23(dpArtSelection,40,30,48,439);
     vt(180,402,"Rádio",0,0xffffff);   layer23(dpArtRadioSmall,34,30,186,435);
     setupIcon22();
+    dpLight();
     footer_fold23(1);
 }
 
@@ -239,8 +295,12 @@ static void refpage23(int p){
     tick();
     updateHue();
     sportBackdrop=p==3;
+    footer_taken23=0;
+    dpUnderFooter=footer_begin23;
+    dpDialGrow=p==3 || p==U_OFFROAD?fold23:0;
     if(!dpDraw()){ dpTitle("Discover Pro"); vc(400,206,"Função indisponível.",1,0xffffff); }
     sportBackdrop=0;
+    dpDialGrow=0;
     if(p==3 && art)sportFrame(last,1);
     dpFinish();
     if(ref_has_footer23(p))footer_fold23(0);
@@ -277,7 +337,6 @@ static void render_vehicle23(const struct live *s,int connected,uint64_t now) {
         vt(82,120,"Nenhum registro.",1,0xffffff);
     }
     vehicle_footer23();
-    dpLight();
 }
 
 // Diagnóstico do veículo (aba aberta ao tocar o registro): leitura dos sistemas.

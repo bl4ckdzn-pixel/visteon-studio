@@ -244,6 +244,11 @@ static void firstTapAfterOpsChange(VBasePage* page) {
     contact(1,748,32); contact(2,748,32); frame();
     assert(page->raw==raw+2 && page->hits==hits+2);
 }
+// The page slides in. Compare pictures only once it stands still.
+static void rest() {
+    for (int i=0;i<20000 && (i<2 || ui23_animating());++i) frame();
+    assert(!ui23_animating());
+}
 static void primaryMenuCase(unsigned requests) {
     // The fixture sends vehicle reports only. Radio must still open inside
     // UI23, and Back must restore the menu tiles below the live status bar.
@@ -252,14 +257,14 @@ static void primaryMenuCase(unsigned requests) {
     memcpy(menu,gl_fb_shim_test_backbuf()+800*42,sizeof menu);
     contact(1,100,125); frame();
     contact(2,100,125); frame();
-    frame(); frame();
+    rest();
     const uint64_t radio=ui23_native_target();
     assert(radio && radio!=menuTarget && Ui23RoutedTarget()==radio);
     assert(mgr->GetCurrentScreen()==UI23_VEHICLE_SCREEN && mgr->requests==requests);
     assert(memcmp(menu,gl_fb_shim_test_backbuf()+800*42,sizeof menu));
     contact(1,748,32); frame();
     contact(2,748,32); frame();
-    frame(); frame();
+    rest();
     const uint64_t back=ui23_native_target();
     assert(back && back!=radio && Ui23RoutedTarget()==back);
     assert(mgr->GetCurrentScreen()==UI23_VEHICLE_SCREEN && mgr->requests==requests);
@@ -372,8 +377,12 @@ static void parkedOverPrimary(unsigned requests) {
     assert(!held);
     task.OnShowPage(0x52);
     mgr->ClosePage(kScrCarOps);
-    frame(); frame(); frame();
+    // Its very first frame is the requested page, never the menu before it.
+    for (int i=0;i<20 && !ui23_native_target();++i) frame();
     assert(ui23_native_target() && mgr->GetCurrentScreen()==UI23_VEHICLE_SCREEN);
+    memcpy(behind,gl_fb_shim_test_backbuf(),sizeof behind);
+    rest();
+    assert(!memcmp(behind+800*42,gl_fb_shim_test_backbuf()+800*42,sizeof behind-800*42*4));
     assert(memcmp(before+800*42,gl_fb_shim_test_backbuf()+800*42,sizeof before-800*42*4));
     // A late display tick used to bring the old interface back.
     usleep(400*1000);

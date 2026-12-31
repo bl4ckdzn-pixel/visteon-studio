@@ -49,6 +49,7 @@ bool Ui23SceneOpen(const Ui23Owner&,const IgdtSkinTables&,IgdtRuntime&);
 bool Ui23ScenePrepared();
 // Snapshot under the display lock, for observation only. Never a grant.
 uint64_t Ui23RoutedTarget();
+int Ui23FrameInterval(int original);
 void Ui23SceneClose();
 bool Ui23SceneFrame(bool originalContact);
 bool Ui23RecentVehicle(uint64_t now);

@@ -117,14 +117,24 @@ static void dpTV(void){
  vc(62,402,"Fonte",0,0xf4f4f4);sprite(dpArtNote,33,433,0xf4f4f4);box(123,403,1,64,0x4a4a4a);
  setupIcon22();
 }
+// Set by a host whose footer folds: takes the picture below the bar.
+static void (*dpUnderFooter)(void);
 static void dpMap(void){
  dpBase();map16(0);
+ if(dpUnderFooter)for(int j=0;j<39;j++){   // the city goes on below the bar
+  const uint8_t *c=art+ui_city.offset+4*800*(346-j);
+  for(int x=0;x<800;x++,c+=4)px(x,389+j,c[0]<<16|c[1]<<8|c[2]);
+ }
  if(bpage==12){
   for(int y=42;y<393;y++)for(int x=0;x<292;x++)alpha_px(x,y,0x030405,223);
   vt(25,60,"Trânsito",1,0xffffff);box(16,103,260,1,0x444444);
   vt(25,116,"R. Augusta",1,0xffffff);vt(25,160,"4 min",0,0xffc22b);
   box(16,208,260,1,0x444444);
   bBorder(20,236,250,56,0x818181);vc(145,248,detour?"Cancelar desvio":"Desvio",1,0xffffff);
+ }
+ if(dpUnderFooter){
+  if(bpage==12)for(int y=393;y<428;y++)for(int x=0;x<292;x++)alpha_px(x,y,0x030405,223);
+  dpUnderFooter();
  }
  box(0,393,800,87,0);box(0,393,800,1,0x2873cf);
  const char *titles[]={"Destino","Meus dest.","POIs","Vista","Mídia",routeRun?"Pausar":"Iniciar","Ajustes"};
@@ -335,9 +345,11 @@ static void dpOffroad(void){
  dpBase();vc(400,53,"Indicação off-road",1,0xffffff);
  double vals[]={0,heading16,86+load*.23*response_factor(),88+load*.08,displayDistance(speed)};
  for(int i=0;i<3;i++){
-  int cx=171+229*i,k=offroad[i],x=cx-103,y=141;
+  int down=15*dpDialGrow/256;             // no arrows to leave room for
+  int cx=171+229*i,k=offroad[i],x=cx-103,y=141+down;
   int ok=dpOffroadRead(k,&vals[k]);
-  dpInstrumentArrows(cx);
+  if(!dpDialGrow)dpInstrumentArrows(cx);
+  else if(dpDialGrow<128)dpFadingArrows(cx,256-2*dpDialGrow);
   if(k==0){
    sprite(dpArtSteeringRing,x,y,-1);sprite(dpArtSteeringWheel,x,y,-1);
    sprite(dpArtSteeringInner,x,y,-1);if(ok)sprite(dpArtPointers,x,y,dpAccent());
@@ -346,19 +358,19 @@ static void dpOffroad(void){
    const char *directions[]={"N","L","S","O"};
    for(int j=0;j<36&&ok;j++){
     double a=(j*10-heading16)*.01745329252,sn=sin(a),cs=cos(a);
-    if(j%9==0)vc(cx+(int)round(sn*70),231-(int)round(cs*70),directions[j/9],0,0xffffff);
-    else for(int r=60;r<=(j%3?68:76);r++)dpDot(cx+(int)round(sn*r),244-(int)round(cs*r),1,0xcdcdcf);
+    if(j%9==0)vc(cx+(int)round(sn*70),231+down-(int)round(cs*70),directions[j/9],0,0xffffff);
+    else for(int r=60;r<=(j%3?68:76);r++)dpDot(cx+(int)round(sn*r),244+down-(int)round(cs*r),1,0xcdcdcf);
    }
    if(ok)sprite(dpArtNorth,x,y,dpAccent());
   }else{
    sprite(k==4?dpArtMeter:dpArtThermometer,x,y,-1);
-   if(ok)dpNeedle(cx,244,k==4?(vals[4]/280.-.5)*4.4:(vals[k]-90)*.035,0,97);
-   if(k==4)vc(cx,292,speedUnit(),0,0xffffff);
-   else sprite(k==2?dpArtOilTemp:dpArtCoolant,cx-27,281,0xffffff);
+   if(ok)dpNeedle(cx,244+down,k==4?(vals[4]/280.-.5)*4.4:(vals[k]-90)*.035,0,97);
+   if(k==4)vc(cx,292+down,speedUnit(),0,0xffffff);
+   else sprite(k==2?dpArtOilTemp:dpArtCoolant,cx-27,281+down,0xffffff);
   }
   char a[32]="--";
   if(ok){bNum(a,sizeof a,vals[k],0);if(k!=4)strcat(a,"°");}
-  vc(cx,226,a,1,0xffffff);
+  vc(cx,226+down,a,1,0xffffff);
  }
  dpFooter();
 }

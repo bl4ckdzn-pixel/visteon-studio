@@ -10,9 +10,10 @@
 #define FOOTER_FOLD23 427
 #define FOOTER_IDLE_MS 5000u
 static uint64_t last_touch23=0, frame_now23=0;
-static int vehicle_menu23;   // lista "Seleção" aberta sobre uma tela de veículo
+static int vehicle_menu23;   // painel lateral aberto (enum side_panel23), 0 nenhum
 static int footer_reveal23=0;   // o toque atual só reexibiu a barra: não roteia
-static int footer_visible23(uint64_t now){ return !last_touch23 || now-last_touch23 < FOOTER_IDLE_MS; }
+// Um painel aberto aponta para a barra: ela espera inteira até ele fechar.
+static int footer_visible23(uint64_t now){ return !last_touch23 || vehicle_menu23 || now-last_touch23 < FOOTER_IDLE_MS; }
 #include <fcntl.h>
 #include "../b8/preview23.c"
 #ifdef VST_IN_PROCESS23

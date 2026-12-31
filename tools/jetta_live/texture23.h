@@ -15,6 +15,9 @@ extern "C" {
 // errors. A zero result must never be presented. The owner still controls
 // visibility and must check focus/expiry again before committing the frame.
 int ui23_upload_rgb(unsigned texture, const uint8_t *rgb);
+// Only rows that differ from the last upload are sent. Call this whenever the
+// texture is created or deleted, because GL reuses names.
+void ui23_texture_reset(void);
 
 #ifdef __cplusplus
 }

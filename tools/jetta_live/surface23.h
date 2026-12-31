@@ -35,6 +35,8 @@ void ui23_use_primary_menu(void);
 // In the VST_EMBEDDED23 build both paths must be NULL. Assets are built in.
 int ui23_start(const struct ui23_host *host,const char *font_path,const char *atlas_path);
 void ui23_stop(void);
+// Something is moving on screen: the host should tick faster than usual.
+int ui23_animating(void);
 void ui23_disconnect(void); // on lost VMF connection or dropped messages
 // Complete type-2 VMF reports. If the host observes an HMI wake request
 // (110/200), forward it in order. It invalidates active and pending grants.
@@ -132,6 +134,9 @@ typedef void (*ui23_request)(void *ctx,enum ui23_destination destination);
 // Source notifications from a cooperating HMI with a current layer and
 // touch target. No audio switching, focus request or synthetic touch.
 int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination source);
+// Same choice for a dashboard key pressed while no UI23 frame is on screen, for
+// example over a call or during a page change. The next frame already shows it.
+int ui23_prepare_source(enum ui23_destination source);
 void ui23_set_request_handler(ui23_request request);
 #ifdef __cplusplus
 }

@@ -219,29 +219,69 @@ static int vehicle_family23(int p) {
     return p==VEHICLE23 || p==TIREPRESS23 || p==VEHDIAG23 || p==SPORT23 || p==LAPTIMER23 ||
            p==OFFROAD23 || p==ECO23 || (p>=TRIP_START23 && p<=TRIP_LONG23);
 }
-static int vehicle_menu_tap23(int x,int y) {
-    vehicle_menu23=0;
-    if(x>=16 && x<326 && y>=45 && y<393)return vehicle_targets23[((y-45+1)*5-1)/348];
-    return page;
+// Mesma moldura para Seleção, Fonte e Faixa: linhas de 70 px sobre a barra.
+enum { PANEL_X23=16, PANEL_W23=310, PANEL_END23=394 };
+static int panel_rows23(void) {
+    return vehicle_menu23==SOURCE_PANEL23?source_count23():vehicle_menu23==BAND_PANEL23?2:5;
 }
-static void render_vehicle_menu23(void) {
+static int panel_height23(void) {
+    int n=panel_rows23();
+    return n>=5?349:n*70;
+}
+static int side_panel_tap23(int x,int y) {
+    int kind=vehicle_menu23,n=panel_rows23(),top=PANEL_END23-panel_height23();
+    int row=((y-top+1)*n-1)/(PANEL_END23-top-1);
+    vehicle_menu23=NO_PANEL23;
+    if(x<PANEL_X23 || x>=PANEL_X23+PANEL_W23 || y<top || y>=FOOTER_TOP23)return page;
+    if(kind==SOURCE_PANEL23)return choose_source23(row,page);
+    if(kind==BAND_PANEL23){
+        ask23(UI23_DO_SOURCE,row?UI23_SRC_AM:UI23_SRC_FM,0);
+        return TUNER23;
+    }
+    return vehicle_targets23[row];
+}
+static void dim_page23(void) {
+    uint8_t *p=pixels[0][0];
+    for(int i=0;i<FOOTER_TOP23*2400;i++)p[i]=p[i]*178>>8;
+}
+static void draw_panel23(void) {
+    static const char *const bands[]={"FM","AM"};
+    const uint8_t *icons[]={OEM_SD_LIST,OEM_USB_LIST,OEM_BT_LIST,OEM_AUX_LIST,OEM_USB_LIST,OEM_SD_LIST};
+    const struct ui23_state *s=state23();
     int now_at=page==SPORT23 || page==LAPTIMER23?0:page==OFFROAD23?1:
                page>=TRIP_START23 && page<=TRIP_LONG23?2:page==ECO23?3:4;
-    for(int y=0;y<393;y++)for(int x=0;x<800;x++)alpha_px(x,y,0,78);
-    box(16,45,310,349,0x050608);
-    for(int i=0;i<5;i++) {
-        int y=45+i*348/5;
-        if(i==now_at)grad(17,y+1,308,69,0x303a48,0x0a101a);
-        text22(30,y+5,284,dpVehicleNames[i],0xffffff);
+    int n=panel_rows23(),h=panel_height23(),top=PANEL_END23-h;
+    box(PANEL_X23,top,PANEL_W23,h,0x050608);
+    for(int i=0;i<n;i++) {
+        int y=top+i*(h-1)/n,next=top+(i+1)*(h-1)/n,mid=(y+next)/2-29;
+        int on=i==now_at;
+        const char *name=vehicle_menu23==VEHICLE_PANEL23?dpVehicleNames[i]:"";
+        unsigned color=0xffffff;
+        if(vehicle_menu23==SOURCE_PANEL23){
+            int id=source_rows23[i];
+            on=s->source==id;
+            name=source_name23(id);
+            if(!(s->devices>>id&1))color=0x707070;
+        }else if(vehicle_menu23==BAND_PANEL23){
+            on=s->source==(i?UI23_SRC_AM:UI23_SRC_FM);
+            name=bands[i];
+        }
+        if(on)grad(17,y+1,308,next-y-1,0x303a48,0x0a101a);
+        if(vehicle_menu23==SOURCE_PANEL23){
+            mediaIcon(icons[i],30,mid+10,39,39,color);
+            text22(84,mid,230,name,color);
+        }else text22(30,mid,284,name,color);
         box(17,y,308,1,0x97999e);
     }
-    bBorder(16,45,310,349,0xc3c4c7);
+    bBorder(PANEL_X23,top,PANEL_W23,h,0xc3c4c7);
+}
+static void draw_panel_tip23(void) {     // aponta para a tecla que abriu o painel
     for(int i=0;i<10;i++){box(57+i,393+i,21-2*i,1,0x08090a);px(57+i,393+i,0xbdbec0);px(77-i,393+i,0xbdbec0);}
 }
 // Páginas do 10-estado/09-veiculo: Seleção 0–137, Rádio 138–271, Ajustes 600+.
 static int vehicle_footer_tap23(int x) {
     int trip=page>=TRIP_START23 && page<=TRIP_LONG23;
-    if(x<138){vehicle_menu23=1;return page;}   // lista Sport, Offroad, Dados de condução...
+    if(x<138){vehicle_menu23=VEHICLE_PANEL23;return page;}   // lista Sport, Offroad, Dados de condução...
     if(x<272)return TUNER23;
     if(x<600)return page;
     return trip?TRIPRESET23:page==SPORT23 || page==LAPTIMER23?MOREOPT23:SETTINGS23;
@@ -254,7 +294,7 @@ static int map_tap23(int x,int y) {
 }
 static int route_private23(int x,int y,uint64_t now) {
     if(start_until23){start_until23=0;return page;}               // tela de inicialização: um toque fecha
-    if(vehicle_menu23)return vehicle_menu_tap23(x,y);
+    if(vehicle_menu23)return side_panel_tap23(x,y);
     if(page==AUDIO23 && header_back_tap23(x,y))return primary_menu?RETURN_OEM23:SOUND_CFG23;
     // Páginas com título b8: o ↩ fica no canto superior direito. O título,
     // à esquerda, volta ao menu (x<180) ou à HOME, como nas demais.
@@ -354,6 +394,7 @@ static int route_private23(int x,int y,uint64_t now) {
     if(page==VEHICLE23 && x<330 && y>=106 && y<393)return VEHDIAG23; // chip de registros -> Manutenção
     if((page==VEHICLE23 || page==TIREPRESS23) && y<105 && (x<96 || x>=704))   // setas ‹ › Estado ⇄ Pressão
         return page==VEHICLE23?TIREPRESS23:VEHICLE23;
+    if(page==SPORT23 && y>=42 && y<105 && (x<96 || x>=704))return LAPTIMER23;  // ‹ › Sport e cronômetro
     if(page==SPORT23 && y>=61 && y<393) {        // toque nativo b8 (Dashboard.h bpage 3)
         int n=x/267;
         if(n>2)n=2;

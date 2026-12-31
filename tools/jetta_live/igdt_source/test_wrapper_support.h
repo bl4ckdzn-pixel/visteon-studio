@@ -31,6 +31,8 @@ public:
     explicit QTimer(QObject* p) : QObject(p) {}
     void start(int = 0) { std::abort(); }
     bool isActive() const { return false; }
+    int interval() const { return 32; }
+    void setInterval(int) { std::abort(); }
 };
 class QString {
 public:

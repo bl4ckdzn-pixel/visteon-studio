@@ -37,10 +37,10 @@ UI23 = ("surface23", "link23", "launcher23", "native23", "igdt23", "texture23")
 CORE, PAGE = "libui23.so", "libui23page.so"
 HOST_CORE = {"ui23_host_vmf_start", "ui23_host_vmf_report", "ui23_host_vmf_lost",
              "ui23_host_vmf_idle", "ui23_vehicle_status", "ui23_use_primary_menu",
-             "ui23_select_source", "ui23_update_state", "ui23_take_order",
+             "ui23_select_source", "ui23_prepare_source", "ui23_animating", "ui23_update_state", "ui23_take_order",
              "ui23_preferences", "ui23_restore_preferences"}
 BENCH_PROBES = {"ui23_vehicle_gaps", "ui23_signal_mask", "ui23_service_mask"}
-HOST_PAGE = {"ui23_igdt_start", "ui23_igdt_post", "ui23_igdt_pump", "ui23_igdt_uncovered", "ui23_native_prime",
+HOST_PAGE = {"ui23_igdt_start", "ui23_igdt_post", "ui23_igdt_pump", "ui23_igdt_uncovered", "ui23_native_prime", "ui23_texture_reset",
              "ui23_native_prepare", "ui23_native_target", "ui23_native_pause", "ui23_native_stop"}
 PAGE_CORE = {"ui23_launcher_start_xy", "ui23_background", "ui23_launcher_stop",
              "ui23_touch_generation", "ui23_launcher_step", "ui23_launcher_ready",
@@ -207,8 +207,9 @@ def check_boot_objects(objects, with_popups=False):
                         "ui23_host_vmf_report", "ui23_host_vmf_lost"}),
         ("VmfThread.cpp.o", {"ui23_host_vmf_lost"}),
         ("ui23_owner.cpp.o", {"ui23_use_primary_menu", "ui23_host_vmf_idle",
-                             "ui23_select_source", "_Z16Ui23PrimeVehicley"}),
-        ("ui23_scene.cpp.o", {"ui23_native_prime"}),
+                             "ui23_select_source", "ui23_prepare_source",
+                             "_Z16Ui23PrimeVehicley"}),
+        ("ui23_scene.cpp.o", {"ui23_native_prime", "ui23_animating", "ui23_texture_reset"}),
     ]
     if with_popups:
         expected.append(("vdisplaytask.cpp.o", {"_Z20Ui23SelectLiveSourcePKvh", "_Z15Ui23CommandTickv"}))

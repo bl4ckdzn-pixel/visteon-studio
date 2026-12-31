@@ -1,6 +1,7 @@
 // Source integration for the reconstructed IGDT renderer, never an overlay
 // process. The OEM owner serializes scene and display transitions with us.
 #include "ui23_scene.h"
+#include "texture23.h"
 #include "command23.h"
 #include "display/igdt/igdt_scene.h"
 #include "display/igdt/igdt_gl.h"
@@ -88,6 +89,7 @@ unsigned Staging(void*, uint64_t id) {
         return 0;
     }
     s.texture = name;
+    ui23_texture_reset();
     return name;
 }
 
@@ -206,8 +208,15 @@ void Ui23SceneClose() {
     if (!s.rt && !s.warming) return;
     ui23_native_stop();
     if (s.texture) glDeleteTextures(1, &s.texture);
+    ui23_texture_reset();
     s = SceneState();
     Ui23InputChanged();
+}
+
+// Milliseconds to the next display tick. The original pages keep theirs.
+int Ui23FrameInterval(int original) {
+    if (!s.rt || !s.active) return original;
+    return ui23_animating() ? 10 : 16;
 }
 
 void Ui23CoverVehiclePage() { coverVehicle = true; }
@@ -275,7 +284,10 @@ bool Ui23SceneFrame(bool originalContact) {
     s.hostHeld = s.original || originalContact;
     // A drain that straddles reader loss cannot qualify a recovered path.
     s.clearInput = Ui23InputSession();
-    const ui23_page_result result = ui23_igdt_pump();
+    // Bus traffic is drained in small batches. Finish it now, within reason,
+    // instead of losing a whole display tick for each batch.
+    ui23_page_result result = ui23_igdt_pump();
+    for (int i = 0; i < 4 && result == UI23_PENDING; ++i) result = ui23_igdt_pump();
     s.clearAt = !s.hostHeld && (result == UI23_HIDDEN || result == UI23_VISIBLE) &&
                 ui23_vehicle_status() == UI23_CLEAR ? s.owner.milliseconds(s.owner.ctx) : 0;
     SetTarget(ui23_native_target());

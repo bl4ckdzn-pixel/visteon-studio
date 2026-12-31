@@ -258,7 +258,7 @@ static int climate_tap23(int x,int y) {
 // ---- cronômetro ----
 static int laptimer_tap23(int x,int y,uint64_t now) {
     if(y>=42 && y<105 && x<96)return SPORT23;
-    if(y>=42 && y<105 && x>=704)return TRIP_START23;
+    if(y>=42 && y<105 && x>=704)return SPORT23;
     if(x>=385 && x<733 && y>=128 && y<245){
         double kept=clock_push23(now);
         if(y<186){ if(x<501)lapTap(400,129); }               // iniciar | pausar
@@ -612,7 +612,7 @@ static void render_settings23(void) {
     static const char *const cells[4]={"Tela","Personalizar HOME","Data e hora","Tela de inicialização"};
     dpBase();
     header23("Configurações do sistema");
-    for(int i=0;i<6 && i+list_first23<SYSTEM_ROWS23;i++){
+    for(int i=0,rows=list_open23(SYSTEM_ROWS23,6);i<rows;i++){
         int n=i+list_first23;
         if(n<2)for(int side=0;side<2;side++){
             int x=26+side*363;
@@ -623,6 +623,7 @@ static void render_settings23(void) {
         else if(n==5)row22(i,system_rows23[n].title,CHECK22,NULL,0,0);
         else row22(i,system_rows23[n].title,PLAIN22,NULL,0,system_rows23[n].target>=0);
     }
+    list_close23();
     rail23(SYSTEM_ROWS23);
 }
 static int settings_tap23(int x,int y) {

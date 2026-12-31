@@ -19,6 +19,7 @@ struct Session {
     uint64_t serial, current, checked, deadline;
     uint32_t inputSession;
     bool launchConsumed, returned;
+    bool everShown;         // a frame reached the driver since the last lock or wake
     unsigned launchAttempts;
     int destination;
     uint64_t requested;
@@ -81,7 +82,7 @@ void Withdraw() {
 // Re-arm only on an explicit host lock, never on a transient interruption.
 void HostLockedUnderGuard() {
     Withdraw();
-    state.launchConsumed = state.returned = false;
+    state.launchConsumed = state.returned = state.everShown = false;
     state.launchAttempts = 0;
 }
 
@@ -106,7 +107,7 @@ bool Commit(void*, uint64_t id, uint64_t until, bool (*swap)()) {
 void Presented(void*, uint64_t id) {
     // A page assignment or an offered epoch alone does not mean that the
     // driver saw the first frame and had a target for the first touch.
-    if (id && state.current == id && state.deadline) state.launchConsumed = true;
+    if (id && state.current == id && state.deadline) state.launchConsumed = state.everShown = true;
 }
 
 void Retire(void*, uint64_t id) {
@@ -167,7 +168,9 @@ bool Ui23RequestSource(uint8_t screen) {
     Guard guard;
     if (!guard.held) return false;
     // The page requested by the startup sequence is not a key press.
-    if (!state.launchConsumed) return true;
+    // launchConsumed is not enough here: it is cleared whenever an original
+    // page passes by, also the one that this very key opened.
+    if (!state.everShown) return true;
     state.wanted = screen;
     state.wantedAt = Clock(0);
     return true;
@@ -276,6 +279,12 @@ bool CanLaunch(uint64_t now) {
 void DeliverWanted(uint64_t now) {
     if (!state.wanted) return;
     if (now - state.wantedAt >= kWantedMs) { state.wanted = 0; return; }
+    // Nothing of UI23 is on screen yet: choose the page before its first
+    // frame, so that the menu or the last page does not appear in between.
+    if (!ui23_native_target()) {
+        if (ui23_prepare_source(Ui23LocalDestination(state.wanted))) state.wanted = 0;
+        return;
+    }
     const uint64_t grant = Current(0), target = Ui23RoutedTarget();
     if (!grant || !target || !Ui23InputIdle() || target != ui23_native_target() ||
         !ui23_select_source(grant, target, Ui23LocalDestination(state.wanted))) return;
@@ -320,7 +329,7 @@ int Ui23DisplayPoll(const void* page, int screen, bool permitted) {
             // Retire the pre-sleep evidence. The next presentation still
             // needs a new vehicle drain, grant and independent input check.
             Ui23SceneInvalidate();
-            state.returned = state.launchConsumed = false;
+            state.returned = state.launchConsumed = state.everShown = false;
             state.launchAttempts = 0;
         }
         return -1;

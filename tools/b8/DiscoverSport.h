@@ -173,14 +173,28 @@ static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc
  char s[20];dpFormatReading(s,kind,shown);
  dpDigits(cx,y,s,side);
 }
+// 0..256: with the footer folded the dials grow a little and lose their arrows.
+static int dpDialGrow;
+static void dpFadingArrows(int cx,int alpha){
+ const B8Sprite art2[]={dpArtArrowUp,dpArtArrowDown};
+ for(int k=0;k<2;k++){
+  const uint8_t *p=art+art2[k].offset;
+  if(!art||art2[k].offset+4u*art2[k].w*art2[k].h>B8_BYTES)return;
+  for(int j=0;j<art2[k].h;j++)for(int i=0;i<art2[k].w;i++,p+=4)
+   if(p[3])alpha_px(cx-19+i,(k?355:96)+j,0xffffff,p[3]*alpha/256);
+ }
+}
 static void dpDial(int slot,int kind){
  int cx=400+(slot-1)*(dpSportCompact?245:229);
- int cy=dpSportCompact?224:244;
- int radius=dpSportCompact?(slot==1?125:98):97;
+ int cy=dpSportCompact?224:244+15*dpDialGrow/256;
+ int radius=dpSportCompact?(slot==1?125:98):97+13*dpDialGrow/256;
  int side=slot!=1||!dpSportCompact;
  int face=facePQ[slot];
  if(sportBackdrop){
-  if(!dpSportCompact)dpInstrumentArrows(cx);
+  if(!dpSportCompact){
+   if(!dpDialGrow)dpInstrumentArrows(cx);
+   else if(dpDialGrow<128)dpFadingArrows(cx,256-2*dpDialGrow);
+  }
   else{
    const char *names[]={"Pressão do turbo","Óleo","Potência","Rotação","Arrefecimento",
                         "Força G","Torque","Velocidade","Carga do motor","Consumo"};

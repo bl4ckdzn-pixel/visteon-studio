@@ -107,9 +107,8 @@ static void dpMenu(void){
   box(x,y,150,1,0x78797e);
   for(int j=0;j<108;j++){int c=fade(0x555557,0x141415,j*2);px(x,y+j,c);px(x+149,y+j,c);}
   if(n==11){
-   // The profile artwork has extra transparent space below the road.
-   smallIcon(dpProfileIcon(),cx,y+68,70,0,0);
-   smallIcon(dpProfileIcon(),cx,y+66,70,0,0xddddde);
+   // At its own size. Any scaling would soften the thin lines.
+   sprite(dpProfileIcon(),cx-47,y+24,0xffffff);
   }
   else sprite(icon[n],x,y,-1);
   unsigned hue=dpAccent();

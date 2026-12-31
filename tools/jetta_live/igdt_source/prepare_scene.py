@@ -162,6 +162,12 @@ def prepare(src, dst, objects_only=False, passive_ls=False):
     VTunerMainPage* tuner = dynamic_cast<VTunerMainPage*>(VPageManager::Instance()->FindPage(0xf9));
     if (!tuner || !tuner->IsUpdating()) hmi_wrapper_igdt_show();''',
          '    if (!VPageManager::Instance()->Ui23TunerUpdating()) hmi_wrapper_igdt_show();')
+    # UI23 moves with the finger. Same thread and timer, a shorter interval
+    # only while its frame is on screen.
+    edit(WRAPPER, '    if (m_timer && !m_timer->isActive()) m_timer->start();',
+         '''    const int interval = Ui23FrameInterval(kReflashMs);
+    if (m_timer && m_timer->interval() != interval) m_timer->setInterval(interval);
+    if (m_timer && !m_timer->isActive()) m_timer->start();''')
     if with_popups:
         # Keep the logical main page in sync with the visible IGDT screen.
         # Reusing InsertPage here would queue ForceShow a second time and
