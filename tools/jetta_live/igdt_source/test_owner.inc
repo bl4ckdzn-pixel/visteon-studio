@@ -81,7 +81,7 @@ struct Pages {
         return sid == screen ? (wrong ? &other : &base) : 0;
     }
     void ShowPage(uint8_t sid) {
-        assert(!ops && (((!requests || requests==3) && sid==UI23_VEHICLE_SCREEN) ||
+        assert(!ops && (((!requests || requests==3 || requests==4 || requests==5) && sid==UI23_VEHICLE_SCREEN) ||
                         ((requests==1 || requests==2) && sid==0xf9)));
         if (sid == 0xf9) Ui23VehiclePage(&base,false);
         ++requests;
@@ -123,7 +123,9 @@ void standby() {
 }
 void ops(bool show) {
     pages.ops=service.car.opsPopupActive=show;
-    Ui23VehiclePage(&pages.base, !show);
+    pages.base.active=!show;
+    if (show) Ui23VehiclePause(&pages.base);
+    else Ui23VehicleResume(&pages.base,pages.base.active);
     if (show) hmi_wrapper_igdt_show_screen(UI23_OPS_SCREEN);
     else hmi_wrapper_igdt_remove_page(UI23_OPS_SCREEN,0);
 }
@@ -248,6 +250,47 @@ static int OwnerCases() {
     for (int i=0; i<5 && !ui23_native_target(); ++i) tick();
     assert(ui23_native_target() && ui23_native_target()!=beforeReadError && pages.requests==1);
     puts("OK: reader failure retired the display and touch target until a fresh poll");
+    for (unsigned i=0; i<3; ++i) {
+        const uint64_t target=ui23_native_target();
+        const uint32_t session=Ui23InputSession();
+        const Ui23InputStamp delayed=Ui23StampInput();
+        Ui23InputStatus(parts[i],true);
+        assert(session && session==Ui23InputSession() && target && target==ui23_native_target());
+        // A complete Radio tap is already in IGDT's FIFO. Another one is
+        // queued in Qt. No poll or repaint observes the failed interval.
+        hmi_wrapper_igdt_touch_event(100,125,3);
+        hmi_wrapper_igdt_touch_event(100,125,5);
+        Ui23InputStatus(parts[i],false);
+        Ui23InputStatus(parts[i],true);
+        assert(Ui23InputReady() && session!=Ui23InputSession());
+        assert(!owner.jointGrant(owner.ctx) && !Ui23RecentVehicle(owner.milliseconds(owner.ctx)));
+        assert(!Ui23CommitNavigation(UI23_VEHICLE_SCREEN,0xf9));
+        assert(!ui23_native_target());
+        reverseClearReports();
+        for (int j=0; j<5 && !ui23_native_target(); ++j) tick();
+        assert(ui23_native_target() && ui23_native_target()!=target);
+        Ui23DispatchTouch(100,125,3,delayed);
+        Ui23DispatchTouch(100,125,5,delayed);
+        tick(); tick(); tick();
+        assert(ui23_native_target() && pages.requests==1 && !callbacks[1]);
+    }
+    puts("OK: transient device, route and reader losses retired the grant and both queued taps");
+    // The owner can suspend presentation between the Qt sample and its
+    // dispatch, before either display loop observes the transition. Never
+    // reinterpret that press as one targeting the underlying native page.
+    const Ui23InputStamp beforeSleep=Ui23StampInput();
+    const uint64_t retiringTarget=Ui23RoutedTarget();
+    assert(retiringTarget);
+    display->off=true;
+    Ui23DispatchTouch(310,300,3,beforeSleep);
+    hmi_wrapper_igdt_show();
+    assert(!Ui23RoutedTarget() && !callbacks[1]);
+    display->off=false;
+    touch(4); touch(5);
+    for(int i=0; i<5 && !ui23_native_target(); ++i) tick();
+    assert(ui23_native_target() && ui23_native_target()!=retiringTarget);
+    assert(pages.requests==1 && !callbacks[1]);
+    puts("OK: a press losing focus during Qt dispatch never reached the underlying page");
     const uint64_t beforeWindow=ui23_native_target();
     Page dialogA={true}, dialogB={true};
     for (unsigned i=0; i<sizeof protectedWindows; ++i) {
@@ -274,6 +317,32 @@ static int OwnerCases() {
     assert(ui23_native_target() && ui23_native_target()!=beforeWindow && pages.requests==1);
     puts("OK: protected window requests wait for matching removals and fresh polls");
 #ifdef UI23_TEST_SOURCE_VMF
+    // Even a duplicate clear is a pending OPS event until the VMF consumer
+    // decodes it. Exercise both arrival windows on the same Vehicle page.
+    const uint64_t beforeRefresh=ui23_native_target();
+    const uint8_t frontClear[]={1,255,255,255,255};
+    const uint8_t rearClear[]={3,255,255,255,255};
+    Ui23DisplayTick(&pages,display,&service,&service);
+    assert(owner.jointGrant(owner.ctx) && Ui23RoutedTarget()==beforeRefresh);
+    report(112,1,frontClear,sizeof frontClear);
+    report(112,1,rearClear,sizeof rearClear);
+    assert(!ui23_host_vmf_idle() && !owner.jointGrant(owner.ctx));
+    hmi_wrapper_igdt_show();
+    assert(ui23_host_vmf_idle() && ui23_vehicle_status()==UI23_CLEAR);
+    assert(!Ui23RoutedTarget() && !ui23_native_target());
+    for (int i=0; i<3; ++i) {
+        report(112,1,frontClear,sizeof frontClear);
+        report(112,1,rearClear,sizeof rearClear);
+        assert(!ui23_host_vmf_idle());
+        tick();
+        assert(ui23_host_vmf_idle() && ui23_vehicle_status()==UI23_CLEAR);
+        assert(!Ui23RoutedTarget() && !ui23_native_target());
+    }
+    tick();
+    assert(ui23_native_target() && ui23_native_target()!=beforeRefresh);
+    assert(Ui23RoutedTarget()==ui23_native_target() && pages.requests==1 && !callbacks[1]);
+    puts("OK: duplicate clear OPS reports held focus until a fresh poll after drain");
+
     // A priority report may already be waiting in the application router
     // while the current page and the visual parking overlay are unchanged.
     const uint64_t live=ui23_native_target();
@@ -286,10 +355,44 @@ static int OwnerCases() {
     assert(ui23_vehicle_status()==UI23_PARKING && !ui23_native_target());
     assert(pages.requests==1 && !callbacks[1]);
     report(112,1,depart,sizeof depart);
-    tick(); tick(); tick();
+    const uint64_t clearedAt=owner.milliseconds(owner.ctx);
+    tick();
+    assert(ui23_host_vmf_idle() && ui23_vehicle_status()==UI23_CLEAR);
+    assert(!ui23_native_target() && !Ui23RoutedTarget());
+    tick(); tick();
+    if (!ui23_native_target()) {
+        fprintf(stderr,"OPS return at %llu ms: grant=%llu route=%llu status=%d idle=%d\n",
+                (unsigned long long)(owner.milliseconds(owner.ctx)-clearedAt),
+                (unsigned long long)owner.jointGrant(owner.ctx),
+                (unsigned long long)Ui23RoutedTarget(),int(ui23_vehicle_status()),ui23_host_vmf_idle());
+    }
     assert(ui23_host_vmf_idle() && ui23_native_target() && ui23_native_target()!=live);
     assert(pages.requests==1 && !callbacks[1]);
     puts("OK: an undrained rear sensor event vetoed touch before the popup");
+
+    // A slow repaint just after clearance can miss the entire grant. Make
+    // that pause explicit rather than depending on the speed of the host.
+    const uint64_t prior=ui23_native_target();
+    const uint64_t priorGrant=owner.jointGrant(owner.ctx);
+    report(112,1,obstacle,sizeof obstacle);
+    tick();
+    assert(ui23_vehicle_status()==UI23_PARKING && !ui23_native_target());
+    report(112,1,depart,sizeof depart);
+    tick();
+    assert(ui23_host_vmf_idle() && ui23_vehicle_status()==UI23_CLEAR && !ui23_native_target());
+    Ui23DisplayTick(&pages,display,&service,&service);
+    const uint64_t missed=owner.jointGrant(owner.ctx);
+    assert(priorGrant && missed>priorGrant && !Ui23RoutedTarget());
+    assert(!usleep(120000));
+    assert(!owner.jointGrant(owner.ctx));
+    hmi_wrapper_igdt_show();
+    assert(!Ui23RoutedTarget() && !ui23_native_target());
+    tick(); tick();
+    const uint64_t resumed=ui23_native_target();
+    assert(owner.jointGrant(owner.ctx)>missed);
+    assert(resumed && resumed!=prior && Ui23RoutedTarget()==resumed);
+    assert(pages.requests==1 && !callbacks[1]);
+    puts("OK: delayed OPS return discarded the expired grant and resumed on a fresh poll");
 #endif
     hmi_wrapper_igdt_touch_event(100,125,3); tick();
     hmi_wrapper_igdt_touch_event(100,125,5); tick();
@@ -341,11 +444,27 @@ static int OwnerCases() {
     vehicle();
     tick(); tick(); tick();
     assert(!ui23_native_target() && pages.requests==2 && !callbacks[1]);
+    // Closing ParkPilot resumes the same native page. Back must survive it.
+    ops(true); tick();
+    assert(!ui23_native_target());
+    ops(false); tick(); tick(); tick();
+    assert(!ui23_native_target() && pages.requests==2 && !callbacks[1]);
+    // A real Stop ends even a paused instance. A delayed Resume must not
+    // reactivate it, nor may a Start under a cover offer the screen early.
+    Ui23VehiclePause(&pages.base);
     Ui23VehiclePage(&pages.base,false);
-    Ui23VehiclePage(&pages.base,true);
+    Ui23VehicleResume(&pages.base,true);
+    tick(); tick();
+    assert(!ui23_native_target());
+    Ui23VehicleStart(&pages.base,false);
+    Ui23VehicleResume(&pages.other,true);
+    Ui23VehicleResume(&pages.base,false);
+    tick(); tick();
+    assert(!ui23_native_target());
+    Ui23VehicleResume(&pages.base,true);
     tick(); tick();
     assert(ui23_native_target() && pages.requests==2);
-    puts("OK: manual return remained in effect until an explicit page lifecycle transition");
+    puts("OK: manual return survived OPS, only a new active instance resumed UI23");
 
     // A contact on the native page can start after the foreground poll,
     // before the GL thread has published its first frame. Do not draw over
@@ -448,6 +567,33 @@ static int OwnerCases() {
     Ui23VehiclePage(&pages.base,false);
     tick();
     assert(!ui23_native_target());
+
+    // A new authorized cycle starts in Radio. The native host replaces
+    // Vehicle after assigning focus, before the first swap. The first
+    // interruption still permits one new request, the second stops here.
+    display->lock=1;
+    hmi_wrapper_igdt_show();
+    pages.screen=0xf9;
+    hmi_wrapper_igdt_show_screen(0xf9);
+    display->lock=0;
+    vehicle();
+    hmi_wrapper_igdt_show();
+    for (unsigned attempt=1; attempt<=2; ++attempt) {
+        tick();
+        assert(pages.requests==4+attempt && pages.screen==UI23_VEHICLE_SCREEN);
+        Ui23VehiclePage(&pages.base,true);
+        hmi_wrapper_igdt_show();
+        Ui23DisplayTick(&pages,display,&service,&service);
+        assert(owner.jointGrant(owner.ctx) && !Ui23RoutedTarget());
+        Ui23VehiclePage(&pages.base,false);
+        pages.screen=0xf9;
+        hmi_wrapper_igdt_show_screen(0xf9);
+        hmi_wrapper_igdt_show();
+        assert(!owner.jointGrant(owner.ctx) && !Ui23RoutedTarget());
+    }
+    tick(); tick();
+    assert(pages.requests==6 && pages.screen==0xf9 && !ui23_native_target());
+    puts("OK: pre-swap page replacement allowed exactly one retry without routing touch");
     IgdtGlTerm();
     assert(!test.online);
     puts("OK: lock veto restored the source page without waiting for the display timer");
@@ -470,10 +616,11 @@ int main() {
     int status = 0;
     bool ok = child > 0 && waitpid(child, &status, 0) == child &&
               WIFEXITED(status) && WEXITSTATUS(status) == 0;
-    const char* ids[] = {"f9", "52", "0a", "direct"};
+    const char* ids[] = {"f9", "52", "0a", "direct", "primary", "authorized"};
     for (unsigned i=0; ok && i<sizeof(ids)/sizeof(ids[0]); ++i) {
         const pid_t scenario = fork();
         if (!scenario) {
+            if (chdir("/opt") != 0) _exit(126);
             execl("/stack", "stack", ids[i], (char*)0);
             _exit(127);
         }

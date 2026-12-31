@@ -1,0 +1,101 @@
+{
+  "profile": "6RF035187C 5532 LS PQ 8K RVC=0",
+  "scope": "QEMU startup only",
+  "bench_codecs": false,
+  "check_ops": false,
+  "application": "3g popup reconstruction with embedded UI23",
+  "graphics": "explicit QEMU GL shim",
+  "host_needed": [
+    "libQtCore.so.4",
+    "libOSAL.so.1",
+    "libEGL.so.1",
+    "libGLESv2.so.2",
+    "libfreetype.so.6",
+    "libvmf_client.so",
+    "libts-1.0.so.0",
+    "libz.so.1",
+    "libexpat.so.0",
+    "libstdc++.so.6",
+    "libgcc_s.so.1",
+    "libm.so.6",
+    "libc.so.6",
+    "libpthread.so.0"
+  ],
+  "ui23_chrome": true,
+  "sha256": {
+    "opt/hmi": "d136fb73f00abaf4e1afe6824ed48bf6d04087d3abf07aadb5e9fe528a839053",
+    "usr/lib/libEGL.so.1": "234648bed6d8e000aaad410741c2e586b845e600447d88f49ab02bc6d99ea39c"
+  },
+  "spi_start": true,
+  "buffered": true,
+  "pace_arm": true,
+  "isolated_art": {
+    "assets": 593,
+    "fonts": 2,
+    "stock_hmi_in_ram": false,
+    "services": "unchanged QEMU guest"
+  },
+  "ops_reply": "OK OPS_CFG",
+  "sensors": [
+    4,
+    4,
+    0,
+    0
+  ],
+  "first": {
+    "nonblank": true,
+    "sha256": "44d46124652198e62b49bf3dd393fef19b3783b238f47e5299e47a24f5e63c1b"
+  },
+  "settled": {
+    "nonblank": true,
+    "sha256": "44d46124652198e62b49bf3dd393fef19b3783b238f47e5299e47a24f5e63c1b",
+    "matches_ui23": true,
+    "matches_stock": false
+  },
+  "late": {
+    "nonblank": true,
+    "sha256": "44d46124652198e62b49bf3dd393fef19b3783b238f47e5299e47a24f5e63c1b",
+    "matches_ui23": true,
+    "matches_stock": false
+  },
+  "ui23": {
+    "primary_before_vmf": true,
+    "vmf_attached": true,
+    "page_prepared": true,
+    "page_bound": null,
+    "input_ready": true,
+    "input_lost": false,
+    "probes_active": true,
+    "presented": false,
+    "target_routed": false,
+    "presented_with_input": false
+  },
+  "observed": {
+    "changes": 6,
+    "last_gaps": 48,
+    "signals": [
+      "speed",
+      "rpm",
+      "temperature",
+      "voltage",
+      "accessory",
+      "ignition",
+      "brightness",
+      "clock"
+    ],
+    "services": [
+      "volume",
+      "mute",
+      "balance",
+      "fader",
+      "odometer",
+      "radio"
+    ]
+  },
+  "main": true,
+  "wake": true,
+  "errors": [
+    "(media:705): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed"
+  ],
+  "failure": "Runtime errors. Inspect arm.log and vip.log."
+}

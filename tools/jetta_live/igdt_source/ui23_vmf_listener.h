@@ -39,6 +39,9 @@ public:
         }
         for (size_t i = 0; i < sizeof(ui23_host_groups); ++i) {
             if (ui23_host_groups[i] != frame.group) continue;
+#ifdef UI23_BENCH_PRESENCE
+            Ui23NoticePowerEvent(frame.group, packet[21]);
+#endif
             const uint64_t now = clock_(ctx_);
             if (!now) {
                 ui23_host_vmf_lost();

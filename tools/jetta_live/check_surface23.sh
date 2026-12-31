@@ -15,13 +15,26 @@ trap 'exit 1' HUP INT TERM
 grep -Eq '^CUSTM_PQ=5532[[:space:]]*$' "$stage/opt/stdplus.ini"
 grep -Eq '^PACK_TYPE=VW_PQ_PSS[[:space:]]*$' "$stage/opt/stdplus.ini"
 grep -Eq '^AP_VER=7\.5\.0\.3[[:space:]]*$' "$stage/opt/stdplus.ini"
-python3 -B - "$lab/arm.raw" "$tmp/discover.raw" <<'PY'
-import shutil, sys
+# Two layouts: the reference pack from pack_ref23.py (ui23ref.raw and
+# media5532.raw beside the lab) or the old UI23.1 atlas (arm.raw).
+python3 -B - "$lab" "$tmp" <<'PY'
+import re, shutil, sys
 from pathlib import Path
-src, dest = map(Path, sys.argv[1:])
+lab, tmp = map(Path, sys.argv[1:])
+def beside(name):
+    for path in (lab / name, lab.parent / name):
+        if path.is_file():
+            return path
+    raise SystemExit(f"Missing {name} beside {lab}")
+if re.search(r"^#define\s+PREVIEW_LEN\b", (lab / "ui_assets.h").read_text(), re.M):
+    shutil.copyfile(beside("ui23ref.raw"), tmp / "discover.raw")
+    for name in ("media5532.raw", "volume5532.raw"):
+        shutil.copyfile(beside(name), tmp / name)
+    raise SystemExit(0)
+src = lab / "arm.raw"
 if src.stat().st_size != 107446686:
     raise SystemExit("Expected the full UI23.1 atlas")
-with src.open("rb") as f, dest.open("xb") as d:
+with src.open("rb") as f, (tmp / "discover.raw").open("xb") as d:
     f.seek(90908238)
     shutil.copyfileobj(f, d)
 PY
@@ -29,6 +42,8 @@ set -- -std=gnu11 -O2 -g0 -fPIC -ffunction-sections -fdata-sections \
     -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
     -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY "$here/surface23.c"
 nice -n 17 "${CC:-cc}" "$@" "$here/test_surface23.c" -lm -lexpat -o "$tmp/test"
+nice -n 17 "${CC:-cc}" -std=gnu11 -O2 -w -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
+    -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY "$here/test_links23.c" -lm -lexpat -o "$tmp/links"
 nice -n 17 python3 -B "$here/embed23.py" "$lab" "$tmp/ui23_resources.h"
 set -- "$@" -DVST_EMBEDDED23 -I"$tmp"
 nice -n 17 "${CC:-cc}" "$@" "$here/test_surface23.c" -lm -lz -lexpat -o "$tmp/builtin"
@@ -52,6 +67,7 @@ nice -n 17 "${CC:-cc}" "$@" "$here/link23.c" "$here/launcher23.c" \
     -lm -lz -lexpat -o "$tmp/page"
 (cd "$tmp/run" && nice -n 17 "$tmp/page")
 (cd "$tmp/run" && nice -n 17 "$tmp/launch" "$stage/etc/pointercal")
+(cd "$tmp/run" && nice -n 17 "$tmp/links" "$lab/font.raw" "$tmp/discover.raw")
 (cd "$tmp/run" && nice -n 17 "$tmp/test" "$lab/font.raw" "$tmp/discover.raw" "$tmp/raw.rgb")
 (cd "$tmp/run" && nice -n 17 "$tmp/builtin" missing-font missing-atlas "$tmp/builtin.rgb")
 cmp "$tmp/raw.rgb" "$tmp/builtin.rgb"

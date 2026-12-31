@@ -23,9 +23,10 @@ static uint64_t authorized(void *p) {
     if(f->revoke_after && !--f->revoke_after)f->authorized=0;
     return f->authorized;
 }
+static uint64_t longest=1300; // the primary menu holds a frame for up to 5 s
 static int present(void *p,uint64_t serial,const uint8_t *rgb,uint64_t until) {
     struct fixture *f=p;
-    assert(serial && serial==f->authorized && until>f->now && until-f->now<=1300);
+    assert(serial && serial==f->authorized && until>f->now && until-f->now<=longest);
     if(f->fail)return 0;
     f->deadline=until;
     f->draws++;
@@ -76,6 +77,7 @@ static void clear_session(void) {
     assert(ui23_vehicle_status()==UI23_CLEAR);
 }
 static void boot_priority(void) {
+    assert(!ui23_signal_mask());
     assert(ui23_vehicle_gaps()==(UI23_NO_FRONT|UI23_NO_REAR|UI23_NO_POWER|
                                  UI23_NO_REVERSE|UI23_NO_EX_REVERSE));
     readings();
@@ -92,8 +94,29 @@ static void boot_priority(void) {
     f.authorized=++f.serial; // issued before the missing report
     FEED(112,1,1,255,255,255,255);
     assert(!ui23_vehicle_gaps());
+    assert(ui23_signal_mask()==(3u<<25));
+    FEED(112,1,0x4c,1,6,15,15,15);
+    assert(ui23_signal_mask()==((3u<<25)|(1u<<24)));
+    FEED(112,1,0x4c,1);
+    assert(ui23_signal_mask()==(3u<<25));
     assert(ui23_vehicle_status()==UI23_CLEAR && !f.authorized);
     blocked();
+    FEED(12,4,5,0,0,0);
+    FEED(198,0,1,2,0xbd,0,0,0,125,0,0,0,0);
+    assert(ui23_signal_mask()==((3u<<25)|(3u<<27)|4u));
+    blocked();
+    FEED(198,0,2,2,0xbd,1,0); // restore the no-temperature menu fixture
+    FEED(12,4,15,0,0,0);
+    assert(ui23_signal_mask()==(3u<<25));
+    FEED(112,1,0x0c,4,4,4,4);
+    assert(ui23_vehicle_status()==UI23_PARKING && !offer());
+    FEED(112,1,0x0c,4,4,0,0);
+    assert(ui23_signal_mask()&(1u<<31));
+    assert(ui23_vehicle_status()==UI23_WAITING && !offer());
+    FEED(112,1,3,255,255,255,255);
+    assert(ui23_vehicle_status()==UI23_WAITING && !offer());
+    FEED(112,1,1,255,255,255,255);
+    assert(ui23_vehicle_status()==UI23_CLEAR && !f.authorized);
     puts("Boot waits for both 8K banks and retires early grants OK");
 }
 static uint64_t tap(int x,int y) {
@@ -313,6 +336,10 @@ static int run_tests(int argc,char **argv) {
     ui23_touch(f.serial,UI23_UP,310,300);
     assert(ui23_draw() && f.deadline==1400);
     uint64_t menu=f.checksum;
+    FEED(198,0,1,2,0xbd,0,0,0,125,0,0,0,0);
+    assert(ui23_draw() && f.checksum!=menu);
+    FEED(198,0,2,2,0xbd,1,0);
+    assert(ui23_draw() && f.checksum==menu);
     const int route[][2]={{310,300},{155,170},{350,20},{100,200},{100,20},{431,440},{130,300}};
     uint64_t views[8]={menu};
     for(int i=0;i<7;i++)views[i+1]=tap(route[i][0],route[i][1]);
@@ -323,7 +350,7 @@ static int run_tests(int argc,char **argv) {
     puts("7 UI23 views and touch navigation OK");
     for(int i=0;i<4;i++) {
         ui23_touch(f.serial,UI23_DOWN,310,300);
-        if(i==0)ui23_touch(f.serial,UI23_MOVE,323,300);
+        if(i==0)ui23_touch(f.serial,UI23_MOVE,345,300);
         if(i==1)ui23_touch(f.serial,UI23_CANCEL,310,300);
         if(i==2)ui23_touch(f.serial,UI23_DOWN,310,300);
         if(i==3)ui23_touch(f.serial,UI23_MOVE,-1,300);
@@ -480,6 +507,7 @@ static int run_tests(int argc,char **argv) {
     assert(ui23_vehicle_gaps() & UI23_NO_POWER);
     ui23_stop();
     blocked();
+    verify_primary_menu(&host,font_path,atlas_path);
     assert(f.draws>=7);
     if(record)assert(!fclose(record));
     printf("Presented %llu frames under explicit test grants\n",(unsigned long long)f.draws);

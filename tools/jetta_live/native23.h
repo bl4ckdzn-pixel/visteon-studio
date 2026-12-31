@@ -32,6 +32,9 @@ struct ui23_page_contact {
     int x,y;
 };
 enum ui23_page_result { UI23_OFFLINE=-1, UI23_HIDDEN, UI23_PENDING, UI23_VISIBLE };
+// VMF-only poll for a dormant page, serialized with rendering under IGDT.
+// Never acquires focus, draws, or processes a contact.
+int ui23_native_prime(void);
 // Optional early startup on the host's event loop, before there is a page.
 // Only the monotonic clock is available. The renderer cannot submit or
 // acquire input until the same host attaches a port AND grants focus.
@@ -41,6 +44,7 @@ void ui23_native_stop(void);
 // Synchronous notification from the display owner on pause or priority change.
 // It must not wait for the next VMF packet or render callback to hide the page.
 void ui23_native_pause(void);
+int ui23_native_contact(const struct ui23_page_contact *event);
 // Sample this stamp at event creation, not delivery. Coordinates are already
 // mapped by the owner. Zero means no touch is attributable to this page.
 uint64_t ui23_native_target(void);

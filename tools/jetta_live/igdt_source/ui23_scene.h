@@ -9,6 +9,8 @@
 // The grant must be revoked independently of the refresh task on loss
 // of authorization, screen sleep, priority overlays or touch ownership.
 // No grant can be inferred from a window ID, reports or time since boot.
+// How long the main menu tolerates a late poll before it lets go.
+const uint64_t kUi23PrimaryPatienceMs = 2000;
 struct Ui23Owner {
     void* ctx;
     uint64_t (*milliseconds)(void*);
@@ -23,13 +25,30 @@ struct Ui23Owner {
     // Optional notification for an explicit host lock observed at repaint.
     // The wrapper already holds the IGDT lock, even on a native page.
     void (*hostLocked)();
+    // Optional acknowledgement after a successful swap and touch routing
+    // for the same live grant. It must never create or renew a grant.
+    void (*presented)(void*,uint64_t);
 };
 const Ui23Owner& Ui23OriginalOwner();
+// Select the main menu once, before the control and display tasks start.
+// This sets navigation policy only. The display owner still grants focus.
+void Ui23SelectPrimary();
 
-// All calls serialized by the IGDT runtime lock. Only Input and Invalidate
-// may run outside the GL thread. The runtime and tables outlive the scene.
+// The original vehicle page is never drawn under UI23 as the main menu.
+// The anti-theft pages keep their original drawing, text and input.
+void Ui23CoverVehiclePage();
+
+// Atomic snapshot of the device, Qt route and reader. Zero means unavailable.
+// A recovered input path never reuses the previous display grant.
+uint32_t Ui23InputSession();
+
+// All calls serialized by the IGDT runtime lock. Input, Invalidate and
+// the dormant VMF poll need no GL context. Runtime and tables outlive the scene.
+bool Ui23PrimeVehicle(uint64_t now);
 bool Ui23SceneOpen(const Ui23Owner&,const IgdtSkinTables&,IgdtRuntime&);
 bool Ui23ScenePrepared();
+// Snapshot under the display lock, for observation only. Never a grant.
+uint64_t Ui23RoutedTarget();
 void Ui23SceneClose();
 bool Ui23SceneFrame(bool originalContact);
 bool Ui23RecentVehicle(uint64_t now);

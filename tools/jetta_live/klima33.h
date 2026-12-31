@@ -44,6 +44,20 @@ static inline int klima33_level(const uint8_t codes[4],uint8_t raw) {
     return found;
 }
 
+// The footer is a snapshot of active properties on this DF 3.3 session.
+// Missing/invalid fields have no icon. Only the changed property, checked
+// separately below, is allowed to produce an explicit OFF confirmation.
+static inline struct ui23_climate klima33_active(const struct klima33 *r,uint64_t now) {
+    struct ui23_climate flags={0};
+    if(!r->ready || r->status[K33_SUPPRESS] || now<r->last_ms || now-r->last_ms>2500)return flags;
+    flags.ac=r->status[K33_AC]==1;
+    flags.flow=r->status[K33_FRONT]==1 ? 4 : 0;
+    flags.rear=r->status[K33_REAR]==1;
+    uint8_t fan=r->status[K33_FAN1];
+    flags.fan=fan<=7 && fan==r->status[K33_FAN2] ? fan : 0;
+    return flags;
+}
+
 // Return an indication only on an actual change. No guessed role for
 // uncalibrated seat codes, no temperature conversion from cabin sensors.
 static inline int klima33_rx(struct klima33 *r, uint64_t ms, unsigned id,

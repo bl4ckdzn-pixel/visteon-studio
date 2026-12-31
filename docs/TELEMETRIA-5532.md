@@ -2,6 +2,47 @@
 
 **Uso em bancada.** O proprietário confirmou que instalou o pacote 5532 PQ ROW LS do projeto na 6RF035187C, HW 557. O pacote conserva a interface de fábrica. A codificação individual e os sinais efetivamente recebidos pelo Jetta não foram lidos. O carro tem quatro sensores dianteiros e quatro traseiros, sem câmera.
 
+### Leitura direta no Studio 0.28
+
+O núcleo ARM usa o caminho VIP → vgw → VMF da 5532. A integração de código-fonte recebe os eventos do roteador do aplicativo, sem criar outra conexão. Não envia comandos CAN, não traduz mensagens para MQB e não precisa da placa ESP32 ou de um arquivo de registro para ler os eventos. O [MIBridge](https://github.com/VAGbit/VAGbit-MIBridge/blob/9299189feeb8e77e36ff9ed7187fdd5cd1256642/%5BCURRENT%5D%20Version%20V0.5.x/VAGbit_MIBridge_T2CAN_v0_5_COM_Dev/VAGbit_MIBridge_T2CAN_v0_5_COM_Dev.ino#L1969-L1996) serviu como referência para a escala da temperatura PQ e a separação entre ignição e iluminação.
+
+| Informação | Fonte principal | Fonte alternativa | Validade da alternativa |
+|---|---|---|---|
+| Velocidade | 162/0 | 16/3, seletor 6 | 2,5 s |
+| Rotação | 162/0 | 198/0, C0 | 2,5 s |
+| Temperatura externa | 162/5 | 198/0, BD | 5 s |
+| Acessórios e ignição | 162/3 | 12/4, dois campos de 2 bits | 8 s |
+
+Os [eventos PQ](https://github.com/ergosteur/rcd330-noname-mods/blob/main/re-notes/vehicle-data-bap-vgw.md#L53-L76) são independentes. Uma leitura principal válida tem prioridade, inclusive em zero. Uma falha explícita da principal descarta a alternativa anterior. Em 198/0, o painel requer o registro de 11 bytes com o segundo byte 2. Em 12/4, cada [estado elétrico](https://github.com/ergosteur/rcd330-noname-mods/blob/main/re-notes/power-state-messages.md#L20-L30) precisa valer 0 ou 1. A iluminação do visor usa E4 de 0 a 100%. A UI23 trata o byte bruto de temperatura 0 como indisponível por precaução, conforme o [decodificador de referência](https://github.com/dmaniaa/rcd330-fw/blob/b9f86a6651409a6b3a34aeaa5f08cf507ed4a043/src/hmi/control_logic/subsystem/proxy_decoders.cpp#L297-L309). Zero °C corresponde ao byte 100.
+
+O painel de dados agora usa 32 bits. Os bits 27 a 30 indicam acessórios, ignição, iluminação do visor e relógio. O bit 31 indica que chegou uma declaração 112/1 com os bytes `0C 04 04 00 00`. Uma declaração incompatível ou incompleta mantém a prioridade da tela original. Depois de uma mudança de configuração, a UI23 aguarda novas leituras dos dois eixos. Se nunca houve declaração, continuam necessários ambos os eixos, as duas leituras de ré e a permissão independente do aplicativo.
+
+O ensaio de escala leu 566 amostras públicas de 0x527 do Polo e comparou cada uma a um evento VMF sintético de mesmo valor bruto. Foram 414 leituras de 12,5 °C e 152 de 13 °C. O ensaio de integração usou o roteador da reconstrução pública e permissões simuladas em memória. Nenhum ensaio recebeu sinais de uma 187C instalada. O caminho depende dos serviços disponíveis na própria unidade. Continua sem confirmação a entrega de ar, bancos e memória desde o abastecimento no Jetta.
+
+### Registros VAGbit no Studio 0.27
+
+**Emulador → Dados → Abrir registro…** lê um arquivo local de até 16 MB. O menu **VAGbit · Polo** abre os exemplos do [gravador PQ25](https://github.com/VAGbit/VAGbit-MIBridge/tree/9299189feeb8e77e36ff9ed7187fdd5cd1256642/Research/PQ25_InfotainmentBus_Logger) quando o clone fica ao lado de `visteon-studio`. O painel recebe somente as leituras dos arquivos selecionados. Não abre portas seriais e não escreve no barramento nem na sessão VMF.
+
+Os registros do PQ Event Logger e as linhas PQCSV passam pelas verificações de canal, comprimento e ordem. O leitor exige a versão de dados anunciada pelo módulo antes de classificar os códigos de estacionamento. O cálculo da temperatura usa o sexto byte das mensagens PQ 0x527, conforme o [MIBridge 0.5.9.65](https://github.com/VAGbit/VAGbit-MIBridge/blob/9299189feeb8e77e36ff9ed7187fdd5cd1256642/%5BCURRENT%5D%20Version%20V0.5.x/VAGbit_MIBridge_T2CAN_v0_5_COM_Dev/VAGbit_MIBridge_T2CAN_v0_5_COM_Dev.ino#L1969-L1982).
+
+| Arquivo do Polo | Quadros 0x6DA | Dianteiros | Traseiros | Sem classificação | Amostras de temperatura |
+|---|---:|---:|---:|---:|---:|
+| 141156 | 70 | 4 | 4 | 0 | 315 |
+| 142143 | 22 | 1 | 1 | 0 | 100 |
+| 142233 | 33 | 1 | 1 | 2 | 151 |
+
+Os três arquivos declaram DF 3.3. As últimas leituras dos dois eixos contêm quatro códigos FF por eixo. Os registros não estabelecem distâncias ou a versão do módulo do Jetta. O teste com os arquivos originais pode ser repetido com `VAGBIT_LOG_DIR="../VAGbit-MIBridge/Research/PQ25_InfotainmentBus_Logger/logs" swift test -j 1 --filter ParkingCaptureTests`.
+
+### Dados no Studio 0.26
+
+Em **Emulador → Dados**, a versão 0.26 introduziu 27 indicadores de presença. As mensagens `VST-DATA23` não incluem os valores das viagens. Se o leitor parar de informar por dois segundos, o painel volta ao estado de espera. Um valor recebido de zero continua distinto de um campo ausente.
+
+* **Viagens e motor.** A UI23 combinada mostra as duas memórias VMF 198/0 em **Desde a partida** e **Longo tempo**. A tela **Desde o abastecimento** mantém traços quando falta a memória correspondente. O consumo instantâneo depende da unidade recebida. O relógio de óleo exige temperatura válida e ausência de erro.
+* **Ar e bancos.** O painel observa onze seletores candidatos de VMF 112/1 por 500 ms, incluindo o pedido de tela 0x4C. Esse pedido não confirma que a tela abriu. A associação dos seletores 0x4F a 0x52 aos bancos do Jetta segue em aberto. A captura de Passat B7 confirmou mudanças de A/C e ventilação naquele veículo. Os testes de aquecimento usaram entradas sintéticas.
+* **Estacionamento.** As marcas dos eixos registram os grupos recebidos durante a sessão, inclusive sem obstáculo. A análise local de 0x6DA verifica a versão BAP declarada antes de interpretar os quatro códigos por eixo nos formatos 3.3 e 4.1. Os códigos aparecem em hexadecimal, sem conversão para centímetros. A captura fica separada da emulação e não envia comandos ao veículo.
+
+Os testes de tela usaram permissões de bancada. Os indicadores de presença não autorizam a transferência do visor ou do toque e não alteram a prioridade do aplicativo original.
+
 ### Pendrive e cartão SD
 
 O [manual da VW para a família R340G](https://www.vw.com.br/idhub/content/dam/onehub_pkw/importers/br/literatura-de-bordo/manual-t-cross/my22/Manual%20R%C3%A1dio%20Composition%20Touch%20340.pdf#page=41) não documenta a exportação dos eventos internos pelo usuário. No arquivo LS confirmado, os dois scripts de atualização contêm rotinas para copiar ou restaurar configurações PSS. A chamada de busca na mídia está comentada em ambos. Esses scripts não são coletores de telemetria.

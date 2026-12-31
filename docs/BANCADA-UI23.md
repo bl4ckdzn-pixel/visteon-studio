@@ -1,14 +1,14 @@
 # Discover Pro no Jetta · UI23.1
 
-No Visteon Studio MIB2, abra **Emulador → MIB2.5 Discover Pro · ARM / QEMU → Discover Pro • UI23.1 → Iniciar**. Pare a sessão em andamento antes de trocar a variante. A imagem UI23 usa os recursos da bancada local 5532 e serve exclusivamente para simulação em 800 × 480. A prévia HTML anterior e a opção Original continuam disponíveis separadamente.
+Em **Pacotes TAR**, abra a 5532 LS e a UI23.1. Confira **Comparação** e use **Gerar firmware → Emulador · QEMU → Gerar TAR para QEMU**. Em **Emulador**, selecione a 5532 original, a UI23.1 avulsa ou o resultado 5532 + UI23. Pare a sessão antes de trocar a imagem.
 
-A variante **UI23 + 5532** usa os [serviços originais em QEMU](TELEMETRIA-5532.md). Depois que o rádio FM abrir e os dados da ré estiverem disponíveis, use MENU ou HOME. O botão **Engatar ré** aciona o controle virtual de marcha. A tela de câmera é a do programa VW e a área do vídeo fica preta sem captura. **Desengatar ré** devolve a exibição ao rádio. O visor volta ao programa VW se faltar comunicação.
+A **UI23.1** avulsa abre a demonstração completa em 800 × 480. A variante **5532 + UI23** usa os [serviços originais em QEMU](TELEMETRIA-5532.md) e uma seleção de telas integradas ao leitor ARM. Depois da partida no rádio FM, a UI23 aguarda a liberação do visor virtual. O ParkPilot de fábrica recebe prioridade na ré e nos testes por botão ou aproximação. Para voltar à UI23, desengate a ré e selecione **Automático** nos sensores. O perfil deste Jetta tem quatro sensores dianteiros e quatro traseiros, sem câmera.
 
 ## Central do Jetta
 
-O proprietário confirmou o **SW 5532** instalado na Visteon. O número da versão, por si só, não identifica a variante do barramento CAN. O perfil da bancada usa HS e o pacote local de referência indica LS. Falta conferir essa informação na unidade física.
+O proprietário confirmou o **SW 5532** instalado na Visteon. O número da versão, por si só, não identifica a variante do barramento CAN. O teste de partida nativa usa o perfil PQ LS correspondente ao TAR de referência. Falta conferir essa informação na unidade física.
 
-O TAR **5532 LS** preserva a interface original `opt/hmi`. A imagem **UI23.1** do QEMU inicia diretamente o programa de teste `opt/vstudio/jetta23` e não contém `config.txt` nem os scripts de atualização. A UI23.1 ainda não tem instalador para a central. [Histórico e identificação dos arquivos](HISTORICO-MIB2.md).
+O TAR **5532 LS** preserva a interface original `opt/hmi`. A imagem **UI23.1** do QEMU inicia diretamente o programa de teste `opt/vstudio/jetta23` e não contém `config.txt` nem os scripts de atualização. Em **Gerar firmware → Central 187C · USB**, o Studio confere o vínculo com o aplicativo e exporta [componentes de compilação](INTEGRACAO-NATIVA-UI23.md). A UI23.1 ainda não tem instalador para a central. [Histórico e identificação dos arquivos](HISTORICO-MIB2.md).
 
 ## Conferência visual
 

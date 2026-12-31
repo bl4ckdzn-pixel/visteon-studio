@@ -5,11 +5,19 @@
 
 // Session-local layout. The preview's settings store and its demonstration
 // readings are deliberately outside the embedded renderer.
-enum home_content23 { H_RPM23, H_SPEED23, H_AUDIO23, H_CAR23, H_VOLTS23, H_TEMP23, H_COUNT23 };
+enum home_content23 { H_RPM23, H_SPEED23, H_AUDIO23, H_CAR23, H_VOLTS23, H_TEMP23,
+                      H_RADIO23, H_MEDIA23, H_COUNT23 };
 static const struct { const char *title; int target; } home_choices23[H_COUNT23]={
     {"Sport",SPORT23}, {"Velocidade",SPORT23}, {"Áudio",AUDIO23},
-    {"Veículo",VEHICLE23}, {"Tensão",SPORT23}, {"Temperatura externa",VEHICLE23}
+    {"Veículo",VEHICLE23}, {"Tensão",SPORT23}, {"Temperatura externa",VEHICLE23},
+    {"Rádio",TUNER23}, {"Mídia",PLAYBACK23}
 };
+static const char *const media_sources23[]={"CD","USB","Cartão SD","iPod"};
+static void tuning_text23(char *text,size_t size,const struct radio23 *r) {
+    if(!r->fm)snprintf(text,size,"%u kHz",r->khz);
+    else if(r->khz%100)snprintf(text,size,"%u,%02u MHz",r->khz/1000,r->khz%1000/10);
+    else snprintf(text,size,"%u,%u MHz",r->khz/1000,r->khz%1000/100);
+}
 static const char *const home_slots23[]={"Painel principal","Painel superior","Painel inferior"};
 static int home_layout23[3]={H_RPM23,H_SPEED23,H_AUDIO23};
 static int editing_home23=-1;
@@ -21,51 +29,47 @@ static void reset_home23(void) {
     editing_home23=-1;
 }
 
-static void render_settings23(void) {
+// Personalizar HOME (ref p7/p8): slots + editor de widgets. Movido da antiga
+// aba Ajustes; a volta retorna a Configurações do sistema.
+static void render_personalize_home23(void) {
+    // Layout de 17-personalizar/01-home-editar (dpHomeEditor): três linhas com
+    // lista suspensa + Visualizar/Restaurar; a grade de escolha usa as células b8.
     dpBase();
-    vc(400,54,editing_home23<0?"Personalizar HOME":home_slots23[editing_home23],1,0xffffff);
-    int grid=editing_home23>=0;
-    for(int i=0;i<(grid?H_COUNT23:3);i++){
-        int x=24+(grid?i%2*380:0),y=105+(grid?i/2:i)*70;
-        dpGray(x,y,grid?372:752);
-        if(grid){
-            vt(x+16,y+16,home_choices23[i].title,0,0x171717);
-            if(i==home_layout23[editing_home23])sprite(dpArtCheck,x+316,y+10,0x171717);
-        }else{
-            vt(x+16,y+16,home_slots23[i],0,0x171717);
-            box(399,y+10,1,40,0x717176);
-            vt(422,y+16,home_choices23[home_layout23[i]].title,0,0x171717);
-            smallIcon(dpArtArrowUp,740,y+30,27,1,0x171717);
-        }
+    if(editing_home23<0){
+        dpTitle("Personalizar HOME");
+        for(int i=0;i<3;i++)row22(i,home_slots23[i],DROP22,home_choices23[home_layout23[i]].title,0,1);
+        plain22(3,"Visualizar HOME"); plain22(4,"Restaurar painéis");
+        return;
     }
-    dpGray(24,315,752);
-    vc(400,331,grid?"Voltar":"Visualizar HOME",0,0x171717);
-    if(!grid){
-        dpGray(24,385,752);
-        vc(400,401,"Restaurar painéis",0,0x171717);
+    dpTitle(home_slots23[editing_home23]);
+    for(int i=0;i<H_COUNT23;i++){
+        int x=24+(i%2)*377,y=73+i/2*71;
+        dpGray(x,y,370); text22(x+19,y,290,home_choices23[i].title,0x171717);
+        if(i==home_layout23[editing_home23])mediaIcon(OEM_TICK,x+313,y+11,39,39,0x151515);
     }
 }
 
-static int settings_tap23(int x,int y) {
-    if(x<24 || x>=776 || y<105 || y>=445 || (y-105)%70>=60)return -1;
-    int row=(y-105)/70;
+static int personalize_home_tap23(int x,int y) {
+    if(header_back_tap23(x,y))return editing_home23<0?SETTINGS23:(editing_home23=-1,PERSONALIZE_HOME23); // ↩
     if(editing_home23<0){
-        if(row<3)editing_home23=row;
-        else if(row==3)return HOME23;
-        else reset_home23();
-    }else{
-        if(row>3)return -1;
-        if(row<3){
-            if(x>=396 && x<404)return -1;
-            int choice=row*2+(x>=404);
-            // Swapping a duplicate keeps all three panels distinct.
-            for(int i=0;i<3;i++)if(home_layout23[i]==choice)
-                home_layout23[i]=home_layout23[editing_home23];
-            home_layout23[editing_home23]=choice;
-        }
-        editing_home23=-1;
+        int r=slot22(y);
+        if(r<0 || x<26 || x>=776)return -1;
+        if(r<3){ if(x>=745){isNew=1;nEditing=0;return PAGESEDIT23;} // borda direita -> editor de páginas
+                 editing_home23=r; }
+        else if(r==3)return HOME23;                                   // Visualizar HOME
+        else if(r==4){reset_home23();save_choices23();}                                  // Restaurar painéis
+        return PERSONALIZE_HOME23;
     }
-    return SETTINGS23;
+    if(y<73 || (y-73)%71>=60 || x<24 || x>=771 || (x>=394 && x<401))return -1;
+    int choice=(y-73)/71*2+(x>=401);
+    if(choice>=H_COUNT23)return -1;
+    // Swapping a duplicate keeps all three panels distinct.
+    for(int i=0;i<3;i++)if(home_layout23[i]==choice)
+        home_layout23[i]=home_layout23[editing_home23];
+    home_layout23[editing_home23]=choice;
+    editing_home23=-1;
+    save_choices23();
+    return PERSONALIZE_HOME23;
 }
 
 static int home_tap23(int x,int y) {
@@ -104,11 +108,25 @@ static void render_home23(const struct live *s,int connected,uint64_t now) {
                 else strcpy(value,"Volume --");
                 detail=online && available(s,MUTE,now)?
                     (s->field[MUTE].value?"Mudo ligado":"Mudo desligado"):"Mudo --";
+            }else if(k==H_RADIO23){
+                detail="Sintonia";
+                if(online && now<s->radio_until){
+                    tuning_text23(value,sizeof value,&s->radio);
+                    detail=*s->radio.station?s->radio.station:(s->radio.fm?"FM":"AM");
+                }
+            }else if(k==H_MEDIA23){
+                detail="Sem dados";
+                if(online && now<s->media_until && s->media.device<4){
+                    const struct media23 *m=&s->media;
+                    snprintf(value,sizeof value,"%s  %u:%02u",media_sources23[m->device],
+                             m->elapsed/60,m->elapsed%60);
+                    detail=m->playing?"Reproduzindo":"Em pausa";
+                }
             }else if(k==H_VOLTS23 || k==H_TEMP23){
                 int id=k==H_VOLTS23?VOLTS100:TEMP10;
                 detail=k==H_VOLTS23?"V":"°C";
-                if(online && available(s,id,now)){
-                    int n=s->field[id].value;
+                int n;
+                if(online && reading23(s,id,now,&n)){
                     if(k==H_VOLTS23)n=(n+5)/10;
                     snprintf(value,sizeof value,"%s%d,%d",n<0?"-":"",abs(n)/10,abs(n)%10);
                 }
@@ -118,7 +136,9 @@ static void render_home23(const struct live *s,int connected,uint64_t now) {
                 if(car_read_dial(k==H_RPM23?CAR_RPM:CAR_SPEED,&n))
                     snprintf(value,sizeof value,"%.0f",n);
             }
-            vc(cx,y+(wide?168:87),value,(wide?3:2)-(k==H_AUDIO23),0xffffff);
+            int font=(wide?3:2)-(k==H_AUDIO23 || k==H_RADIO23 || k==H_MEDIA23);
+            while(font>0 && measure(value,font)>w-16)--font;
+            vc(cx,y+(wide?168:87),value,font,0xffffff);
             vc(cx,y+(wide?255:145),detail,wide?1:0,0xc2c6c8);
         }
     }

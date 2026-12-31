@@ -83,31 +83,31 @@ int main(void) {
     EVENT(3,103,UI23_UP,-1);
     check(3,105,104,UI23_DOWN,0,0,-1);
     EVENT(3,106,UI23_UP,-1);
-    check(3,120,621,UI23_DOWN,0,0,-1);
-    EVENT(3,622,UI23_UP,-1);
-    check(3,623,1123,UI23_DOWN,0,0,UI23_DOWN);
-    EVENT(3,2123,UI23_UP,UI23_CANCEL);
-    EVENT(3,2124,UI23_DOWN,UI23_DOWN);
-    EVENT(3,2125,UI23_UP,UI23_UP);
+    check(3,120,1621,UI23_DOWN,0,0,-1);
+    EVENT(3,1622,UI23_UP,-1);
+    check(3,1623,3123,UI23_DOWN,0,0,UI23_DOWN);
+    EVENT(3,3123,UI23_UP,UI23_CANCEL);
+    EVENT(3,3124,UI23_DOWN,UI23_DOWN);
+    EVENT(3,3125,UI23_UP,UI23_UP);
 
     // An older page can leave events in the same grant's delivery queue.
     // Once a press has started, inconsistent ordering cancels the gesture.
-    ui23_touch_target(&t,3,2200,0);
-    EVENT(3,2201,UI23_DOWN,UI23_DOWN);
-    check(3,2199,2202,UI23_MOVE,0,0,UI23_CANCEL);
-    check(3,2199,2203,UI23_UP,0,0,-1);
-    EVENT(3,2204,UI23_DOWN,-1);
-    EVENT(3,2205,UI23_UP,-1);
-    EVENT(3,2206,UI23_DOWN,UI23_DOWN);
-    EVENT(3,2207,UI23_UP,UI23_UP);
+    ui23_touch_target(&t,3,3200,0);
+    EVENT(3,3201,UI23_DOWN,UI23_DOWN);
+    check(3,3199,3202,UI23_MOVE,0,0,UI23_CANCEL);
+    check(3,3199,3203,UI23_UP,0,0,-1);
+    EVENT(3,3204,UI23_DOWN,-1);
+    EVENT(3,3205,UI23_UP,-1);
+    EVENT(3,3206,UI23_DOWN,UI23_DOWN);
+    EVENT(3,3207,UI23_UP,UI23_UP);
 
     // A future lift neither completes the tap nor poisons the clock.
-    EVENT(3,2210,UI23_DOWN,UI23_DOWN);
-    check(3,UINT64_MAX,2211,UI23_UP,0,0,UI23_CANCEL);
-    check(3,UINT64_MAX,2212,UI23_UP,0,0,-1);
-    EVENT(3,2213,UI23_DOWN,-1);
-    EVENT(3,2214,UI23_UP,-1);
-    EVENT(3,2215,UI23_DOWN,UI23_DOWN);
-    EVENT(3,2216,UI23_UP,UI23_UP);
+    EVENT(3,3210,UI23_DOWN,UI23_DOWN);
+    check(3,UINT64_MAX,3211,UI23_UP,0,0,UI23_CANCEL);
+    check(3,UINT64_MAX,3212,UI23_UP,0,0,-1);
+    EVENT(3,3213,UI23_DOWN,-1);
+    EVENT(3,3214,UI23_UP,-1);
+    EVENT(3,3215,UI23_DOWN,UI23_DOWN);
+    EVENT(3,3216,UI23_UP,UI23_UP);
     puts("PASS cooperative touch: owner changes, ParkPilot, held contacts, stale events, bounds");
 }

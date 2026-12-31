@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-INITIAL_SCREENS = ("f9", "52", "0a", "direct")
+INITIAL_SCREENS = ("f9", "52", "0a", "direct", "primary", "authorized")
 HOST_TIMEOUT_S = 180
 
 
@@ -128,7 +128,7 @@ def verify(stage, exe, work):
     text = run_guest(stage, exe, work)
     counts = re.findall(r"Presented (\d+) frames under explicit test grants", text)
     if (counts != [str(frames)] or "PASS UI23 ARM" not in text or "Kernel panic" in text
-            or "PASS UI23 native page:" not in text):
+            or "PASS UI23 native page:" not in text or "PASS UI23 primary: 13 tiles" not in text):
         raise SystemExit(text[-1800:] + "\nARM runtime test failed")
     print("ARM native page tests passed with simulated page owner, VMF and GLES calls.")
     print(f"ARM guest passed with {frames} test frames. Synthetic focus, touch and vehicle events.")
@@ -136,7 +136,11 @@ def verify(stage, exe, work):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--scene"]:
-        verify_scene_links(Path(sys.argv[4]))
+        work = Path(sys.argv[4])
+        verify_scene_links(work)
+        factory = "#define UI23_TEST_POPUP_FACTORY 1" in (work / "stack.inc").read_text()
+        layers = ("OK: four protected layers retained input in the mock page factory" if factory
+                  else "OK: four passive LS layers isolate the covered page")
         text = run_guest(*map(Path, sys.argv[2:]), scene=True)
         if ("PASS IGDT ARM" not in text or "Kernel panic" in text
                 or "ovg load failed:" in text
@@ -148,20 +152,37 @@ if __name__ == "__main__":
                 or "OK: slow handoff waits for a new poll" not in text
                 or "OK: protected window requests wait for matching removals" not in text
                 or "OK: OPS round trip discarded stale lifts" not in text
-                or text.count("OK: four passive LS layers isolate the covered page") != 2
+                or text.count("OK: warm startup after idle reopened UI23 once") != 1
+                or text.count(layers) != 3
+                or text.count("OK: UI23 Radio without tuning data and Back stayed inside the primary menu") != 1
+                or (factory and text.count("OK: live Radio and Media notifications stayed local, unrelated windows kept their routes") != 1)
+                or (factory and text.count("OK: local System, Sound and Balance/Fader notifications plus Back on the same layer") != 1)
+                or text.count("OK: first accepted foreground redraw after protected pages and OPS belongs to UI23") != 1
+                or text.count("OK: first eligible redraw after tuner return already contains UI23 with live touch") != 1
+                or (factory and text.count("OK: mock authorization plus protected page removal, UI23 pixels on first redraw and first tap") != 1)
+                or (factory and text.count("OK: display proxy and page stack agree after Vehicle, parking and Radio") != 3)
+                or (factory and "OK: System keeps Vehicle as Back destination" not in text)
+                or "OK: launch waited for both queued Qt widget events on the tuner" not in text
+                or text.count("OK: UI23 resumed only after the delayed OPS widget release") != 4
+                or "OK: a press losing focus during Qt dispatch" not in text
+                or "OK: duplicate clear OPS reports held focus" not in text
                 or "OK: suspended OEM lift cancelled" not in text
                 or "OK: an undrained rear sensor event vetoed touch" not in text
+                or "OK: delayed OPS return discarded the expired grant" not in text
                 or "OK: held OEM contacts across both OPS transitions" not in text
                 or "OK: saturated IGDT lift cancelled across OPS close and open" not in text
                 or "OK: a queued radio tap did not click" not in text
-                or text.count("OK: delayed touch blocked in both directions across the OPS transition") != 3
+                or text.count("OK: delayed touch blocked in both directions across the OPS transition") != 4
                 or text.count("OK: relock and confirmed release") != 3
                 or "OK: 5532 LS OPS touch map" not in text
+                or "5532 LS: 384000 points, 13693 OPS hits, 370307 underlying hits outside OPS, 0 mismatches" not in text
                 or "OK: OPS received only its own press and release" not in text):
             raise SystemExit(text[-1900:] + "\nIGDT scene runtime test failed")
         print("OK: IGDT scene using both ARM modules, test services, synthetic skin and in-memory GLES")
         print("OK: 5532 LS OPS touch map in ARM guest, 384000 positions and both transitions")
         print("OK: ARM Radio, Media and Vehicle stack probes with LS artwork and test services")
+        print("OK: ARM UI23 primary menu, local Radio, Back and return after OPS")
+        print("OK: ARM primary UI23 without a duplicate prompt on simulated authorized startup")
         print("OK: ARM simulated ready-at-boot, parking before base page and relock cycles")
         print("OK: queued taps cancelled on handoff and first tap delivered after IGDT saturation")
         print("OK: touch startup prerequisites, device failure and reader recovery")

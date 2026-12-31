@@ -70,6 +70,7 @@ struct VPageManager : Ui23TestService<VPageManager> {
     void (*raw)(int32_t, int32_t, int);
     VPageManager() : insert(0), remove(0), raw(0) {}
     VBasePage* FindPage(uint8_t) const { return 0; }
+    bool Ui23TunerUpdating() const { return false; }
     bool InsertPage(uint8_t id, int mode, uint8_t layer, VBasePage* p) {
         if (!insert) std::abort();
         return insert(id,mode,layer,p);

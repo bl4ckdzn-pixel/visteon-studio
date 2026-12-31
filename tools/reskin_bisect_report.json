@@ -1,0 +1,255 @@
+{
+  "baseline": 105,
+  "accepted": [
+    "img_phone_main",
+    "img_btn_text",
+    "wdg_btn_entry",
+    "image_btn_balance",
+    "image_btn_bass",
+    "image_btn_etm",
+    "image_btn_fpa",
+    "image_btn_paired",
+    "image_btn_personal",
+    "image_btn_pureair",
+    "image_individual_profile",
+    "img_balance_fader",
+    "img_btn_appconnect",
+    "img_btn_contact",
+    "img_btn_editfavorite",
+    "img_btn_entry",
+    "img_btn_fpa",
+    "img_btn_mirrorlink",
+    "img_btn_pureair",
+    "img_btn_search",
+    "img_button_headlight",
+    "img_etm_sw",
+    "img_glow_toggle",
+    "img_icon_text",
+    "img_media_setup",
+    "img_mirrorlink_phone",
+    "img_phone_contact",
+    "img_phone_sms",
+    "img_search_result",
+    "img_service_fm",
+    "img_service_swdl",
+    "img_show_btn",
+    "img_speeddial_bg",
+    "img_text_speller",
+    "img_tuner_delete",
+    "img_txt_speller",
+    "img_wdg_audio",
+    "wdg_callstack_normal",
+    "wdg_callstack_setup"
+  ],
+  "rejected": [
+    "img_btn_phone",
+    "img_btn_phonemain"
+  ],
+  "groups": {
+    "img_btn_phone": {
+      "textures": 15,
+      "luma": 0.0,
+      "ok": false
+    },
+    "img_btn_phonemain": {
+      "textures": 8,
+      "luma": 0.0,
+      "ok": false
+    },
+    "img_phone_main": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_text": {
+      "textures": 18,
+      "luma": 33.0,
+      "ok": true
+    },
+    "wdg_btn_entry": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_balance": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_bass": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_etm": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_fpa": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_paired": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_personal": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_btn_pureair": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "image_individual_profile": {
+      "textures": 8,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_balance_fader": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_appconnect": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_contact": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_editfavorite": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_entry": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_fpa": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_mirrorlink": {
+      "textures": 21,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_pureair": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_btn_search": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_button_headlight": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_etm_sw": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_glow_toggle": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_icon_text": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_media_setup": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_mirrorlink_phone": {
+      "textures": 5,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_phone_contact": {
+      "textures": 4,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_phone_sms": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_search_result": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_service_fm": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_service_swdl": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_show_btn": {
+      "textures": 5,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_speeddial_bg": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_text_speller": {
+      "textures": 3,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_tuner_delete": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_txt_speller": {
+      "textures": 4,
+      "luma": 33.0,
+      "ok": true
+    },
+    "img_wdg_audio": {
+      "textures": 2,
+      "luma": 33.0,
+      "ok": true
+    },
+    "wdg_callstack_normal": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    },
+    "wdg_callstack_setup": {
+      "textures": 1,
+      "luma": 33.0,
+      "ok": true
+    }
+  }
+}

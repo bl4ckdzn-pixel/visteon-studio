@@ -1,0 +1,79 @@
+{
+  "scope": "Isolated ARM page lifecycle tests in QEMU. No stock HMI, PIN or physical hardware.",
+  "public_source": "3b3e3d4362e1bc050787db4ed559ff75a8f7787f",
+  "test_doubles": [
+    "authorization status",
+    "power",
+    "vehicle events",
+    "Qt scheduling",
+    "page factory",
+    "GLES"
+  ],
+  "sha256": {
+    "owner.arm": "4728aeb21a3e6d0f5a7eb7034fc081a31ca2c9997452f8fcc86c4c909915d64e",
+    "stack.arm": "14aa8363305eb79c9e4f4e558c2f644790b0c7ce7a2b9e21a75ed9c2c3623e3f",
+    "libui23.so": "67ade73a4a4a68eed9ec3ae69846327b17e4730ed3010cc3fef7b19a169fc7c2",
+    "libui23page.so": "a4ea8d075a1fd08fd199b4b5eba1e3e721202b8cd045291bfa50b5f6ea7e76e4",
+    "arm-run.log": "ca8ca1bed97f9e98223c39d61b371eb3f730f58b5a2a9fda916488588b087004"
+  },
+  "ok_markers": 45,
+  "scenarios": [
+    {
+      "start": "owner",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": false
+    },
+    {
+      "start": "f9",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "52",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "0a",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "direct",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": false
+    }
+  ],
+  "ops_touch_map": {
+    "positions": 384000,
+    "ops_hits": 13693,
+    "covered_hits": 370307,
+    "mismatches": 0
+  },
+  "result": "PASS IGDT ARM"
+}

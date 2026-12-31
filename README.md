@@ -2,9 +2,31 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
-A versão [Discover Pro para o Jetta](docs/BANCADA-UI23.md) roda no emulador ARM e no navegador. O painel de teste simula os botões físicos. O visor de 800 × 480 confirma cada ajuste de climatização e aquecimento. A indicação dura quatro segundos, ou 1,6 segundo ao desligar o último banco.
+## Visteon Studio para macOS
 
-O proprietário confirmou que a Visteon do Jetta já usa o **SW 5532**. A variante do barramento CAN da central ainda precisa ser confirmada. O TAR **5532 LS** guardado no Mac contém a interface original. A **UI23.1** é uma versão de bancada sem instalador para a central. [Identificação dos arquivos e histórico](docs/HISTORICO-MIB2.md). O [cliente ARM de leitura](docs/TELEMETRIA-5532.md) foi testado no QEMU com os serviços da 5532 LS. No perfil UI23 + 5532, o Studio apresenta quadros ARM e encaminha os toques. A tela original assume a exibição durante a ré. A entrada de vídeo e a saída de áudio físicas continuam sem validação.
+O aplicativo trabalha com os TARs da **5532 LS** e da **UI23.1**. Para montá-lo no Mac com o ambiente de bancada, execute `sh make-mib2.sh` e abra `dist/Visteon Studio MIB2.app`.
+
+1. Em **Pacotes TAR**, arraste os dois arquivos juntos, escolha um de cada vez ou clique em **Usar TARs do projeto**. O Studio identifica o conteúdo em qualquer ordem. Se os arquivos vieram da release privada, extraia primeiro os ZIPs. A UI23.1 está na pasta `emulator/variants` do emulador.
+2. Em **Comparação**, veja os arquivos alterados, exclusivos de cada versão e críticos. A lista compara conteúdo, tipo, permissões e destino de links. A busca filtra caminhos. **Exportar JSON** salva todas as diferenças e os dois hashes, sem copiar o conteúdo ou os caminhos locais dos TARs.
+3. Em **Gerar firmware → UI23 · Bancada ARM**, clique **Exportar UI23** e escolha uma pasta de destino vazia. O [Studio 0.35](docs/INTEGRACAO-NATIVA-UI23.md) reúne o aplicativo integrado, suas bibliotecas, duas fontes, os gráficos selecionados e um manifesto em uma única pasta. O aplicativo original da 5532 fica fora da montagem. O resultado serve para bancada e ainda depende dos serviços do sistema.
+4. Para usar a bancada, escolha **Emulador · QEMU → Gerar TAR para QEMU** e selecione a pasta. O Studio relê as entradas, monta uma nova imagem e confere o SHA-256 antes de disponibilizá-la. Se o nome já existir, a nova cópia recebe um número. **Abrir TAR gerado** permite verificar outra cópia. Os arquivos de entrada e saída são conferidos novamente ao reabrir o app.
+5. Em **Emulador**, escolha a 5532 original, a UI23.1 de demonstração ou a imagem combinada **5532 + UI23**. Clique em **Iniciar emulação**. A navegação para outra aba encerra a sessão.
+6. Em **Emulador → Dados**, o painel destaca os sinais recebidos da imagem combinada desde a versão 0.26. Na UI23 combinada, abra **Veículo → Dados de condução** para as viagens. Em **Sport**, toque no relógio direito para alternar entre tensão e temperatura do óleo.
+7. O Studio 0.27 permite [analisar registros CAN](docs/TELEMETRIA-5532.md#registros-vagbit-no-studio-027) sem carregar um TAR nem iniciar o QEMU. Em **Emulador → Dados**, selecione **Abrir registro…** para CRTD, VAGbit PQ Event Logger ou PQCSV. O menu **VAGbit · Polo** aparece quando o repositório do MIBridge está na pasta ao lado do projeto.
+8. O Studio 0.28 inclui o [leitor direto de eventos VMF](docs/TELEMETRIA-5532.md#leitura-direta-no-studio-028) no núcleo ARM da UI23. Ele pode usar uma segunda fonte para velocidade, rotação, temperatura externa, acessórios e ignição. O painel separa a declaração do arranjo 4 + 4 das leituras recebidas de cada eixo.
+9. O Studio 0.30 espera a entrega dos toques pendentes do rádio e do ParkPilot antes de abrir ou retomar a UI23. Os [testes de transferência](docs/INTEGRACAO-NATIVA-UI23.md#transferência-do-visor-e-do-toque) usam uma reconstrução do aplicativo no QEMU. Os TARs originais permanecem intactos.
+10. O Studio 0.31 inclui o adaptador de [retomada após um ciclo de energia](docs/INTEGRACAO-NATIVA-UI23.md#retomada-do-lançador-e-prioridade-do-parkpilot). A bancada testa a abertura com o processo já em execução e um pedido de estacionamento durante a partida. O teste do menu comunitário é separado da aplicação reconstruída.
+11. No Studio 0.34, o [HMI ARM reconstruído seleciona a UI23 como menu principal](docs/INTEGRACAO-NATIVA-UI23.md#seleção-da-interface-principal). Os testes cobrem a partida já autorizada e a espera pela autorização da central. O teste de partida desse executável usa uma cópia em memória no QEMU. A imagem combinada de comparação continua com o HMI de fábrica.
+
+**O TAR combinado da aba Emulador segue a montagem anterior e é exclusivo do QEMU.** A montagem combina o aplicativo original da 5532, a fonte e parte dos gráficos da UI23.1 com o leitor VMF e o adaptador de visor ARM. As telas integradas são um subconjunto da demonstração UI23.1. O teste usa a interface de fábrica durante o ParkPilot. O TAR gerado exclui o instalador USB e não deve ser usado na central física. A [integração na 187C](docs/UI23-187C-5532-para-Claude.md) ainda está em desenvolvimento.
+
+O gerador local reproduz a [montagem ARM23](docs/TELEMETRIA-5532.md#ensaio-do-cliente-arm-de-exibição). Durante o empacotamento do app, `tools/bundle-arm23.sh` obtém apenas os dois clientes ARM de `emulator/variants/5532-ARM23-pq28-QEMU-APENAS.tar` ou da pasta indicada por `VS_ARM23_MODULES` (`jetta23-vmf` e `arm23-display`). São necessários os dois módulos de referência para gerar a imagem. A leitura e a comparação também funcionam sem os módulos. A emulação precisa do QEMU ARM e RH850, das ferramentas e das bibliotecas locais.
+
+Para incluir os testes de integração com os TARs privados, execute `VS_WORKBENCH_TEST=1 swift test -j 1`. Os testes de inicialização do QEMU são separados. Os TARs, inclusive o gerado, podem conter dados privados da unidade. Guarde-os localmente.
+
+## Interface UI23.1
+
+A [bancada da UI23.1](docs/BANCADA-UI23.md) usa os controles físicos virtuais para mostrar climatização e aquecimento dos bancos em 800 × 480.
 
 | Climatização e som | Bancos e desempenho |
 |---|---|
@@ -47,14 +69,7 @@ As imagens mostram apenas a área da tela do emulador com dados de demonstraçã
 
 **Ensaio anterior da UI20** · A grade nova apareceu na primeira tentativa em três inicializações consecutivas. O percurso completo registrou 82 quadros. As outras duas partidas verificaram a tela de pneus sem entrada de pressão.
 
-## Testar a UI21
-
-1. No Mac com a bancada local preparada, execute `sh make-mib2.sh` na raiz do projeto e abra `dist/Visteon Studio MIB2.app`.
-2. Em **Emulador**, selecione **Jetta UI21 · ARM / QEMU**. Para testar os pneus, ative **Personalizar → Vídeo → Simular pressão dos pneus (PSI)** e clique em **Iniciar**. Sem essa opção ou uma entrada de teste, a tela indica que a pressão está indisponível. O caminho da variante e as dependências estão no [guia de bancada](docs/BANCADA-UI21.md).
-3. Deslize a grade para a esquerda e abra **Manutenção**. Em **Sport**, toque no centro de um mostrador para escolher o fundo e na legenda para percorrer leituras. Em **Ajustes**, arraste a lista para ver as opções restantes.
-4. Use **Volume − / Mudo / +** e observe a barra no topo. O volume controla a mídia local do aplicativo. O botão TUNE continua separado.
-
-O repositório contém o código, os testes e a documentação. Os binários locais do QEMU, os arquivos da central, as imagens de disco e o atlas de laboratório são pré-requisitos externos. O aplicativo do Mac e a variante ARM de testes têm funções distintas. A prévia HTML pode ser aberta separadamente.
+A [UI21](docs/BANCADA-UI21.md) e as prévias anteriores estão documentadas para consulta histórica.
 
 [Galeria e ensaios da UI20](docs/BANCADA-UI20.md) · [Verificação por função](docs/VALIDACAO-MIB2.md) · [Inventário](docs/INVENTARIO.md)
 
@@ -73,36 +88,7 @@ Depois de clonar o repositório, abra [dist/MIB2-Jetta.html](dist/MIB2-Jetta.htm
 
 A [publicação da GHF Garage](https://www.instagram.com/p/CtcQ6qLOspN/) orientou o desenho. As vistas do Jetta preto com teto solar e interior bege são ilustrações geradas para o simulador com base no veículo do projeto. A vista transparente é esquemática. As posições das peças são aproximadas e não servem como guia de reparo. As leituras, os sensores, a rota e os alertas são simulados. A tela App-Connect demonstra a interface e não conecta um telefone por USB.
 
-Para montar a versão MIB2 no macOS com o Swift instalado, execute `./make-mib2.sh` e depois `open "dist/Visteon Studio MIB2.app"`. O script verifica a integridade do HTML antes de empacotá-lo.
-
-Os firmwares, as dependências externas em `third_party`, os binários pré-compilados do emulador e as saídas de laboratório ficam fora do repositório. A prévia HTML pode ser aberta sem esses arquivos.
-
-## Aplicativo de análise
-
-```bash
-./make-app.sh
-```
-
-```bash
-open "dist/Visteon Studio.app"
-```
-
-Para importar um firmware, use Importar firmware ou arraste o `.tar` para a janela. O arquivo é só lido. Na tela Comparação, o arquivo arrastado entra como pacote modificado.
-
-## O que faz
-
-| Tela | Função |
-|---|---|
-| Central | Identidade da unidade e auditoria do projeto |
-| Editor | Telas, elementos, ícones, cores, tipografia, temas e transições |
-| Simulador | Interface interativa com sinais do CAN simulados |
-| Inicialização | Tela de abertura, com texto ou imagem |
-| Firmware | Análise do pacote e compatibilidade |
-| Recursos | Texturas e arquivos, com teste de substituição |
-| Comparação | Diferenças entre dois pacotes, com partes críticas marcadas |
-| Versões | Cópias do projeto e do firmware, conferidas por SHA-256 |
-| Recuperação | Etapas exigidas antes de qualquer gravação real |
-| Viabilidade | O que é possível, condicional ou sem evidência |
+O HTML histórico pode ser aberto separadamente no navegador. Ele fica fora do aplicativo de firmware.
 
 ## Linha de comando
 
@@ -118,7 +104,7 @@ swift run vstudio diff original.tar modificado.tar
 swift run vstudio extract pacote.tar pasta_saida --png
 ```
 
-`extract` grava os arquivos em uma pasta vazia, um `SHA256SUMS.txt` conferível com `shasum -a 256 -c`, um `manifest.json` com o SHA-256 do pacote e de cada arquivo, e, com `--png`, as texturas decodificadas. Ele só escreve na pasta escolhida; nunca toca no pacote nem na central. O mesmo existe no app, em Recursos → Extrair.
+`extract` grava os arquivos em uma pasta vazia, um `SHA256SUMS.txt` conferível com `shasum -a 256 -c`, um `manifest.json` com o SHA-256 do pacote e de cada arquivo, e, com `--png`, as texturas decodificadas. Ele só escreve na pasta escolhida; nunca toca no pacote nem na central.
 
 `vstudio fixture saida.tar` cria um pacote sintético para testes, sem conteúdo da Volkswagen.
 
@@ -133,7 +119,7 @@ swift test
 - `Sources/vstudio`: linha de comando.
 - `docs/DESCOBERTAS.md`: pesquisa, evidências e limitações.
 
-O projeto em edição e as versões ficam em `~/Library/Application Support/Visteon Studio`.
+Os projetos do editor antigo permanecem em `~/Library/Application Support/Visteon Studio`. O fluxo de TARs não altera esses arquivos.
 
 ## Limitações
 

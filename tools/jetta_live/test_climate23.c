@@ -5,6 +5,17 @@
 
 int main(void) {
     struct climate23 *c=&panel_climate23;
+    struct ui23_climate pq={.ac=1,.fan=2,.rear=1,.flow=4};
+    const uint8_t events[]={UI23_AC,UI23_FAN,UI23_REAR,UI23_GLASS};
+    uint8_t *state[]={&pq.ac,&pq.fan,&pq.rear,&pq.flow};
+    for(unsigned i=0;i<4;i++){
+        pq.event=events[i];
+        assert(pq_change_on23(&pq));
+        uint8_t before=*state[i];
+        *state[i]=0;
+        assert(!pq_change_on23(&pq)); // Other active indicators cannot force an ON message.
+        *state[i]=before;
+    }
     struct ui23_climate air={.sampled_ms=100,.event=UI23_AIR,.temp2={42,48},
                              .fan=3,.flow=1,.ac=1,.automatic=1};
     assert(!climate_visible23(c,0));

@@ -29,6 +29,9 @@ enum ui23_contact { UI23_DOWN, UI23_MOVE, UI23_UP, UI23_CANCEL };
 // Optional startup phase for the embedded build. No host, VMF or display
 // is acquired. Call on the same event loop, before ui23_start.
 int ui23_preload(void);
+// Startup policy for a cooperating HMI. Select once on its startup thread,
+// before ui23_start. Outlives VMF restarts and never authorizes a frame.
+void ui23_use_primary_menu(void);
 // In the VST_EMBEDDED23 build both paths must be NULL. Assets are built in.
 int ui23_start(const struct ui23_host *host,const char *font_path,const char *atlas_path);
 void ui23_stop(void);
@@ -49,6 +52,10 @@ enum ui23_vehicle_gap {
     UI23_NO_FRONT=16, UI23_NO_REAR=32, UI23_NO_REVERSE=64, UI23_NO_EX_REVERSE=128
 };
 unsigned ui23_vehicle_gaps(void);
+// Read-only presence of decoded signals on the renderer thread. See signals23.h.
+uint32_t ui23_signal_mask(void);
+// Presence and parking veto flags only, never an authorization.
+uint32_t ui23_service_mask(void);
 // Deliver a fresh foreground event explicitly. No automatic resumption.
 int ui23_foreground(uint64_t serial);
 void ui23_background(void);
@@ -118,8 +125,13 @@ int ui23_mode_report(uint64_t serial,uint64_t sampled_ms,enum ui23_mode mode);
 // our layer, so the original application can enforce its own priority rules.
 enum ui23_destination { UI23_RADIO,UI23_MEDIA,UI23_ONLINE,UI23_CONNECT,
     UI23_PHONE,UI23_NAV,UI23_TRAFFIC,UI23_TV,UI23_SOUND,UI23_SYSTEM,
-    UI23_RETURN }; // User chose the underlying OEM page, no navigation.
+    UI23_RETURN, // User chose the underlying OEM page, no navigation.
+    UI23_BALANCE, // Local destinations only. Preserve existing enum values.
+    UI23_CAR };
 typedef void (*ui23_request)(void *ctx,enum ui23_destination destination);
+// Source notifications from a cooperating HMI with a current layer and
+// touch target. No audio switching, focus request or synthetic touch.
+int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination source);
 void ui23_set_request_handler(ui23_request request);
 #ifdef __cplusplus
 }

@@ -13,6 +13,7 @@ static void check_list(struct klima33 baseline,const uint8_t *head,const uint8_t
     assert(!klima33_rx(&m,t,0x6db,head,8,NULL,&event));
     assert(!klima33_rx(&m,t+50,0x6db,tail,5,NULL,&event));
     assert(klima33_rx(&m,t+51,0x6db,ac_off,3,NULL,&event) && event.event==UI23_AC);
+    assert(!event.ac && klima33_active(&m,t+51).fan==2);
     for(int i=0;i<8;i++) {
         uint8_t first[8],last[5];
         memcpy(first,head,8);
@@ -81,6 +82,9 @@ int main(void) {
                 ac++;
             } else {
                 assert(change.event==UI23_FAN && change.fan==fan+1);
+                struct ui23_climate flags=klima33_active(&r,ms);
+                assert(flags.ac && flags.fan==change.fan && !flags.rear && !flags.flow);
+                assert(!flags.temp2[0] && !flags.temp2[1]);
                 assert(ms==(fan?22416:21777));
                 fan++;
             }
@@ -123,6 +127,7 @@ int main(void) {
     assert(!klima33_rx(&m,t+1,0x6db,driver,3,NULL,&change));
     assert(klima33_rx(&r,t+1,0x6db,driver,3,&map,&change));
     assert(change.event==UI23_SEAT_L && change.heat[0]==3 && !change.heat[1]);
+    assert(!change.ac && !change.fan); // Keep seat events independent.
     assert(!klima33_rx(&r,t+2,0x6db,driver,3,&map,&change));
     assert(klima33_rx(&r,t+3,0x6db,passenger,3,&map,&change));
     assert(change.event==UI23_SEAT_R && change.heat[0]==3 && change.heat[1]==2);
@@ -133,7 +138,22 @@ int main(void) {
     assert(klima33_rx(&r,t+6,0x6db,glass,3,&map,&change) && change.event==UI23_GLASS);
     m=r;
     assert(klima33_rx(&m,t+7,0x6db,rear,3,&map,&change) && change.event==UI23_REAR);
+    struct ui23_climate flags=klima33_active(&m,t+7);
+    assert(flags.ac && flags.flow==4 && flags.rear && flags.fan==2);
+    const uint8_t bad_ac[]={0x40,0x71,255},one_fan[]={0x40,0x5c,3},no_glass[]={0x40,0x6e,0};
+    assert(!klima33_rx(&m,t+8,0x6db,bad_ac,3,&map,&change));
+    assert(!klima33_rx(&m,t+9,0x6db,one_fan,3,&map,&change));
+    assert(klima33_rx(&m,t+10,0x6db,no_glass,3,&map,&change));
+    assert(change.event==UI23_GLASS && !change.flow);
+    flags=klima33_active(&m,t+10);
+    assert(!flags.flow && flags.rear && !flags.ac && !flags.fan);
+    // An ordinary periodic packet drops its icon without an action message.
+    const uint8_t rear_periodic[]={0x30,0x58,0};
+    assert(!klima33_rx(&m,t+11,0x6db,rear_periodic,3,&map,&change));
+    assert(!klima33_active(&m,t+11).rear && change.event==UI23_GLASS);
+    assert(klima33_active(&r,t+6).ac && !klima33_active(&r,t+5).ac && !klima33_active(&r,t+2507).ac);
     assert(!klima33_rx(&r,t+7,0x6db,suppress,3,&map,&change));
+    assert(!klima33_active(&r,t+7).ac);
     assert(!klima33_rx(&r,t+8,0x6db,rear,3,&map,&change));
     assert(!klima33_rx(&r,t+3000,0x6db,driver,3,&map,&change) && !r.ready);
     puts("PQ Klima1 DF3.3: 90 RX frames, A/C and two fan changes. Late join, profile checks and synthetic seat/defrost tests OK");

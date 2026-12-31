@@ -2,7 +2,7 @@
  * commands, or navigation. Include after the UI23 renderer in panel.h. */
 #ifndef JETTA_CLIMATE23_H
 #define JETTA_CLIMATE23_H
-#include "climate23_types.h"
+#include "klima33.h"
 
 enum { CLIMATE23_MAX_AGE_MS=500, CLIMATE23_HOLD_MS=4000 };
 struct climate23 {
@@ -19,6 +19,18 @@ static int climate_visible23(const struct climate23 *c,uint64_t now) {
 
 static int seat_event23(unsigned event) {
     return event==UI23_SEAT_L || event==UI23_SEAT_R;
+}
+
+// Active indicators survive a change to another control. Keep their
+// states independent of the last physical button's confirmation.
+static inline int pq_change_on23(const struct ui23_climate *s) {
+    switch(s->event) {
+    case UI23_AC:return s->ac==1;
+    case UI23_GLASS:return !!(s->flow&4);
+    case UI23_REAR:return s->rear==1;
+    case UI23_FAN:return s->fan>0;
+    default:return 0;
+    }
 }
 
 static int update_climate23(struct climate23 *c,const struct ui23_climate *s,uint64_t now) {
@@ -45,7 +57,39 @@ static int update_climate23(struct climate23 *c,const struct ui23_climate *s,uin
 }
 
 #ifdef VST_PANEL23
+// Last complete cabin report, for the persistent page only. A seat or single
+// property event carries no temperatures and must never overwrite it.
+static struct ui23_climate cabin23;
+static uint8_t cabin_heat23[2];
+static void remember_cabin23(const struct ui23_climate *s) {
+    memcpy(cabin_heat23,s->heat,sizeof cabin_heat23);
+    if(!seat_event23(s->event))cabin23=*s;
+}
+
 _Static_assert(DP_FACE==1 && DP_FEET==2 && DP_GLASS==4,"outlet masks must match");
+
+static void pq_air_status23(const struct ui23_climate *s) {
+    const unsigned amber=0xffc342,white=0xf3f5fa;
+    const int cy=457;
+    int width=60*s->ac+(s->fan?51+12*s->fan:0)+56*!!(s->flow&DP_GLASS)+54*s->rear;
+    int x=400-width/2;
+    box(0,434,800,2,dpAccent());
+    if(s->ac) {
+        vc(x+30,cy-14,"A/C",0,white);
+        box(x+6,436,48,3,amber);
+        x+=60;
+    }
+    if(s->fan) {
+        dpIndicator(dpArtFan,x+21,cy,19,19,white);
+        for(int i=0;i<s->fan;i++)box(x+43+12*i,cy+7-3*i,9,5+3*i,white);
+        x+=51+12*s->fan;
+    }
+    if(s->flow&DP_GLASS) {
+        dpIndicator(dpArtFrontGlass,x+28,cy,19,17,amber);
+        x+=56;
+    }
+    if(s->rear)dpIndicator(dpArtRearGlass,x+27,cy,19,20,amber);
+}
 
 // These are the visual labels consumed by DiscoverNotice.h. Never pass
 // them to dpPhysicalKey(), which would synthesize changes in the preview.
@@ -73,7 +117,7 @@ static int climate_label23(const struct ui23_climate *s,const struct ui23_climat
     }
 }
 
-static void render_climate23(struct climate23 *c,uint64_t now) {
+static void render_climate23(struct climate23 *c,uint64_t now,const struct klima33 *pq) {
     if(!art || !climate_visible23(c,now))return;
     const struct ui23_climate *s=&c->current,*old=&c->previous;
     double page_time=last;
@@ -86,17 +130,12 @@ static void render_climate23(struct climate23 *c,uint64_t now) {
         box(0,0,800,480,0);
         vc(400,7,"Climatização",1,0xffffff);
         dpClimateCabin();
-        box(0,434,800,2,dpAccent());
-        // Show only the property that changed. No invented cabin state.
-        int on=s->ac || s->flow || s->rear || s->fan;
         dpChangeAt=0;
-        dpPropertyNotice(434,last,16*s->fan,on);
-        if(on) {
-            if(s->event==UI23_AC)vc(400,442,"A/C",0,0xffc342);
-            if(s->event==UI23_GLASS)dpIndicator(dpArtFrontGlass,400,457,19,17,0xffc342);
-            if(s->event==UI23_REAR)dpIndicator(dpArtRearGlass,400,457,19,20,0xffc342);
-            if(s->event==UI23_FAN)dpIndicator(dpArtFan,400,457,19,19,0xffffff);
-        }
+        dpPropertyNotice(434,last,16*s->fan,pq_change_on23(s));
+        // A periodic refresh may change an icon without retriggering the
+        // popup, changing the original confirmation or extending its life.
+        struct ui23_climate flags=klima33_active(pq,now);
+        pq_air_status23(&flags);
     } else {
         for(int i=0;i<2;i++) {
             dpOldTemp[i]=old->temp2[i];

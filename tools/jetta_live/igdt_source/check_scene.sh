@@ -37,14 +37,31 @@ set +e
         -ffunction-sections -fdata-sections "$home/test_ui23_gl.cpp" "$dead" -o gl_test
     nice -n 17 ./gl_test
     echo "OK: private GL quad, texture orientation, scissor and GL errors"
-    nice -n 17 python3 -B "$home/prepare_scene.py" "$src" "$tmp/hmi" --passive-ls
+    set -- --passive-ls
+    if [ -f "$src/display/page/popup/vsafecodelockedpopuppage.h" ]; then set --; fi
+    nice -n 17 python3 -B "$home/prepare_scene.py" "$src" "$tmp/hmi" "$@"
     nice -n 17 "${CXX:-c++}" -std=c++98 -Wall -Wextra -Werror -UNDEBUG \
         -I"$here" -I"$tmp/hmi" "$home/test_park_contact.cpp" -o park_contact
     ./park_contact
+    launcher="${VST_HB_SOURCE:-$repo/third_party/rcd330-noname-mods/tools/homebrew}"
+    if [ -n "${VST_HB_SOURCE:-}" ] || [ -f "$launcher/hb_launcher.c" ]; then
+        nice -n 17 python3 -B "$here/homebrew/test_launcher.py" "$launcher"
+    else
+        echo "SKIP: public homebrew sources absent, parent session not exercised"
+    fi
     nice -n 17 "${CXX:-c++}" -std=c++98 -UNDEBUG -I"$tmp/hmi" -I"$home" -I"$here" \
         "$home/test_vmf_listener.cpp" "$tmp/hmi/service/vmf/vmf_frame.cpp" -o vmf_listener
     ./vmf_listener
     ./vmf_listener fail
+    if [ -f "$src/display/page/popup/vsafecodelockedpopuppage.h" ]; then
+        nice -n 17 "${CXX:-c++}" -std=c++98 -Wall -Wextra -Werror -UNDEBUG -DUI23_COMMANDS_TEST \
+            -I"$home" -I"$here" -I"$tmp/hmi" "$home/ui23_commands.cpp" "$home/test_commands.cpp" \
+            "$tmp/hmi/control_logic/subsystem/bt/bt_state.cpp" \
+            "$tmp/hmi/control_logic/subsystem/bt/bt_browse.cpp" \
+            "$tmp/hmi/display/page/media/media_format.cpp" \
+            "$tmp/hmi/display/page/tuner/tuner_format.cpp" -o commands
+        ./commands
+    fi
     nice -n 17 python3 -B "$home/prepare_gl_probe.py" \
         "$repo/emulator/rcd330-fw/tools/arm_gl/gl_fb_shim.c" "$tmp/gl_probe.c"
     nice -n 17 "${CC:-cc}" -std=c11 -O2 -c "$tmp/gl_probe.c"
@@ -56,6 +73,10 @@ set +e
         -DVST_UI23 -DVST_TELEMETRY -DVST_EMBEDDED23 -c "$here/surface23.c" \
         "$here/link23.c" "$here/launcher23.c" "$here/native23.c" \
         "$here/igdt23.c" "$here/texture23.c"
+    nice -n 17 "${CXX:-c++}" -std=c++11 -UNDEBUG -I"$tmp/hmi" -I"$home" -I"$here" \
+        "$home/test_direct_host.cpp" "$tmp/hmi/service/vmf/vmf_frame.cpp" \
+        surface23.o link23.o -lm -lz -lexpat -o direct_host
+    nice -n 17 ./direct_host
     for variant in scene owner; do
       set --
       if [ "$variant" = owner ]; then
@@ -117,7 +138,7 @@ set +e
             "$home/test_scene.cpp" ls.o surface23.o link23.o launcher23.o native23.o \
             igdt23.o texture23.o libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o \
             -lm -lz -lexpat -o page_stack
-        for id in f9 52 0a direct; do
+        for id in f9 52 0a direct primary authorized; do
             nice -n 17 ./page_stack "$id" >"$tmp/stack-$id.log" 2>&1 || { cat "$tmp/stack-$id.log"; exit 1; }
             cat "$tmp/stack-$id.log"
             if grep -q 'ovg load failed:' "$tmp/stack-$id.log"; then exit 1; fi

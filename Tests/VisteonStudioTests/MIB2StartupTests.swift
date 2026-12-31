@@ -12,13 +12,13 @@ final class MIB2StartupTests: XCTestCase {
     }
 
     @MainActor
-    func testPackagedPreviewWelcomeToGrid() async throws {
+    func testStandalonePreviewWelcomeToGrid() async throws {
         guard ProcessInfo.processInfo.environment["VS_PREVIEW_BOOT"] == "1" else {
-            throw XCTSkip("Run with VS_PREVIEW_BOOT=1 after building the macOS bundle")
+            throw XCTSkip("Run with VS_PREVIEW_BOOT=1 to test the historical standalone HTML")
         }
         let root = URL(fileURLWithPath:#filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let url = root.appendingPathComponent("dist/Visteon Studio MIB2.app/Contents/Resources/MIB2-Jetta.html")
+        let url = root.appendingPathComponent("dist/MIB2-Jetta.html")
         let html = try MIB2PreviewFile.page(url:url,preferences:"",visual:"008610")
         _ = NSApplication.shared
         let box = NSRect(x:0, y:0, width:874, height:677)

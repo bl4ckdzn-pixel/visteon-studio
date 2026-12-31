@@ -62,14 +62,14 @@ public struct FirmwarePackage: Sendable {
     public let textureScanError: String?
     public let companionSignature: Bool
 
-    public init(url: URL) throws {
+    public init(url: URL, scanTextures: Bool = true) throws {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
         let signature = FileManager.default.fileExists(atPath: url.path + ".sig")
             || FileManager.default.fileExists(atPath: url.deletingPathExtension().appendingPathExtension("sig").path)
-        try self.init(name: url.lastPathComponent, data: data, companionSignature: signature)
+        try self.init(name: url.lastPathComponent, data: data, companionSignature: signature, scanTextures: scanTextures)
     }
 
-    public init(name: String, data: Data, companionSignature: Bool = false) throws {
+    public init(name: String, data: Data, companionSignature: Bool = false, scanTextures: Bool = true) throws {
         self.name = name
         self.companionSignature = companionSignature
         archive = try TarArchive(data: data)
@@ -94,7 +94,7 @@ public struct FirmwarePackage: Sendable {
         } else { kernel = nil }
 
         do {
-            textures = try archive.contents("opt/hmi").map(HMIAssetTable.scan) ?? []
+            textures = scanTextures ? try archive.contents("opt/hmi").map(HMIAssetTable.scan) ?? [] : []
             textureScanError = nil
         } catch {
             textures = []
@@ -144,7 +144,7 @@ public struct FileChange: Identifiable, Hashable, Sendable {
     public var isCritical: Bool {
         ["u-boot.bin", "kernelImage", "vipImage.bin", "config.txt", "opt/stdplus.ini"].contains(path)
             || path.hasPrefix("script/") || path.hasPrefix("bt_ac_firm/") || path.hasPrefix("etc/rc.d/")
-            || path == "opt/launch.sh" || path == "opt/pwr_agent"
+            || path == "opt/hmi" || path == "opt/launch.sh" || path == "opt/pwr_agent"
     }
 }
 
@@ -160,7 +160,9 @@ public enum FirmwareDiff {
             case (nil, let y?): return FileChange(path: path, kind: .added, oldSize: nil, newSize: y.size)
             case (let x?, let y?):
                 let same = x.kind == y.kind && x.linkName == y.linkName && x.size == y.size
-                    && old.contents(of: x) == new.contents(of: y)
+                    // Some GNU TARs also encode the file type in the mode.
+                    && (x.mode & 0o7777) == (y.mode & 0o7777)
+                    && old.data[x.range] == new.data[y.range]
                 return same ? nil : FileChange(path: path, kind: .modified, oldSize: x.size, newSize: y.size)
             default: return nil
             }

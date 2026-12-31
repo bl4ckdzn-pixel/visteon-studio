@@ -1,6 +1,8 @@
 #include "DiscoverSeats.h"
 // Front camera at the original aspect ratio. All vent origins are in
 // screen pixels relative to the 772 × 386 image centred below the title.
+// The outlets are known but the blower stage was not reported.
+static int dpFanUnknown;
 static void dpClimateCabin(void){
  sprite(dpCabinFront,(800-dpCabinFront.w)/2,48,-1);
 }
@@ -142,7 +144,7 @@ static void dpAirStatus(int fan16,int mix,double stamp){
    x+=60;
   }
   dpIndicator(dpArtFan,x+21,cy,19,19,white);
-  for(int i=0;i<7&&16*i<fan16;i++){
+  for(int i=0;i<7&&!dpFanUnknown&&16*i<fan16;i++){
    int h=5+3*i,pulse=16-abs(fan16-8-i*16);
    if(dpOldFan!=jFan&&mix<255&&pulse>0)h+=pulse/3;
    box(x+43+12*i,cy+12-h,9,h,fade(0,white,16*(fan16-i*16)));

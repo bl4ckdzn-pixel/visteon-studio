@@ -127,6 +127,14 @@ static void deliver(const struct ui23_page_contact *e) {
         ui23_touch(epoch,out.phase,out.x,out.y);
 }
 
+// Another sample of the page already on screen, without painting again.
+int ui23_native_contact(const struct ui23_page_contact *event) {
+    uint64_t target=ui23_native_target();
+    if(!event || !target || event->target!=target)return 0;
+    deliver(event);
+    return 1;
+}
+
 // A lift can already be queued with the outgoing page's stamp when VMF
 // revokes the page. It may end that specific hold while nobody owns touch,
 // never start a gesture or release a later page's contact.
@@ -146,24 +154,36 @@ static void observe_parking(const uint8_t *packet,size_t length) {
     if(!parking_seen && ui23_vehicle_status()==UI23_PARKING)parking_seen=1;
 }
 
+int ui23_native_prime(void) {
+    // With no epoch, owner() always returns zero, so launcher_step can
+    // only drain the existing connection. Only native_tick may take an offer.
+    if(!port.milliseconds || epoch)return 0;
+    parking_seen=0;
+    enum ui23_link_status result=ui23_launcher_step(observe_parking,NULL);
+    return result==UI23_DRAINED && !parking_seen && ui23_launcher_ready();
+}
+
 enum ui23_page_result ui23_native_tick(const struct ui23_page_contact *event) {
     if(!port.milliseconds)return UI23_OFFLINE;
     observe_loss();
     uint64_t prior=epoch;
     parking_seen=0;
     enum ui23_link_status result=ui23_launcher_step(port.foreground && !prior ? observe_parking : NULL,NULL);
-    if(parking_seen) {
-        uint64_t offer=joint_focus(port.ctx);
-        if(offer>retired) {
-            retired=offer;
-            port.retire(port.ctx,offer);
-        }
-    }
     if(!port.foreground) {
         // Ignore input completely, even on an empty vehicle queue. No
         // display callbacks exist during this phase.
         if(result==UI23_MORE)return UI23_PENDING;
         return result==UI23_DRAINED ? UI23_HIDDEN : UI23_OFFLINE;
+    }
+    // Before the first frame the launcher cannot see a pending host grant.
+    // A lost link invalidates it just like parking. With an active epoch,
+    // teardown already releases that serial and the host may offer another.
+    if(!prior && (parking_seen || result==UI23_LINK_LOST)) {
+        uint64_t offer=joint_focus(port.ctx);
+        if(offer>retired) {
+            retired=offer;
+            port.retire(port.ctx,offer);
+        }
     }
     // Ask only after draining, never cache an early offer or infer access
     // from power, gear, page ID or absence of obstacles.

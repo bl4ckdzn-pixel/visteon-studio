@@ -28,22 +28,25 @@ static void test_audio(void) {
     FEED(63,0,4,0,1,0,1);
     EQ(MUTE,0); EQ(MUTE_1,1); EQ(MUTE_2,0); EQ(MUTE_3,1);
     FEED(63,0,0,0,10,10,0,0); EQ(VOLUME_RAW,0); EQ(MUTE,0);
+    // Synthetic variations match the 5532 VAudioProxy selector routing.
+    // Include extra bytes and use different values to catch offset errors.
+    FEED(63,4,0,13,0,11); EQ(VOLUME_RAW,13); EQ(MUTE,0);
+    FEED(63,9,0,0,11,13,14); EQ(VOLUME_RAW,0); EQ(MUTE,0);
+    FEED(63,1,4,1,0,1,0,77);
+    EQ(MUTE,1); EQ(MUTE_1,0); EQ(MUTE_2,1); EQ(MUTE_3,0); EQ(VOLUME_RAW,0);
     FEED(63,0,4,2,1,255,0);
     MISSING(MUTE); EQ(MUTE_1,1); MISSING(MUTE_2); EQ(MUTE_3,0);
     assert(available(&s,VOLUME_RAW,10099) && !available(&s,VOLUME_RAW,10100));
     assert(!available(&s,MUTE_3,10100));
-    // A short report whose declared length also shrank must not modify state.
+    // Even when the declared size is consistent, incomplete replies must
+    // leave all values and their existing expiration times unchanged.
     uint8_t buf[33]={2};
     struct live old=s;
     buf[20]=63;
-    for(int selector=0;selector<=4;selector+=4) {
-        int bytes=selector==0 ? 6:5;
-        buf[26]=selector;
-        buf[21]=4; buf[24]=bytes;
-        assert(!consume_vmf(&s,buf,26+bytes,101));
-        buf[21]=0;
-        for(int i=0;i<=7;i++) {
-            if(i==bytes) continue;
+    const uint8_t selectors[]={0,4,11,12}, minimum[]={4,5,2,2};
+    for(unsigned k=0;k<sizeof selectors;k++) {
+        buf[26]=selectors[k];
+        for(int i=0;i<minimum[k];i++) {
             buf[24]=i;
             assert(!consume_vmf(&s,buf,26+i,101));
         }
@@ -53,6 +56,48 @@ static void test_audio(void) {
     buf[20]=62; buf[26]=0;
     assert(!consume_vmf(&s,buf,32,101));
     assert(!memcmp(&old,&s,sizeof s));
+}
+static void test_parking_layout(void) {
+    FEED(12,1,3);
+    FEED(162,6,0,0,0,0,0,0,0);
+    FEED(198,0,1,0,0xae,0,0,0,0);
+    FEED(112,1,1,255,255,255,255);
+    FEED(112,1,3,255,255,255,255);
+    assert(s.parking_layout==OPS_LAYOUT_UNSEEN23 && owner23(&s,1,100)==PANEL23);
+    FEED(112,1,0x0c,4,4,0,0);
+    assert(s.parking_layout==OPS_LAYOUT_8K23 && !s.parking_seen && !lifetime23(&s,1,100));
+    FEED(112,1,1,255,255,255,255);
+    assert(owner23(&s,1,100)==UNKNOWN23);
+    FEED(112,1,3,255,255,255,255);
+    FEED(112,1,0x0c,4,4,0,0);
+    assert(owner23(&s,1,100)==PANEL23);
+    // Neither a different layout nor stale distances can clear an obstacle.
+    FEED(112,1,0x0c,4,4,4,4);
+    assert(s.parking_layout==OPS_LAYOUT_OTHER23 && owner23(&s,1,100)==OEM23);
+    FEED(112,1,1,20,255,255,255);
+    FEED(112,1,1,255,255,255,255);
+    FEED(112,1,3,255,255,255,255);
+    assert(!s.parking_seen && s.parking_banks==OPS_FRONT23);
+    FEED(112,1,0x0c,4,4,0,0);
+    assert(!s.parking_seen && owner23(&s,1,100)==OEM23);
+    FEED(112,1,1,255,255,255,255);
+    FEED(112,1,3,255,255,255,255);
+    assert(owner23(&s,1,100)==PANEL23);
+    FEED(112,1,3,255,255,18,255); EQ(OPS_3+2,18);
+    FEED(112,1,0x0c,4,4,0); MISSING(OPS_3+2);
+    assert(s.parking_layout==OPS_LAYOUT_OTHER23 && s.parking_banks==OPS_REAR23);
+    FEED(112,1,0x0c,4,4,0,0);
+    FEED(112,1,0x0c,4,4,0,0,0);
+    assert(s.parking_layout==OPS_LAYOUT_OTHER23);
+    FEED(110,200,1);
+    uint8_t late[31]={2,[20]=112,[21]=1,[24]=5,[26]=0x0c,4,4,0,0};
+    assert(!consume_vmf(&s,late,sizeof late,100));
+    FEED(110,200,2);
+    assert(s.parking_layout==OPS_LAYOUT_OTHER23);
+    FEED(112,1,0x0c,4,4,0,0);
+    invalidate_readings23(&s);
+    assert(s.parking_layout==OPS_LAYOUT_UNSEEN23 && s.parking_banks==OPS_REAR23);
+    memset(&s,0,sizeof s);
 }
 static void test_parking_priority(void) {
     assert(owner23(&s,1,100)==UNKNOWN23);
@@ -252,6 +297,48 @@ static void test_pq_memories(void) {
     assert(!available(&s,MFA1_RATE,100));
     memset(&s,0,sizeof s);
 }
+static void test_bap_display_request(void) {
+    // These are VMF reports from 112/1 only. A display request is neither
+    // authorization to draw nor a measured seat temperature or heat level.
+    uint8_t p[32]={2,[20]=52,[21]=1,[24]=6,[26]=0x4c,1,6,15,15,15};
+    assert(!consume_vmf(&s,p,sizeof p,100));
+    p[20]=112;p[21]=0;
+    assert(!consume_vmf(&s,p,sizeof p,100));
+    assert(bap_climate23(&s,0x4c,100)==-1 && bap_climate23(&s,0x14c,100)==-1);
+    p[21]=1;
+    assert(consume_vmf(&s,p,sizeof p,100));
+    assert(bap_climate23(&s,0x4c,100)==BAP_REQUEST_CLIMATE);
+    assert(bap_climate23(&s,0x4c,99)==-1 && !climate_candidates23(&s,99));
+    assert(climate_candidates23(&s,599)==1024 && !climate_candidates23(&s,600));
+    assert(bap_climate23(&s,0x4c,600)==-1 && owner23(&s,1,100)==UNKNOWN23);
+    p[27]=2;
+    assert(!consume_vmf(&s,p,sizeof p,99));
+    EQ(BAP_DISPLAY_4C,BAP_REQUEST_CLIMATE);
+    FEED(112,1,0x4c,1,2,15,15,15); EQ(BAP_DISPLAY_4C,BAP_REQUEST_FL);
+    FEED(112,1,0x4c,1,15,2,15,15); EQ(BAP_DISPLAY_4C,BAP_REQUEST_FR);
+    FEED(112,1,0x4c,1,2,2,0,0); EQ(BAP_DISPLAY_4C,BAP_REQUEST_FL|BAP_REQUEST_FR);
+    FEED(112,1,0x4c,1,15,15,3,3); EQ(BAP_DISPLAY_4C,BAP_REQUEST_RL|BAP_REQUEST_RR);
+    FEED(112,1,0x4c,1,15,15,15,15); EQ(BAP_DISPLAY_4C,0);
+    assert(bap_climate23(&s,0x4c,100)==0 && climate_candidates23(&s,100)==1024);
+    FEED(112,1,0x4c,2,6,15,15,15); EQ(BAP_DISPLAY_4C,BAP_DISPLAY_ACK);
+    assert(!s.parking_seen && !parking_active23(&s));
+    MISSING(BAP_SEAT_4F); MISSING(BAP_TEMP_L100);
+    FEED(112,1,0x4c,1,2,15,15); MISSING(BAP_DISPLAY_4C);
+    FEED(112,1,0x4c,1,2,15,15,15,15); MISSING(BAP_DISPLAY_4C);
+    FEED(112,1,0x4c,1,2,255,15,15); MISSING(BAP_DISPLAY_4C);
+    FEED(112,1,0x4c,1,0,0,0,0); MISSING(BAP_DISPLAY_4C);
+    FEED(112,1,0x4c,3,6,15,15,15); MISSING(BAP_DISPLAY_4C);
+    FEED(112,1,0x4b,1,1,0);
+    FEED(112,1,0x4c,1,15,15,15,15);
+    assert(owner23(&s,1,100)==OEM23 && s.parking_popup);
+    FEED(12,1,2);
+    assert(!consume_vmf(&s,p,sizeof p,101) && bap_climate23(&s,0x4c,101)==-1);
+    FEED(12,1,3); FEED(112,1,0x4c,1,6,15,15,15); EQ(BAP_DISPLAY_4C,BAP_REQUEST_CLIMATE);
+    FEED(110,200,1);
+    assert(!consume_vmf(&s,p,sizeof p,101) && bap_climate23(&s,0x4c,101)==-1);
+    assert(owner23(&s,1,100)==OEM23);
+    memset(&s,0,sizeof s);
+}
 static void test_bap_candidates(void) {
     FEED(112,1,0x3b,8,52,0); EQ(BAP_TEMP_L100,2100);
     FEED(112,1,0x3c,9,96,0); EQ(BAP_TEMP_R100,2400);
@@ -264,6 +351,12 @@ static void test_bap_candidates(void) {
         EQ(BAP_SEAT_4F+i,i);
     }
     assert(climate_candidates23(&s,599)==1023 && !climate_candidates23(&s,600));
+    const unsigned selectors[]={0x3b,0x3c,0x3d,0x3e,0x5c,0x9e,0x4f,0x50,0x51,0x52};
+    const int expected[]={2100,2400,3,4,0,1,0,1,2,3};
+    for(unsigned i=0;i<sizeof selectors/sizeof selectors[0];i++){
+        assert(bap_climate23(&s,selectors[i],599)==expected[i]);
+        assert(bap_climate23(&s,selectors[i],600)==-1);
+    }
     assert(owner23(&s,1,100)==UNKNOWN23 && !s.parking_seen);
     FEED(112,1,0x3b,8,52,1); MISSING(BAP_TEMP_L100); EQ(BAP_TEMP_R100,2400);
     FEED(112,1,0x3d,1,255,0,0,0); MISSING(BAP_FLOW_L);
@@ -284,8 +377,10 @@ static void test_bap_candidates(void) {
     memset(&s,0,sizeof s);
 }
 int main(void) {
+    test_bap_display_request();
     test_bap_candidates();
     test_pq_memories();
+    test_parking_layout();
     test_parking_priority();
     MISSING(KMH100);
     FEED(162,0,0,0,0,0); EQ(KMH100,0); EQ(RPM4,0);
@@ -305,7 +400,8 @@ int main(void) {
     test_audio();
     FEED(63,0,11,9); EQ(BAL_RIGHT,0); MISSING(BAL_REAR);
     FEED(63,0,12,0); EQ(BAL_REAR,-9);
-    FEED(63,0,11,18); EQ(BAL_RIGHT,9);
+    FEED(63,5,11,18,66); EQ(BAL_RIGHT,9); EQ(BAL_REAR,-9);
+    FEED(63,1,12,8,15); EQ(BAL_REAR,-1); EQ(BAL_RIGHT,9);
     FEED(63,0,11,19); MISSING(BAL_RIGHT);
     assert(!available(&s,BAL_REAR,10100));
     FEED(116,1,0x83,4); EQ(WHEEL,4);

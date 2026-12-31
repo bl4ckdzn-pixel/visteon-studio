@@ -1,4 +1,5 @@
 // Included by test_surface23.c. All events and permissions are test inputs.
+#include "command23.h"
 static unsigned requested;
 static void request(void *ctx,enum ui23_destination destination) {
     assert(ctx==&f && f.authorized==0);
@@ -12,10 +13,187 @@ static void yield_tap(int x,int y,enum ui23_destination destination) {
     blocked();
     acquire();
 }
+
+// Lets a short notice expire and returns the page below it.
+static uint64_t quiet23(void) {
+    for(int i=0;i<23;i++){f.now+=100;readings();assert(ui23_draw());}
+    return f.checksum;
+}
+static int take23(enum ui23_command command,int a,int b) {
+    struct ui23_order o={0};
+    return ui23_take_order(&o) && o.command==command && o.a==a && o.b==b;
+}
+
+// A state in which every service answers. Synthetic, for this test only.
+static struct ui23_state answers23(void) {
+    struct ui23_state s;
+    memset(&s,0,sizeof s);
+    s.sampled_ms=f.now;
+    for(int i=0;i<UI23_AUDIO_VALUES;i++)s.audio[i]=9;
+    s.source=UI23_SRC_FM;s.devices=0x1fe;s.seek_mode=1;s.presets_known=1;
+    for(int i=0;i<UI23_PRESETS;i++)s.presets[i]=88100+200*i;
+    s.station_count=-1;s.backlight=2;s.language=0;s.bt_power=1;s.clock12=0;
+    s.hour=10;s.minute=8;s.day=31;s.month=12;s.year=2026;
+    s.profile_ready=1;s.profile=UI23_NORMAL;s.profiles=31;
+    s.range_km=s.service_days=s.service_km=s.oil_days=s.oil_km=-1;
+    s.temp10[0]=s.temp10[1]=-1;
+    return s;
+}
+static void verify_commands(void) {
+    // The page is Balance and the reports of group 63 are already in place.
+    struct ui23_order o;
+    struct ui23_state s=answers23();
+    assert(!ui23_update_state(NULL) && !ui23_take_order(NULL));
+    s.sampled_ms=f.now+1;assert(!ui23_update_state(&s));      // from the future
+    s.sampled_ms=f.now;assert(ui23_update_state(&s));
+    s.sampled_ms=f.now-1;assert(!ui23_update_state(&s));      // out of order
+    uint64_t before=f.checksum;
+    assert(ui23_draw() && f.checksum!=before);                // the host's balance: centre
+    tap(752,270);                                             // > : one step right
+    assert(ui23_take_order(&o) && o.command==UI23_DO_AUDIO && o.a==0x0b && !ui23_take_order(&o));
+    tap(752,270);                                             // too old: dropped, not late
+    for(int i=0;i<16;i++){f.now+=100;readings();assert(ui23_draw());}
+    assert(!ui23_take_order(&o));
+    for(int i=0;i<20;i++){f.now+=100;readings();assert(ui23_draw());} // state older than 3 s
+    tap(752,270);assert(!ui23_take_order(&o));                // back to "no answer"
+    assert(quiet23()==before);                                // group 63 again
+    // Preferences: complete, checksummed, and refused as a whole when damaged.
+    uint8_t saved[UI23_PREFERENCES],bad[UI23_PREFERENCES],again[UI23_PREFERENCES];
+    unsigned size=ui23_preferences(saved);
+    assert(size && size<=UI23_PREFERENCES && ui23_restore_preferences(saved,size));
+    assert(ui23_preferences(again)==size && !memcmp(saved,again,size));
+    for(unsigned i=0;i<size;i++){
+        memcpy(bad,saved,size);bad[i]^=0x20;
+        assert(!ui23_restore_preferences(bad,size));
+    }
+    assert(!ui23_restore_preferences(saved,size-1) && !ui23_restore_preferences(NULL,size));
+    assert(ui23_preferences(again)==size && !memcmp(saved,again,size));
+    puts("Orders: fresh state only, one tap one order, expiry, and preferences round trip OK");
+}
+
+// This program repaints a few times per second, not once per bus report.
+static int paint23(void) {
+    f.now+=100;
+    readings();
+    return ui23_draw();
+}
+static void verify_primary_menu(const struct ui23_host *host,const char *font,const char *atlas) {
+    ui23_use_primary_menu();
+    longest=5000;
+    assert(ui23_start(host,font,atlas));
+    // The factory page manager owns the display here. Missing gear or parking
+    // reports are not a reason to leave the page.
+    assert(ui23_vehicle_status()==UI23_CLEAR);
+    readings();
+    assert(!ui23_draw_granted()); // A menu preference never grants input or video.
+    acquire();
+    requested=0;
+    ui23_set_request_handler(request);
+    const uint64_t menu=f.checksum,grant=f.serial;
+    uint64_t views[13];
+    assert(tap(748,24)==menu);
+    for(int i=0;i<13;i++) {
+        if(i==8)assert(tap(430,442)!=menu);
+        uint64_t parent=f.checksum;
+        views[i]=tap(130+180*(i%4),125+194*((i/4)%2));
+        assert(views[i]!=parent && views[i]!=menu);
+        for(int j=0;j<i;j++)assert(views[i]!=views[j]);
+        assert(tap(748,24)==parent && !requested && f.authorized==grant);
+    }
+    assert(tap(748,24)==menu);
+    assert(tap(130,125)==views[0] && tap(615,440)==views[1]);
+    // Som (views[12]) abre Configurações de som; a Mídia não tem atalho para ela.
+    assert(tap(748,24)==views[0] && tap(748,24)==menu && !requested);
+    assert(tap(310,319)==views[5]);
+    tap(125,440);tap(747,73);tap(747,73);
+    assert(tap(748,24)==views[5] && tap(748,24)==menu);
+    assert(tap(310,125)==views[1]);
+    // The factory ParkPilot page lies above. This page waits below it, keeps its
+    // place and returns when the host grants it again.
+    FEED(112,1,1,255,24,255,255);
+    assert(paint23() && f.checksum==views[1] && ui23_vehicle_status()==UI23_CLEAR);
+    f.authorized=0;
+    assert(!ui23_draw_granted());
+    acquire();
+    assert(f.checksum==views[1] && tap(748,24)==menu && !requested);
+    // Telefone (04-telefone/01-buscar): sem binding verificado, sinal e bateria
+    // reportados não podem sugerir um telefone conectado. A tela não muda.
+    assert(tap(130,319)==views[4]);
+    FEED(31,0x25,5);
+    FEED(32,0x27,4);
+    assert(paint23() && f.checksum==views[4]);
+    FEED(31,8,0);
+    assert(paint23() && f.checksum==views[4] && tap(748,24)==menu);
+    // Barra superior: BT só com o perfil de viva-voz, bateria só com BT, e o
+    // mudo fica até a central informar o contrário (não expira com a leitura).
+    uint8_t link[26+0x8c]={2,[20]=31,[21]=7,[24]=0x8c,[32]=8,[34]=3};
+    ui23_receive(link,sizeof link);
+    assert(paint23() && f.checksum==menu);              // só áudio
+    link[32]=2;ui23_receive(link,sizeof link);
+    assert(paint23() && f.checksum!=menu);
+    uint64_t charged=f.checksum;                          // nível 4 já reportado
+    FEED(31,0x27,0);
+    assert(paint23() && f.checksum!=charged && f.checksum!=menu);
+    FEED(31,0x27,4);
+    assert(paint23() && f.checksum==charged);
+    FEED(63,0,4,1,0,0,0);
+    for(int i=0;i<200;i++){assert(paint23());}
+    assert(f.checksum!=charged);
+    FEED(63,0,4,0,0,0,0);
+    assert(paint23());
+    for(int i=0;i<30;i++){assert(paint23());}
+    assert(f.checksum==charged);
+    link[21]=8;link[32]=0;link[34]=0;link[36]=3;ui23_receive(link,sizeof link);
+    assert(paint23() && f.checksum==menu);
+    // A página Climatização segue animada depois do aviso de 4 s, e um evento
+    // de banco não troca as temperaturas lidas por zero.
+    tap(430,442);
+    uint64_t cabin=tap(310,319);
+    struct ui23_climate air={.sampled_ms=f.now,.temp2={42,48},.fan=4,.flow=1,.ac=1,.event=UI23_FAN};
+    assert(ui23_indicate(f.serial,&air) && paint23());
+    for(int round=0;round<2;round++) {
+        for(int i=0;i<45;i++){assert(paint23());}
+        uint64_t still=f.checksum;
+        assert(still!=cabin);
+        assert(paint23() && f.checksum!=still);
+        struct ui23_climate seat={.sampled_ms=f.now,.heat={2,0},.event=UI23_SEAT_L};
+        if(!round)assert(ui23_indicate(f.serial,&seat));
+    }
+    acquire();tap(100,20);
+    assert(f.checksum==menu);
+    // Select the two live sources for the side cards. A tap opens the
+    // matching UI23 view, without an OEM tuning or playback request.
+    tap(430,442);tap(490,125);        // pág. 2 -> Ajustes
+    tap(590,100);                     // Personalizar HOME (17-personalizar/01)
+    tap(200,167);tap(200,316);        // Painel superior = Rádio
+    tap(200,235);tap(600,316);        // Painel inferior = Mídia
+    uint64_t empty=tap(200,303);      // Visualizar HOME
+    FEED(111,0,0x3d,0x6c,0x25,'T','E','S','T',' ',' ',' ',' ',0,255,1,0);
+    assert(paint23() && f.checksum!=empty);
+    uint64_t station=f.checksum;
+    FEED(42,2,0x0b,0,1,28,0,3,17,1,1,0xff);
+    assert(paint23() && f.checksum!=station);
+    uint64_t both=f.checksum;
+    assert(tap(680,117)!=views[0] && tap(748,24)==both);
+    assert(tap(680,340)!=views[1] && tap(748,24)==both);
+    FEED(42,2,0x17,1);
+    assert(paint23() && f.checksum==station);
+    FEED(111,0,0x3e,1);
+    assert(paint23() && f.checksum==empty && !requested);
+    puts("PASS UI23: BT indicators, local HOME radio and media cards, invalidation and Back");
+    ui23_stop();
+    puts("PASS UI23 primary: 13 tiles, local back, lost grant and ParkPilot above the page");
+}
+// "Seleção" opens a list: Sport, Offroad, Dados de condução, Think Blue, Estado do veículo.
+static uint64_t pick_vehicle(int row) {
+    uint64_t closed=f.checksum;
+    assert(tap(60,441)!=closed);
+    return tap(170,80+row*70);
+}
 static void verify_private_pages(uint64_t menu) {
     assert(tap(100,20)==menu);
     uint64_t car=tap(310,300);
-    uint64_t trip[3]={tap(150,441)};
+    uint64_t trip[3]={pick_vehicle(2)};
     trip[1]=tap(752,69);
     trip[2]=tap(752,69);
     assert(trip[0]!=trip[1] && trip[1]!=trip[2] && trip[2]!=trip[0]);
@@ -51,7 +229,8 @@ static void verify_private_pages(uint64_t menu) {
     for(int second=1;second<=10;second++){
         f.now+=1000;
         readings();
-        assert(ui23_draw() && f.checksum==(second==10?trip[1]:ranged));
+        // Toque em área morta: mantém o rodapé b8 (auto-ocultar em 5 s) visível.
+        assert(tap(400,300)==(second==10?trip[1]:ranged));
     }
     assert(!ui23_pq_mfa1_rx(f.serial,f.now-501,0x629,mfa1,8));
     puts("PQ range: shared, zero, flags, stale samples, expiry and reserved codes OK");
@@ -98,7 +277,7 @@ static void verify_private_pages(uint64_t menu) {
     assert(tap(48,70)!=trip[0]);
     assert(tap(752,70)!=trip[1]);
     assert(tap(752,70)!=trip[2]);
-    assert(tap(150,441)==car);
+    assert(pick_vehicle(4)==car);
     assert(tap(100,20)==menu);
     uint64_t more=tap(431,440);
     uint64_t photos[4]={tap(310,100)};
@@ -109,13 +288,11 @@ static void verify_private_pages(uint64_t menu) {
     assert(tap(750,72)==photos[0]);
     tap(100,20);tap(431,440);
     uint64_t settings=tap(490,122);
-    assert(tap(120,135)!=settings);
-    assert(tap(535,205)!=settings);
-    tap(120,345);
-    assert(tap(100,200)==car);
-    tap(100,20);tap(431,440);tap(490,122);
-    assert(tap(120,415)==settings);
-    assert(tap(120,135)!=settings);
+    uint64_t colors=tap(120,100);     // linha Tela (y 69–128) -> Brilho e cores
+    assert(colors!=settings);
+    assert(tap(750,30)==settings);    // ↩ de Cores volta aos Ajustes
+    assert(tap(120,430)!=settings);   // sem serviço de dados móveis: só o aviso
+    assert(quiet23()==settings);      // que some sem mudar a caixa
     tap(100,20);tap(431,440);
     assert(tap(490,122)==settings); // no stale picker
     tap(100,20);assert(tap(431,440)==more);
@@ -123,17 +300,26 @@ static void verify_private_pages(uint64_t menu) {
     assert(!ui23_mode_report(f.serial,f.now,99));
     assert(ui23_mode_report(f.serial,f.now,UI23_SPORT));
     assert(ui23_draw() && f.checksum!=mode);
-    tap(100,20);tap(431,440);
-    uint64_t audio=tap(130,300);
-    uint64_t balance=tap(135,442);
+    tap(745,30);                      // X do Perfil de condução -> grade (pág. 2)
+    uint64_t soundcfg=tap(130,300);   // tile Som -> Configurações de som (15-som/01)
+    uint64_t balance=tap(200,235);    // linha Balanço - Fader
     FEED(63,0,11,15);
     FEED(63,0,12,255);
     assert(ui23_draw() && f.checksum==balance);
     FEED(63,0,12,5);
     assert(ui23_draw() && f.checksum!=balance);
     uint64_t reported=f.checksum;
-    assert(tap(420,230)==reported);
-    assert(tap(50,75)==audio);
+    struct ui23_order order;
+    assert(tap(420,230)!=reported && !ui23_take_order(&order)); // sem central: aviso, nenhuma ordem
+    assert(quiet23()==reported);
+    verify_commands();
+    assert(tap(745,30)==soundcfg);    // ↩ do Balanço
+    uint64_t volumes=tap(200,100);    // Volume -> Configurações de volume (15-som/02)
+    assert(volumes!=soundcfg && tap(770,400)!=volumes);  // trilho rola a lista
+    assert(tap(770,100)==volumes);
+    assert(tap(200,100)!=volumes && tap(745,30)==volumes); // nível sem leitura e ↩
+    assert(tap(745,30)==soundcfg);
+    tap(100,20);tap(400,20);tap(670,400); // HOME, painel Áudio -> Volume
     ui23_set_request_handler(request);
     yield_tap(620,430,UI23_SOUND);
     assert(tap(100,20)==menu);
@@ -149,7 +335,8 @@ static void verify_private_pages(uint64_t menu) {
     assert(ui23_draw() && f.checksum!=media);
     FEED(42,2,0x17,1);
     assert(ui23_draw() && f.checksum!=media);
-    yield_tap(580,430,UI23_MEDIA);
+    uint64_t idle=f.checksum;                                 // UI23 commands the player itself
+    assert(tap(548,440)!=idle && !ui23_take_order(&order) && quiet23()==idle);
     tap(100,20);
     yield_tap(125,130,UI23_RADIO);
     yield_tap(310,121,UI23_MEDIA);
@@ -269,7 +456,7 @@ static void adapter23(uint64_t menu) {
     // Values from the local PQ LS reference, not a measurement on the car.
     int a[]={775,-66330,53052216,-67001,-250,31844040,65536,800,480};
     uint64_t vehicle=tap(310,300);
-    uint64_t start=tap(150,440),fuel=tap(754,72),longterm=tap(754,72);
+    uint64_t start=pick_vehicle(2),fuel=tap(754,72),longterm=tap(754,72);
     assert(start!=fuel && fuel!=longterm && longterm!=start);
     assert(tap(100,20)==menu);
     ui23_touch(f.serial,UI23_DOWN,310,300);
@@ -296,7 +483,7 @@ static void adapter23(uint64_t menu) {
     ui23_input(f.serial,0,0,0);
     assert(ui23_draw() && f.checksum==vehicle);
     assert(ui23_calibrate(f.serial,a)); // switch from BTN_TOUCH to protocol A
-    mt_tap23(42,652);
+    mt_tap23(42,741);assert(ui23_draw());mt_tap23(258,635);   // calibrated: (60,440) Seleção, (170,220) Dados de condução
     assert(ui23_draw() && f.checksum==start);
     mt_tap23(405,60); // right arrow
     assert(ui23_draw() && f.checksum==fuel);
@@ -357,7 +544,7 @@ static void adapter23(uint64_t menu) {
 static void pq_screens23(void) {
     ui23_disconnect();clear_session();acquire();
     tap(310,300);
-    uint64_t start=tap(150,440),fuel=tap(754,72),longterm=tap(754,72);
+    uint64_t start=pick_vehicle(2),fuel=tap(754,72),longterm=tap(754,72);
     FEED(198,0,1,2,0xcd,0,0,0,32,0,0,0,0);
     FEED(198,0,1,2,0xce,0,0,0,80,0,0,0,0);
     FEED(198,0,1,2,0xcf,0,0,0,1,0,0,0,0);
@@ -376,22 +563,21 @@ static void pq_screens23(void) {
     assert(ui23_draw() && f.checksum!=longterm);
     assert(tap(47,72)==fuel);
     assert(tap(47,72)!=start);
-    uint64_t volts=tap(620,430),empty=tap(645,224);
-    assert(volts!=empty);
-    FEED(198,0,1,2,0xdb,0,0,0,141,0,0,0,0);
-    assert(ui23_draw() && f.checksum==empty);
-    FEED(198,0,1,2,0xdd,0,0,0,0,0,0,0,0);
-    assert(ui23_draw() && f.checksum!=empty);
-    FEED(198,0,1,2,0xdd,0,0,0,1,0,0,0,0);
-    assert(ui23_draw() && f.checksum==empty);
-    assert(tap(645,224)==volts);
+    tap(400,20);                      // HOME (o rodapé da viagem não leva ao Sport)
+    uint64_t volts=tap(300,200);      // Sport b8 (13-desempenho/01-sport)
+    uint64_t face=tap(155,224);       // corpo do mostrador: estilo (3 faces PQ)
+    assert(face!=volts);
+    FEED(198,0,1,2,0xdb,0,0,0,141,0,0,0,0); // tensão: sem mostrador no Sport b8
+    assert(ui23_draw() && f.checksum==face);
+    tap(155,224);tap(155,224);        // ciclo de 3 faces (a face inicial 3 da ref não volta)
+    assert(tap(155,224)==face);
     puts("Separate PQ memories, no refuel substitution, oil, fault and voltage toggle OK");
 }
 
 static void exlap_screens23(void) {
     ui23_disconnect();clear_session();acquire();
     tap(310,300);
-    uint64_t start=tap(150,440),fuel=tap(754,72),longterm=tap(754,72);
+    uint64_t start=pick_vehicle(2),fuel=tap(754,72),longterm=tap(754,72);
     const char consumption[]="<Dat url='cycleConsumptionPrimary'><Abs name='value' val='7.9'/>"
         "<Enm name='state' val='valid'/><Enm name='unit' val='l/100km'/></Dat>";
     const char power[]="<Dat url='currentOutputPower'><Abs name='currentOutputPower' val='100'/></Dat>";
@@ -407,10 +593,15 @@ static void exlap_screens23(void) {
     assert(ui23_draw() && f.checksum==longterm);
     assert(tap(47,72)!=fuel);
     assert(tap(47,72)==start);
-    uint64_t volts=tap(620,430),oil=tap(645,224);
+    tap(400,20);
+    uint64_t volts=tap(300,200);      // Sport b8: quadro-base
+    for(int i=0;i<3;i++)tap(645,80);  // ▲ x3: Força G -> Potência
+    uint64_t oil=f.checksum;          // Potência sem amostra: "--"
+    assert(oil!=volts);
     assert(SAMPLE23(power,NULL));
     assert(!ui23_exlap_rx(f.serial,f.now,error,sizeof error-1,NULL));
-    uint64_t kw=tap(645,224);
+    assert(ui23_draw());
+    uint64_t kw=f.checksum;
     assert(kw!=oil && kw!=volts);
     assert(SAMPLE23(error,NULL));
     assert(ui23_draw() && f.checksum!=kw);
@@ -420,9 +611,10 @@ static void exlap_screens23(void) {
     f.now+=1000;
     assert(ui23_draw() && f.checksum==missing);
     assert(SAMPLE23(bar,NULL) && SAMPLE23(percent,NULL));
-    uint64_t absolute=tap(645,224),relative=tap(645,224);
-    assert(absolute!=relative && absolute!=volts && relative!=volts);
-    assert(tap(645,224)==volts);
+    for(int i=0;i<2;i++)tap(645,80);  // ▲ x2: Potência -> Pressão do turbo
+    assert(f.checksum!=missing && f.checksum!=volts);
+    for(int i=0;i<5;i++)tap(645,80);  // ▲ x5: volta à Força G
+    assert(f.checksum==volts);
     // Synthetic calibration, never installed by default.
     const struct ui23_heat_codes codes={.driver_zone=1,.code={{0,10,20,30},{0,11,21,31}}};
     const struct ui23_exlap_profile map={.heat=&codes};
@@ -445,7 +637,10 @@ static void exlap_screens23(void) {
     assert(!ui23_draw_granted());
     acquire();
     assert(f.checksum==volts);
-    assert(tap(645,224)==oil && tap(645,224)==volts);
+    for(int i=0;i<3;i++)tap(645,80);  // ▲ x3: Potência de novo após a interrupção
+    assert(f.checksum==oil);          // amostra antiga expirou: "--"
+    for(int i=0;i<7;i++)tap(645,80);  // ▲ x7: volta à Força G
+    assert(f.checksum==volts);
 #undef SEAT23
 #undef SAMPLE23
     puts("EXLAP fuel, pressure types, power faults, seat calibration and OPS interruption OK");

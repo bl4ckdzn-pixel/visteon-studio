@@ -3,8 +3,9 @@
 
 The prepared tree comes from prepare_scene.py --objects-only. Supply its
 extracted CMake object tree, both local table objects and either the six
-local C objects or a pair of shared libraries. The latter requires the
-passive LS reconstruction. This command neither runs the executable nor
+local C objects or a pair of shared libraries. Shared builds check whether
+the pinned source uses the legacy passive artwork or the 3g popup factory.
+This command neither runs the executable nor
 changes the stage or builds an update archive.
 """
 import argparse
@@ -23,12 +24,23 @@ from verify_native23 import IGDT_REFERENCE, digest, dump, functions, imports_fro
 
 # prepare_scene.py --objects-only at public source revision b9f86a66.
 PREPARED_CMAKE = "cf6aa5416edb536f0c39f4f219bfa5112891677e20a87918131fab76b0af665d"
+PREPARED_POPUPS_CMAKE = "6a0e747194ce8ee1013680e993675849969eb3753db907bcdf1b9745b1de49fa"
+PASSIVE_MARKER = "_ZTV13Ui23LsArtwork"
+POPUP_MARKERS = {"_ZTV24VSafecodeLockedPopupPage", "_ZTV36VSafecodeUnlockAssemblyLinePopupPage",
+                 "_ZTV27VSafecodeIncorrectPopupPage", "_ZTV24VSystemSafecodeInputPage"}
+PAGE_LIFECYCLE = {"_ZN13VDisplayProxy21Ui23ConfirmNavigationEhh",
+                  "_ZN13VDisplayProxy13Ui23ShowPopupEhj",
+                  "_Z16Ui23VehicleStartPKvb", "_Z16Ui23VehiclePausePKv",
+                  "_Z17Ui23VehicleResumePKvb", "_Z15Ui23VehiclePagePKvb"}
 TABLES = ("igdt_tables_vw", "strings_vw")
 UI23 = ("surface23", "link23", "launcher23", "native23", "igdt23", "texture23")
 CORE, PAGE = "libui23.so", "libui23page.so"
 HOST_CORE = {"ui23_host_vmf_start", "ui23_host_vmf_report", "ui23_host_vmf_lost",
-             "ui23_host_vmf_idle", "ui23_vehicle_status"}
-HOST_PAGE = {"ui23_igdt_start", "ui23_igdt_post", "ui23_igdt_pump", "ui23_igdt_uncovered",
+             "ui23_host_vmf_idle", "ui23_vehicle_status", "ui23_use_primary_menu",
+             "ui23_select_source", "ui23_update_state", "ui23_take_order",
+             "ui23_preferences", "ui23_restore_preferences"}
+BENCH_PROBES = {"ui23_vehicle_gaps", "ui23_signal_mask", "ui23_service_mask"}
+HOST_PAGE = {"ui23_igdt_start", "ui23_igdt_post", "ui23_igdt_pump", "ui23_igdt_uncovered", "ui23_native_prime",
              "ui23_native_prepare", "ui23_native_target", "ui23_native_pause", "ui23_native_stop"}
 PAGE_CORE = {"ui23_launcher_start_xy", "ui23_background", "ui23_launcher_stop",
              "ui23_touch_generation", "ui23_launcher_step", "ui23_launcher_ready",
@@ -104,8 +116,23 @@ def shared_modules(root):
     return [page, core]
 
 
-def check_shared_host(path):
-    """Only accept the unstripped passive application, not a shim or a test runner."""
+def defined_symbols(path):
+    return {line.split()[-1] for line in dump("-t", path).splitlines()
+            if "*UND*" not in line and line.strip()}
+
+
+def popup_factory(path):
+    """Identify the unstripped host for inspection before the passive boot test."""
+    definitions = defined_symbols(path)
+    if POPUP_MARKERS <= definitions and PASSIVE_MARKER not in definitions:
+        return True
+    if PASSIVE_MARKER in definitions and not definitions & POPUP_MARKERS:
+        return False
+    raise ValueError("incomplete or mixed page factory")
+
+
+def check_shared_host(path, *, with_popups=False):
+    """Require the specified reconstruction, including the expected page factory."""
     check_arm(path, 2)
     if digest(path) == IGDT_REFERENCE:
         raise ValueError("the original HMI does not use the UI23 modules")
@@ -118,29 +145,99 @@ def check_shared_host(path):
         raise ValueError(f"expected direct UI23 and native application dependencies: {deps}")
     imports = imports_from(path)
     ui = {s for s in imports if s.startswith("ui23_")}
-    if ui != HOST_CORE | HOST_PAGE:
+    if ui not in (HOST_CORE | HOST_PAGE, HOST_CORE | HOST_PAGE | BENCH_PROBES):
         raise ValueError(f"unexpected UI23 host imports: {sorted(ui ^ (HOST_CORE | HOST_PAGE))}")
     if not {"nw_vmf_receive", "nw_vmf_register_msg_group"} <= imports:
         raise ValueError("missing reconstructed VMF receiver")
-    # These vtables and entry points belong to the C++ application built
-    # with --passive-ls. Neither a .so nor a standalone ABI probe suffices.
-    markers = {"_ZTV13Ui23LsArtwork", "_ZTV15Ui23VmfListener", "_ZN9VmfThread3runEv",
+    check_host_symbols(path, with_popups, embedded=False)
+    return deps
+
+
+def check_host_symbols(path, with_popups, embedded):
+    markers = {"_ZTV15Ui23VmfListener", "_ZN9VmfThread3runEv", "_Z16Ui23LauncherWakehb",
+               "_Z17Ui23SelectPrimaryv",
                "_ZN12VPageManager8ShowPageEh", "_Z14Ui23SceneFrameb",
                "_Z14Ui23SceneInputRK14IgdtTouchEventy", "_Z14Ui23StampInputv",
                "_Z17Ui23DispatchTouchiiiRK14Ui23InputStamp",
+               "_Z15Ui23WidgetsIdlev", "_Z16Ui23WidgetQueuedv",
+               "_ZN18Ui23WidgetDeliveryD1Ev", "_ZNK12VPageManager17Ui23TunerUpdatingEv",
                "_ZN11VMultiTouch13SigTouchEventE19Ui23QueuedTouchData",
                "_ZN12VDisplayTask12OnTouchEventE19Ui23QueuedTouchData"}
-    definitions = {line.split()[-1] for line in dump("-t", path).splitlines()
-                   if "*UND*" not in line and line.strip()}
-    if not markers <= definitions or definitions & (HOST_CORE | HOST_PAGE):
-        raise ValueError("expected an unstripped passive LS reconstruction without static UI23")
+    definitions = defined_symbols(path)
+    if with_popups:
+        markers.update(POPUP_MARKERS | PAGE_LIFECYCLE)
+        forbidden = {PASSIVE_MARKER}
+    else:
+        markers.add(PASSIVE_MARKER)
+        forbidden = POPUP_MARKERS
+    if embedded:
+        markers.update(HOST_CORE | HOST_PAGE | PAGE_CORE)
+    else:
+        forbidden = forbidden | HOST_CORE | HOST_PAGE
+    forbidden = forbidden | {s for s in definitions if s.startswith("ui23_test")}
+    if not markers <= definitions or definitions & forbidden:
+        raise ValueError("unexpected LS page factory or incomplete UI23 host, "
+                         f"missing {sorted(markers - definitions)}, "
+                         f"unexpected {sorted(definitions & forbidden)}")
+
+
+def check_integrated_host(path, stock):
+    """Validate the 3g in-process build against the stock LS dependency set."""
+    check_arm(path, 2)
+    if digest(stock) != IGDT_REFERENCE:
+        raise ValueError("unexpected stock HMI")
+    deps = dependencies(path)
+    required = {"libQtCore.so.4", "libOSAL.so.1", "libEGL.so.1", "libGLESv2.so.2",
+                "libts-1.0.so.0", "libvmf_client.so", "libz.so.1", "libexpat.so.0"}
+    if not required <= set(deps) <= set(dependencies(stock)):
+        raise ValueError(f"unexpected or missing native dependencies: {deps}")
+    imports = imports_from(path)
+    if (any(name.startswith("ui23_") for name in imports) or
+            not {"nw_vmf_receive", "nw_vmf_register_msg_group"} <= imports):
+        raise ValueError("incomplete embedded UI23 or native VMF receiver")
+    check_host_symbols(path, with_popups=True, embedded=True)
     return deps
+
+
+def check_boot_objects(objects, with_popups=False):
+    # Linking a new owner with a cached main still defines Ui23SelectPrimary
+    # in the executable. Require the reference from main itself as well.
+    expected = [
+        ("main.cpp.o", {"_Z17Ui23SelectPrimaryv", "ui23_host_vmf_start",
+                        "ui23_host_vmf_report", "ui23_host_vmf_lost"}),
+        ("VmfThread.cpp.o", {"ui23_host_vmf_lost"}),
+        ("ui23_owner.cpp.o", {"ui23_use_primary_menu", "ui23_host_vmf_idle",
+                             "ui23_select_source", "_Z16Ui23PrimeVehicley"}),
+        ("ui23_scene.cpp.o", {"ui23_native_prime"}),
+    ]
+    if with_popups:
+        expected.append(("vdisplaytask.cpp.o", {"_Z20Ui23SelectLiveSourcePKvh", "_Z15Ui23CommandTickv"}))
+        expected.append(("vamfmproxy.cpp.o", {"_Z15Ui23StationListPKhj"}))
+        expected.append(("vbtproxy.cpp.o", {"_Z12Ui23BtBrowsehhPKhj"}))
+        expected.append(("ui23_commands.cpp.o", {"ui23_update_state", "ui23_take_order", "ui23_take_contact", "ui23_car_link"}))
+    for unit, required in expected:
+        path, = (p for p in objects if p.name == unit)
+        undefined = {line.split()[-1] for line in dump("-t", path).splitlines()
+                     if "*UND*" in line}
+        missing = required - undefined
+        if missing:
+            raise ValueError(f"stale {unit}, missing host imports {sorted(missing)}")
+        if unit.startswith('ui23_') and any(re.search(r'safecode|psswrite|nw_vmf_send', ref, re.I)
+                                           for ref in undefined):
+            raise ValueError(f"{unit} must not access credentials or issue vehicle writes")
 
 
 def application_objects(prepared, root):
     manifest = local_file(prepared, prepared / "CMakeLists.txt")
-    if digest(manifest) != PREPARED_CMAKE:
-        raise ValueError("expected b9f86a66 prepared with prepare_scene.py --objects-only")
+    revision = digest(manifest)
+    if revision not in (PREPARED_CMAKE, PREPARED_POPUPS_CMAKE):
+        raise ValueError("expected b9f86a66 or 3b3e3d43 from prepare_scene.py --objects-only")
+    if revision == PREPARED_POPUPS_CMAKE:
+        if __package__:
+            from .prepare_scene import check_protected_sources
+        else:
+            from prepare_scene import check_protected_sources
+        check_protected_sources(prepared)
     cmake = manifest.read_text(encoding="utf-8")
     # CMake deduplicates repeated sources. Qt moc names flatten header paths.
     sources = set(re.findall(r"^\s*([\w/]+\.cpp)\s*$", cmake, re.M))
@@ -148,6 +245,8 @@ def application_objects(prepared, root):
     names = [Path(source).name + ".o" for source in sources]
     names += ["moc_" + stem.replace("/", "_") + ".cpp.o" for stem in headers]
     names += ["ui23_scene.cpp.o", "ui23_owner.cpp.o"]
+    if revision == PREPARED_POPUPS_CMAKE:
+        names.append("ui23_commands.cpp.o")
     paths = sorted(root.rglob("*.cpp.o"))
     expected, found = Counter(names), Counter(path.name for path in paths)
     if expected != found:
@@ -156,19 +255,7 @@ def application_objects(prepared, root):
         raise ValueError(f"expected {len(names)} objects, got {len(paths)}, "
                          f"missing {missing}, extra {extra}")
     checked = [local_file(root, path) for path in paths]
-    # Older CMake manifests have the same filenames even when the host
-    # never connected VMF to UI23. Check the call sites before linking.
-    for unit, callbacks in (
-        ("main.cpp.o", ("start", "report", "lost")),
-        ("VmfThread.cpp.o", ("lost",)),
-        ("ui23_owner.cpp.o", ("idle",)),
-    ):
-        path, = (p for p in checked if p.name == unit)
-        undefined = {line.split()[-1] for line in dump("-t", path).splitlines()
-                     if "*UND*" in line}
-        missing = {"ui23_host_vmf_" + suffix for suffix in callbacks} - undefined
-        if missing:
-            raise ValueError(f"stale {unit}, missing host VMF imports {sorted(missing)}")
+    check_boot_objects(checked, revision == PREPARED_POPUPS_CMAKE)
     return checked
 
 
@@ -211,8 +298,11 @@ def link(args):
             *objects, *modules, *libs, "-lpthread", "-lm", "-lrt", "-ldl", "-o", executable,
         ], cwd=work, check=True)
         check_arm(executable, 2)
+        popups = digest(args.prepared / "CMakeLists.txt") == PREPARED_POPUPS_CMAKE
         if modules:
-            deps = check_shared_host(executable)
+            deps = check_shared_host(executable, with_popups=popups)
+        elif popups:
+            deps = check_integrated_host(executable, reference)
         else:
             deps = dependencies(executable)
             if any(name.startswith("libui23") for name in deps):
@@ -235,7 +325,7 @@ def main():
     parser.add_argument("--tables", required=True, type=directory, help="directory of local table .o files")
     ui = parser.add_mutually_exclusive_group(required=True)
     ui.add_argument("--static-dir", type=directory, help="directory of UI23 .o files")
-    ui.add_argument("--shared-dir", type=directory, help="libui23.so and libui23page.so for passive LS")
+    ui.add_argument("--shared-dir", type=directory, help="libui23.so and libui23page.so for LS")
     parser.add_argument("--zig", required=True, type=Path, help="path to Zig 0.17.1")
     parser.add_argument("--output", required=True, type=Path, help="new .arm file outside stage")
     try:

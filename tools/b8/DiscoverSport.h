@@ -141,11 +141,14 @@ static void dpPQPlate(int cx,int cy,int radius,int face){
  }
 }
 // Both Sport surfaces must use one sample for the digits and the needle.
+static int dpEstimated; // power and torque computed, not reported by the car
 static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc,double elapsed){
  const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
  const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
  int y=cy-(side?19:24);
- vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
+ if(dpEstimated&&(kind==2||kind==6)){
+  char est[24];snprintf(est,sizeof est,"%s est.",unit[kind]);vc(cx,cy+(side?13:18),est,0,0xf7f7f7);
+ }else vc(cx,cy+(side?13:18),unit[kind],0,0xf7f7f7);
 #ifdef VST_TELEMETRY
  (void)elapsed;
  double v;

@@ -70,14 +70,14 @@ static void dpRight(int x,int y,const char *s,int size,int color){
 static void dpFooter(void){
  box(0,393,800,87,0);
  box(0,393,800,2,dpAccent());
- const char*names[]={"Seleção","Rádio","Mídia","Ajustes"};
- B8Sprite icons[]={dpArtSelection,dpArtRadioSmall,dpArtNote,dpArtGears};
- for(int i=0;i<4;i++){
-  if(i==2)continue;
+ const char*names[]={"Seleção","Rádio","Mídia"};
+ B8Sprite icons[]={dpArtSelection,dpArtRadioSmall,dpArtNote};
+ setupIcon22();
+ for(int i=0;i<2;i++){
   if(i==1&&dpAudioShortcut==U_MEDIA){names[1]=names[2];icons[1]=icons[2];}
-  int x=i==3?733:68+135*i;
+  int x=68+135*i;
   vc(x,402,names[i],0,0xffffff);sprite(icons[i],x-29,433,0xffffff);
-  if(i<3)box(x+67,404,1,64,0x515151);
+  box(x+67,404,1,64,0x515151);
  }
 }
 static void dpCompass(int cx,int cy,int r){
@@ -177,14 +177,15 @@ static void dpRadio(void){
   vc(cx,265,s,0,stations[n]?0xffffff:0xa8abae);
  }
  for(int i=0;i<3;i++)dpDot(379+i*21,355,5,band==i?0xffffff:0x55565a);
- const char *caps[]={"Faixa","Emissoras","Manual",memoryMode?"Cancelar":"Memorizar","Ajustes"};
- B8Sprite icons[]={dpArtFM,dpArtList,dpArtManual,ui_save,dpArtGears};
- for(int i=0;i<5;i++){
-  int x=i==4?735:65+130*i;
+ const char *caps[]={"Faixa","Emissoras","Manual",memoryMode?"Cancelar":"Memorizar"};
+ B8Sprite icons[]={dpArtFM,dpArtList,dpArtManual,ui_save};
+ setupIcon22();
+ for(int i=0;i<4;i++){
+  int x=65+130*i;
   vc(x,402,caps[i],0,0xffffff);
   if(i==3)smallIcon(icons[i],x,452,35,0,0xffffff);
   else sprite(icons[i],x-29,432,0xffffff);
-  if(i<4)box(x+64,404,1,65,0x484848);
+  box(x+64,404,1,65,0x484848);
  }
  box(0,393,800,1,dpAccent());
 }
@@ -217,17 +218,18 @@ static void dpSelectSource(int i,int browse){
 static int dpHomeSlot(void){return dpSlots[0]==0?1:dpSlots[1]==0?2:0;}
 static void dpMedia(void){
  mediaPage22();
- if(!mediaPicker&&!mediaSource&&transport.duration){
+ if(!mediaPicker&&(mediaLoaded22||(!mediaSource&&transport.duration))){
   box(0,42,500,219,0);
   char s[36];snprintf(s,sizeof s,"Faixa %02d",transport.number);
-  dpRight(479,74,s,1,0xffffff);
-  dpRight(479,114,"USB",0,0xbdbdbd);
+  dpRight(479,74,mediaTitle22?mediaTitle22:s,1,0xffffff);
+  dpRight(479,114,mediaName22?mediaName22:"USB",0,0xbdbdbd);
  }
 }
 static const int dpStationList[]={887,921,947,985,1017,1033,1051,1079};
+static const char *dpAppText,*dpHelpText,*dpHelpNote; // NULL: nenhum aparelho informado
 static void dpApp(void){
  dpBase();vc(400,75,"App-Connect",2,0xffffff);
- vc(400,151,"Conecte um dispositivo via USB.",1,0xeeeeee);
+ vc(400,151,dpAppText?dpAppText:"Conecte um dispositivo via USB.",1,0xeeeeee);
  const B8Sprite apps[]={dpArtAndroid,dpArtCarPlay,dpArtMirror};
  for(int i=0;i<3;i++)sprite(apps[i],77+251*i,246,-1);
  box(0,393,800,1,dpAccent());vc(70,403,"Informações",0,0xffffff);sprite(ui_info,53,435,-1);

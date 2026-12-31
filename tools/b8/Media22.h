@@ -75,7 +75,7 @@ static void selectSource22(int row,int browse){
  bShow(U_MEDIA);
 }
 static void setupIcon22(void){
- vc(754,404,"Ajustes",0,0xffffff);
+ vc(754,402,"Ajustes",0,0xffffff);
  mediaIcon(OEM_GEARS,725,433,58,39,-1);
 }
 static void picker22(void){
@@ -102,8 +102,11 @@ static void picker22(void){
    box(54+i,396+i,23-i*2,1,0);px(54+i,396+i,0xc5c5c5);px(76-i,396+i,0xc5c5c5);
  }
 }
+// Real source shown in place of the local USB player of the preview.
+static int mediaLoaded22;
+static const char *mediaName22,*mediaTitle22,*mediaMessage22;
 static void mediaPage22(void){
- int usb=!mediaSource,loaded=usb&&transport.duration,playing=loaded&&transport.playing;
+ int usb=!mediaSource||mediaLoaded22,loaded=mediaLoaded22||(usb&&transport.duration),playing=loaded&&transport.playing;
  bBase();box(0,42,800,438,0);
 #ifdef VST_UI23
  if(mediaSource==1){
@@ -119,8 +122,8 @@ static void mediaPage22(void){
 #endif
  if(usb&&loaded){
    char title[32];snprintf(title,sizeof title,"Faixa %02d",transport.number);
-   vt(32,69,"USB",1,0xbebebe);
-   vt(32,111,title,1,0xffffff);
+   vt(32,69,mediaName22?mediaName22:"USB",1,0xbebebe);
+   vt(32,111,mediaTitle22?mediaTitle22:title,1,0xffffff);
    for(int i=0;i<2;i++){
      int x=34+74*i;
      bBorder(x,277,61,45,playMode==i+1?mediaColor():0x5a5b60);
@@ -128,7 +131,7 @@ static void mediaPage22(void){
    }
    mediaProgress();
  }else{
-   vt(30,175,usb?"Nenhuma mídia disponível.":mediaSource==1?"Entrada AUX indisponível.":"Nenhum telefone conectado.",1,0xffffff);
+   vt(30,175,mediaMessage22?mediaMessage22:usb?"Nenhuma mídia disponível.":mediaSource==1?"Entrada AUX indisponível.":"Nenhum telefone conectado.",1,0xffffff);
    if(mediaSource!=1){
      bBorder(30,286,328,48,0x7c7c7c);
      mediaIcon(usb?mediaArt+4*M22_BUTTON:OEM_SEARCH,38,290,usb?58:39,39,-1);

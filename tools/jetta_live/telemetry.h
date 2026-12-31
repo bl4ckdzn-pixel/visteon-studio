@@ -31,13 +31,14 @@ static void car_use_vmf(const struct live *sample, int connected, uint64_t now) 
         car_frame.dial[CAR_OIL]=sample->field[OIL_RAW].value-60;
         car_sampled=1;
     }
-    if (available(sample,KMH100,now)) car_frame.dial[CAR_SPEED]=sample->field[KMH100].value/100.;
-    if (available(sample,RPM4,now)) car_frame.dial[CAR_RPM]=sample->field[RPM4].value/4.;
-    if (available(sample,TEMP10,now)) car_frame.outside=sample->field[TEMP10].value/10.;
+    int value;
+    if (reading23(sample,KMH100,now,&value)) car_frame.dial[CAR_SPEED]=value/100.;
+    if (reading23(sample,RPM4,now,&value)) car_frame.dial[CAR_RPM]=value/4.;
+    if (reading23(sample,TEMP10,now,&value)) car_frame.outside=value/10.;
     if (available(sample,CLOCK_SECONDS,now)) car_frame.clock=sample->field[CLOCK_SECONDS].value;
     const int fields[]={KMH100,RPM4,TEMP10,CLOCK_SECONDS,VOLTS100,IGNITION,LIGHTS,REVERSE,NIGHT};
     for (size_t i=0;i<sizeof fields/sizeof *fields;i++) {
-        if (available(sample,fields[i],now)) {car_sampled=1;break;}
+        if (reading23(sample,fields[i],now,NULL)) {car_sampled=1;break;}
     }
 }
 

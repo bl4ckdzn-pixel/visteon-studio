@@ -3,11 +3,20 @@
 #define JETTA_UI23_DISPLAY_H
 #include <stdint.h>
 #include "power23.h"
+#include "igdt23.h"
+#include "../surface23.h"
 
 // Lifecycle notifications originate solely from VCarEntryMain. An opaque
-// identity prevents a late Stop of a replaced page from retiring its successor.
+// identity prevents a late Stop or Resume from touching its successor.
+// A temporary cover preserves the user's choice of the native page.
+void Ui23VehicleStart(const void* page, bool active);
+void Ui23VehiclePause(const void* page);
+void Ui23VehicleResume(const void* page, bool active);
 void Ui23VehiclePage(const void* page, bool active);
 void Ui23HostLocked();
+// Notification from the host's power proxy. A full sleep/wake sequence
+// can rearm launch intent but can never grant display or input.
+void Ui23LauncherWake(uint8_t wake, bool wasRunning);
 // A native request can precede both creation of a page and a lock update.
 // The absence of a factory is never a reason to return ownership to UI23.
 inline int Ui23ProtectedIndex(uint8_t screen) {
@@ -28,6 +37,11 @@ bool Ui23InputIdle(); // first assignment only, under the same lock
 bool Ui23SingleLayer(uint8_t screen);
 int Ui23DisplayPoll(const void* page, int screen, bool permitted);
 bool Ui23CommitNavigation(int screen, int dest);
+bool Ui23PrimaryDestination(int screen);
+bool Ui23SelectLiveSource(const void* page, uint8_t screen);
+// Keep a key press until the UI23 page can show its destination. Primary
+// menu only. A later request replaces it and an old one expires.
+bool Ui23RequestSource(uint8_t screen);
 
 // VBAPProxy::GetCarStatus takes a single snapshot under its status lock.
 // A distance or sensor warning can precede the popup acknowledgement.
@@ -71,6 +85,10 @@ bool Ui23Foreground(Manager* pages, Display* display, Power* power, Bap* bap, in
         pages->IsScreenShown(0x1a) || pages->IsScreenShown(0xe8) ||
         pages->IsScreenShown(0xd9) || pages->IsScreenShown(0xda) ||
         pages->IsScreenShown(0xdb)) return false;
+    // As the main menu, UI23 yields to the parking page itself, checked
+    // above. A sensor that still reports an obstacle, or a layout with
+    // rear sensors only, must not strand the driver on the old interface.
+    if (Ui23PrimaryDestination(UI23_VEHICLE_SCREEN)) return true;
     return Ui23ParkingClear(bap->GetCarStatus());
 }
 
@@ -78,8 +96,65 @@ template<class Page> bool Ui23ActivePage(Page* page, const void* identity) {
     return page && page == identity && page->IsActive();
 }
 
+// ShowPage and ForceShowPage requests with a matching UI23 view. Hardware
+// keys use the second one. None of
+// these screen IDs occurs in VDisplayProxy's kPopPageScreen. UI23_RETURN
+// here means leave the original dispatch untouched, including calls.
+inline ui23_destination Ui23LocalDestination(uint8_t screen) {
+    switch (screen) {
+    case 0xf9: return UI23_RADIO;
+    case 0x52: return UI23_MEDIA;
+    case 0xee: return UI23_SYSTEM;
+    case 0xe6: return UI23_SOUND;
+    case 0xf6: return UI23_BALANCE;
+    case 0x0a: return UI23_CAR;
+    case 0x63: return UI23_PHONE;
+    case 0x02: // App-Connect menu
+    case 0x04: // App-Connect without a device
+        return UI23_CONNECT;
+    default: return UI23_RETURN;
+    }
+}
+
 template<class Manager, class Display, class Power, class Bap>
-void Ui23DisplayTick(Manager* pages, Display* display, Power* power, Bap* bap) {
+bool Ui23RouteSource(Manager* pages, Display* display, Power* power, Bap* bap,
+                     uint8_t requested, void (Display::*confirm)(uint8_t,uint8_t),
+                     bool force=false) {
+    const uint8_t sid=UI23_VEHICLE_SCREEN;
+    if (!confirm || Ui23LocalDestination(requested)==UI23_RETURN ||
+        !Ui23PrimaryDestination(sid)) return false;
+    // While locked, or with a lock window still up, the original pages and
+    // their order are untouched. Only an explicit unlocked state counts.
+    if (display->GetSafeCodeLockState()!=0) return false;
+    for (unsigned id=0xd9; id<=0xdb; ++id) if (pages->IsScreenShown(uint8_t(id))) return false;
+    if (pages->IsScreenShown(0xe8)) return false;
+    const int base=pages->GetBaseScreen();
+    if (base==sid && Ui23Foreground(pages,display,power,bap,base)) {
+        const void* identity=pages->FindPage(sid);
+        if (Ui23ActivePage(pages->FindPage(sid),identity) &&
+            Ui23SelectLiveSource(identity,requested)) {
+            // Reconcile the logical source only if its notification still
+            // matches. A competing transition keeps ownership of the display.
+            if (Ui23Foreground(pages,display,power,bap,base) &&
+                Ui23ActivePage(pages->FindPage(sid),identity))
+                (display->*confirm)(requested,sid);
+            return true;
+        }
+    }
+    if (!Ui23RequestSource(requested)) return false;
+    // Same request the original page would have made, for the UI23 screen.
+    // It removes the pages above and keeps popups, calls and parking on top.
+    if (force ? pages->GetCurrentScreen()!=sid || base!=sid : base!=sid) {
+        if (force) pages->ForceShowPage(sid);
+        else pages->ShowPage(sid);
+    }
+    (display->*confirm)(requested,sid);
+    return true;
+}
+
+template<class Manager, class Display, class Power, class Bap>
+void Ui23DisplayTick(Manager* pages, Display* display, Power* power, Bap* bap,
+                     void (Display::*confirm)(uint8_t,uint8_t) = 0) {
     // An explicit relock ends this launch cycle. A temporary loss of
     // telemetry, standby or the parking overlay never restarts the app.
     if (display->GetSafeCodeLockState() == 1) {
@@ -104,6 +179,24 @@ void Ui23DisplayTick(Manager* pages, Display* display, Power* power, Bap* bap) {
         Ui23DisplayPoll(0, -1, false);
         return;
     }
-    if (dest >= 0) pages->ShowPage(uint8_t(dest));
+    if (dest < 0) return;
+    const uint8_t requested = uint8_t(dest);
+    pages->ShowPage(requested);
+    // ShowPage can reject, defer or immediately cover the request. Only
+    // acknowledge an actual switch to the exact foreground screen.
+    if (!confirm || !Ui23Foreground(pages, display, power, bap, dest)) return;
+    const void* shown = pages->FindPage(requested);
+    if (!Ui23ActivePage(pages->FindPage(requested), shown)) return;
+    (display->*confirm)(sid, requested);
+    // Complete the ordinary foreground checks on the new, active page
+    // before IGDT paints its factory widgets. Never reuse the old sample.
+    if (Ui23PrimaryDestination(requested) &&
+        Ui23Foreground(pages, display, power, bap, dest) &&
+        Ui23ActivePage(pages->FindPage(requested), shown)) {
+        Ui23DisplayPoll(shown, dest, true);
+        if (!Ui23ActivePage(pages->FindPage(requested), shown) ||
+            !Ui23Foreground(pages, display, power, bap, dest))
+            Ui23DisplayPoll(0, -1, false);
+    }
 }
 #endif

@@ -57,8 +57,14 @@ static const DpRow dpTripReset[]={{"Cancelar",2},{"Zerar apenas esta memória",D
 static const DpRow dpPreferences[]={{"Tela de inicialização",14},{"Tema e cores",13},{"Teclado",DP_OPTION,C_KEYS},
  {"Idiomas adicionais do teclado",U_KEYS},{"Páginas personalizadas",20},{"Mais funções",U_EXTRA}};
 static const DpRow dpStyle[]={{"Discover Pro",3,3},{"Clássico",3,0},{"Esportivo",3,1},{"Compacto",3,2},{"Selecionar instrumento",U_READINGS}};
+#ifdef VST_IN_PROCESS23
+// Na central não há emulador nem simulação: só a identificação da interface.
+static const DpRow dpBuild[]={{"Visteon Studio    UI23.1",DP_DISABLED},{"Discover Pro    800 x 480",DP_DISABLED},
+ {"Companion somente leitura",DP_DISABLED}};
+#else
 static const DpRow dpBuild[]={{"Visteon Studio    UI23.1",DP_DISABLED},{"Discover Pro    800 x 480",DP_DISABLED},
  {"Emulador ARM / QEMU",DP_DISABLED},{"Simulação do veículo",8}};
+#endif
 typedef struct {int page;const char *title;const DpRow *rows;int count;} DpList;
 #define DP_LIST(p,t,r) {p,t,r,sizeof(r)/sizeof(*r)}
 static const DpList dpLists[]={
