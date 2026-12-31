@@ -5,6 +5,73 @@ import Darwin
 import AppKit
 #endif
 
+/// The QEMU launcher, rootfs builder and touch driver use these basenames to
+/// agree on one profile. Use the verified role even when a TAR was renamed.
+struct EmulationImage: Hashable, Sendable {
+    enum Profile: String, Sendable {
+        case original = "5532 original"
+        case ui23 = "UI23.1"
+        case built = "5532 + UI23"
+
+        var filename: String {
+            switch self {
+            case .original: return "std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar"
+            case .ui23: return "5532-passat-b8-r1-UI23-JETTA-BR10-QEMU-APENAS.tar"
+            case .built: return WorkbenchBuilder.suggestedFilename
+            }
+        }
+
+        var digest: String {
+            switch self {
+            case .original: return WorkbenchBuilder.stockSHA256
+            case .ui23: return WorkbenchBuilder.ui23SHA256
+            case .built: return WorkbenchBuilder.outputSHA256
+            }
+        }
+    }
+
+    let profile: Profile
+    let url: URL
+
+    static func available(original: URL?, ui23: URL?, built: URL?) -> [EmulationImage] {
+        [original.map { Self(profile: .original, url: $0) },
+         ui23.map { Self(profile: .ui23, url: $0) },
+         built.map { Self(profile: .built, url: $0) }].compactMap { $0 }
+    }
+
+    static func preferred(_ images: [Self], requested: URL?) -> Self? {
+        images.first { $0.url == requested } ?? images.last
+    }
+
+    /// Clone first, then hash the actual bytes that will reach QEMU. The stable
+    /// cache path prevents the launcher from creating a new rootfs on every run.
+    func snapshot(in root: URL = URL.cachesDirectory.appendingPathComponent("Visteon Studio/Emulador")) async throws -> URL {
+        try Task.checkCancellation()
+        let fm = FileManager.default
+        let source = url.resolvingSymlinksInPath()
+        let info = try source.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+        guard source.isFileURL, info.isRegularFile == true, let size = info.fileSize, size > 0, size < 300 * 1024 * 1024 else {
+            throw StudioError.invalidArchive("Selecione novamente o TAR de \(profile.rawValue).")
+        }
+        let directory = root.appendingPathComponent(profile.digest)
+        try fm.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let file = directory.appendingPathComponent(profile.filename)
+        let temporary = directory.appendingPathComponent(UUID().uuidString)
+        try fm.copyItem(at: source, to: temporary)
+        defer { try? fm.removeItem(at: temporary) }
+        try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: temporary.path)
+        guard sha256Hex(try Data(contentsOf: temporary, options: .mappedIfSafe)) == profile.digest else {
+            throw StudioError.integrity("O TAR de \(profile.rawValue) mudou. Importe o arquivo novamente antes de iniciar.")
+        }
+        try Task.checkCancellation()
+        if source == file.resolvingSymlinksInPath() { return source }
+        guard rename(temporary.path, file.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        return file
+    }
+}
+
 /// Drives the REAL firmware emulator (dmaniaa/rcd330-fw QEMU fork) from the app.
 /// It launches `tools/run_rcd330.sh` headless with a QMP socket, grabs the live
 /// 800×480 framebuffer and injects touch, faceplate buttons and the TUNE knob —
@@ -15,7 +82,7 @@ import AppKit
 @MainActor @Observable
 final class EmulatorEngine {
     // MARK: Paths (Arquivos) — durable copies bundled under the project's emulator/.
-    private static let projectRoot: String = {
+    static let projectRoot: String = {
         let files = FileManager.default
         let adjacent = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
         let candidates = [adjacent, URL(fileURLWithPath: files.currentDirectoryPath),
@@ -68,13 +135,14 @@ final class EmulatorEngine {
     private var ppmOut = ""
     private(set) var logFile: URL?
     private var refreshing = false
-    private var stopping = false
-    // The legacy B8 application can be left open on 4444. Never send it MIB2 keys.
-    var vipPort = StudioEdition.name == "Visteon Studio MIB2" ? 4479 : 4444
+    private(set) var stopping = false
+    // Older B8 and MIB2 sessions can still be open on 4444 and 4479.
+    var vipPort = 4483
 
     private(set) var running = false
     private var oemFrame: CGImage?
     private(set) var panel23 = VMFPanel()
+    private(set) var dataReport: VehicleDataReport?
     private(set) var parkingPreset = 0
     var frame: CGImage? { panel23.image ?? oemFrame }
     var arm23: Bool {
@@ -373,6 +441,7 @@ final class EmulatorEngine {
         lastVisitToDarkScreen = nil
         oemFrame = nil
         panel23 = VMFPanel()
+        dataReport = nil
         parkingPreset = 0
         guestUIVisible = false
         radioRefresh = RadioRefresh()
@@ -652,7 +721,7 @@ final class EmulatorEngine {
                         return
                     }
                 default:
-                    if bootRetried && age > 120 { bootStage = "Sem imagem. Abra o MIB2 Studio ou pare o QEMU para ver o log." }
+                    if bootRetried && age > 120 { bootStage = "Sem imagem. Consulte o log do emulador." }
                 }
             }
             // The FM settings back action restores the radio without ShowPage.
@@ -765,6 +834,7 @@ final class EmulatorEngine {
             }
             for line in lines {
                 if vmf23 { panel23.receive(line) }
+                if arm23, let sample = VehicleDataReport(line) { dataReport = sample }
                 if line.contains("VST-GUEST: native menu OPEN") {
                     vehiclePanelOpen = true
                     b8MenuPending = false

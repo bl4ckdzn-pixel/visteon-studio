@@ -5,6 +5,78 @@ import StudioCore
 @testable import VisteonStudio
 
 final class EmulatorEngineTests: XCTestCase {
+    func testOnlyWorkbenchImagesAreSelectable() {
+        let stock = URL(fileURLWithPath: "/tmp/base.tar")
+        let ui = URL(fileURLWithPath: "/tmp/versão nova.tar")
+        let built = URL(fileURLWithPath: "/tmp/resultado.tar")
+        let empty = EmulationImage.available(original: nil, ui23: nil, built: nil)
+        XCTAssertNil(EmulationImage.preferred(empty, requested: stock))
+        let imported = EmulationImage.available(original: stock, ui23: ui, built: nil)
+        XCTAssertEqual(imported.map(\.profile), [.original, .ui23])
+        XCTAssertEqual(EmulationImage.preferred(imported, requested: built)?.url, ui)
+        let ready = EmulationImage.available(original: stock, ui23: ui, built: built)
+        XCTAssertEqual(EmulationImage.preferred(ready, requested: nil)?.profile, .built)
+        XCTAssertEqual(EmulationImage.preferred(ready, requested: stock)?.profile, .original)
+        XCTAssertEqual(EmulationImage.preferred(ready, requested: ui)?.profile, .ui23)
+    }
+
+    @MainActor
+    func testCanonicalNamesSelectMatchingGuestAndInputDriver() async {
+        let engine = EmulatorEngine()
+        engine.firmwareTar = EmulationImage.Profile.original.filename
+        XCTAssertFalse(engine.jetta23 || engine.arm23 || engine.vmf23)
+        engine.firmwareTar = EmulationImage.Profile.ui23.filename
+        XCTAssertTrue(engine.jetta23 && engine.b8Selected)
+        XCTAssertFalse(engine.arm23 || engine.vmf23)
+        engine.firmwareTar = EmulationImage.Profile.built.filename
+        XCTAssertTrue(engine.arm23)
+        XCTAssertFalse(engine.jetta23 || engine.vmf23)
+    }
+
+    func testChangedTARCannotReplaceSnapshotOrLaunch() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let profile = EmulationImage.Profile.ui23
+        let dir = root.appendingPathComponent(profile.digest)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appendingPathComponent("nova versão.tar")
+        let stored = dir.appendingPathComponent(profile.filename)
+        try Data("changed".utf8).write(to: source)
+        try Data("last".utf8).write(to: stored)
+        do {
+            _ = try await EmulationImage(profile: profile, url: source).snapshot(in: root)
+            XCTFail("An unverified archive was accepted.")
+        } catch StudioError.integrity { }
+        XCTAssertEqual(try Data(contentsOf: source), Data("changed".utf8))
+        XCTAssertEqual(try Data(contentsOf: stored), Data("last".utf8))
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: dir.path), [profile.filename])
+    }
+
+    func testRenamedImagesUseVerifiedSnapshots() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard env["VS_WORKBENCH_EMU"] == "1" || env["VS_WORKBENCH_TEST"] == "1" else {
+            throw XCTSkip("Requires the local 5532 LS, UI23.1 and ARM23 archives.")
+        }
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("emulator")
+        for profile in [EmulationImage.Profile.original, .ui23, .built] {
+            let folderName = profile == .original ? "firmware" : "variants"
+            let name = profile == .built ? "5532-ARM23-pq28-QEMU-APENAS.tar" : profile.filename
+            let source = folder.appendingPathComponent(folderName).appendingPathComponent(name)
+            let renamed = root.appendingPathComponent("\(profile.rawValue) cópia.tar")
+            try fm.copyItem(at: source, to: renamed)
+            let file = try await EmulationImage(profile: profile, url: renamed).snapshot(in: root)
+            XCTAssertEqual(file.lastPathComponent, profile.filename)
+            XCTAssertEqual(sha256Hex(try Data(contentsOf: file, options: .mappedIfSafe)), profile.digest)
+            XCTAssertTrue(fm.fileExists(atPath: renamed.path))
+        }
+    }
+
     @MainActor
     func testVerboseRunnerDoesNotBlockAndExitIsReported() async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

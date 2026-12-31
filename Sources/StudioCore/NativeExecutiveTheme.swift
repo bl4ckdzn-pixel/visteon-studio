@@ -21,6 +21,38 @@ public enum NativeExecutiveTheme {
             ["_bg", "_glow", "_divider", "_ln", "_sp", "progressbar"].contains { n.contains($0) }
     }
 
+    /// Complete reskin: recolor every chrome texture, excluding only the
+    /// safety/information set (warnings, climate, vehicle/nav graphics, gauges,
+    /// disabled states, text/number glyphs). recolor() itself is conservative —
+    /// it shifts near-grey/warm chrome and leaves saturated colors untouched —
+    /// so information and warning colors survive even within an included texture.
+    public static func includesFull(_ name: String) -> Bool {
+        let n = name.lowercased()
+        let forbidden = ["safe", "error", "warning", "alert", "climate", "car_",
+            "driving", "park", "diag", "eol", "battery", "signal", "singnal",
+            "disconnect", "disabled", "disable", "_d_", "misscall",
+            "analog", "gauge", "tacho", "speed", "compass", "turn", "lane",
+            "num", "digit", "clock_", "info_icon"]
+        if forbidden.contains(where: { n.contains($0) }) { return false }
+        // Same discipline as includes(): a known UI group AND a chrome suffix
+        // (button/list/popup backgrounds, glows, dividers, bars) — never a whole
+        // icon/glyph nor a fullscreen "_main_*" background (those blank the HMI).
+        if n == "img_b_window" { return true }
+        let exact = ["img_main_page_status_line_bg", "img_app_connect_view_bg",
+                     "img_app_connect_view_spot", "img_popup_touch_common_bg"]
+        if exact.contains(n) { return true }
+        if n.contains("_main_") && n.contains("_bg") { return false }
+        let groups = ["img_app_connect_", "img_appconnect_", "image_btn_appconnect_",
+            "img_btn_tuner_", "img_tuner_main_controlbar_", "img_media_main_",
+            "im_media_main_", "img_media_brw_", "img_btn_phone_", "img_phone_",
+            "img_callstack_", "img_btn_setup_", "img_setup_", "img_btn_number_speller_",
+            "img_home_", "img_btn_home_", "img_menu_", "img_btn_menu_",
+            "img_status_", "img_main_page_", "wdg_btn_", "img_popup_com_",
+            "img_popup_volume_", "img_popup_", "img_btn_"]
+        return groups.contains { n.hasPrefix($0) } &&
+            ["_bg", "_glow", "_divider", "_ln", "_sp", "progressbar"].contains { n.contains($0) }
+    }
+
     /// A monotone, cool graphite/silver palette; old dark text on light controls
     /// remains legible. Preserve all alpha, even transparent edge pixels.
     /// Uniform input colors map to uniform output colors, keeping RLE economical.

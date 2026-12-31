@@ -137,7 +137,7 @@ static bool Commit(void*, uint64_t id, uint64_t until, bool (*swap)()) {
 }
 static bool testHostReady() { return test.grant != 0; }
 const Ui23Owner& Ui23OriginalOwner() {
-    static const Ui23Owner testOwner = {&test, Millis, Grant, Commit, Retire, 0, testHostReady, 0};
+    static const Ui23Owner testOwner = {&test, Millis, Grant, Commit, Retire, 0, testHostReady, 0, 0};
     return testOwner;
 }
 

@@ -1,0 +1,96 @@
+{
+  "scope": "Isolated ARM page lifecycle tests in QEMU. No stock HMI, PIN or physical hardware.",
+  "public_source": "3b3e3d4362e1bc050787db4ed559ff75a8f7787f",
+  "test_doubles": [
+    "authorization status",
+    "power",
+    "vehicle events",
+    "Qt scheduling",
+    "page factory",
+    "GLES"
+  ],
+  "sha256": {
+    "owner.arm": "17fdb8ea3d1db1a5aee554144d002e3c1d16cd2ceb7ace3253809848803af45b",
+    "stack.arm": "c95e15159e475f8dd5762d4d0057b269611c4bd454ff72cb7904f3f0f4b48643",
+    "libui23.so": "67ade73a4a4a68eed9ec3ae69846327b17e4730ed3010cc3fef7b19a169fc7c2",
+    "libui23page.so": "a4ea8d075a1fd08fd199b4b5eba1e3e721202b8cd045291bfa50b5f6ea7e76e4",
+    "arm-run.log": "5cb9cb4e9676ab37982f874d01636467d34628538cf22bd3af1828fa53d68b23"
+  },
+  "ok_markers": 50,
+  "scenarios": [
+    {
+      "start": "owner",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": false
+    },
+    {
+      "start": "f9",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "52",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "0a",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": true
+    },
+    {
+      "start": "direct",
+      "events": [
+        "page bound",
+        "first frame presented",
+        "first touch target routed",
+        "first presentation with input"
+      ],
+      "delayed_ops_release": false
+    }
+  ],
+  "ops_touch_map": {
+    "positions": 384000,
+    "ops_hits": 13693,
+    "covered_hits": 370307,
+    "mismatches": 0
+  },
+  "result": "PASS IGDT ARM",
+  "clock": "host time",
+  "checks": [
+    "display proxy and page stack agree after Vehicle, parking and Radio",
+    "System keeps Vehicle as Back destination",
+    "delayed OPS return discarded the expired grant"
+  ],
+  "repeat": {
+    "clock": "instruction count, shift=0, sleep=off (order only)",
+    "ok_markers": 50,
+    "log_sha256": "c98ba8cdce393cb4ce8f473ad6a46b9f21780790215e00c5f82347eaba69cd66",
+    "result": "PASS IGDT ARM"
+  },
+  "earlier_run": {
+    "result": "FAIL IGDT ARM",
+    "log_sha256": "b4a066601a0dbce6307d3ff7d88c8dfc2a289b12521d609517ec233ab6e62c21",
+    "observation": "First run before adding diagnostics and a delayed return case failed after a rear sensor clear. Repeated run passed. Cause not established."
+  }
+}

@@ -10,7 +10,7 @@ static enum ownership23 owner23(const struct live *s, int online, uint64_t now) 
     if ((available(s, REVERSE, now) && s->field[REVERSE].value) ||
         (available(s, EX_REVERSE, now) && s->field[EX_REVERSE].value))
         return OEM23;
-    if (parking_active23(s)) return OEM23;
+    if (parking_active23(s) || s->parking_layout==OPS_LAYOUT_OTHER23) return OEM23;
     if (s->hmi_suspended || s->parking_seen!=OPS_8K23) return UNKNOWN23;
     if (!available(s, POWER_MODE, now) || !running_mode(s->field[POWER_MODE].value) ||
         !available(s, REVERSE, now) || !available(s, EX_REVERSE, now))

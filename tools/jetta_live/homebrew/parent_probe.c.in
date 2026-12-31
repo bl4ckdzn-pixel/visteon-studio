@@ -1,0 +1,147 @@
+// Probe for the pinned parent C source. No file, system, device or process I/O.
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+
+enum { PAGE_MENU, PAGE_APPS, PAGE_VIEWER, PAGE_EXIT, PAGE_TEXT };
+enum { TOUCH_TAP=1, TOUCH_MOVE=2, TOUCH_DRAGEND=4 };
+enum { OK, SIGNALLED, EXEC_ERROR, FORK_ERROR, WAIT_ERROR, INTERRUPTED, HELD,
+       APP_MISSING, BAD_ELF, BAD_ARCH, COPY_ERROR };
+static int outcome, waits, grabs, resumes, forks, presents, texts, reports, polls;
+static int g_fbfd, g_ofd, g_o_on, g_tfd, g_o_disabled, g_no_overlay, g_v_ok;
+static int g_key_src, g_key_a, g_key_b=1, g_both_since, g_hold_ms=10;
+static int g_app_mode, g_fired, g_down, g_close_key, g_in_session, g_sess_pressed;
+static int g_napp=1, g_ndrv, g_txt_back, g_marker, OV_saved;
+static char g_txt_title[24],g_txt_status[24],g_main_title[80];
+static const char *g_app_dir[1],*g_app_name[]={"ui23"};
+static struct { char mnt[8]; } g_drv[1];
+static struct { int top; } main_list;
+static unsigned char *g_cv,*g_row,*g_saved,*g_omap,*g_orow,g_vis[1];
+static struct { int line_length; } F={1},OF={1};
+struct hb_loc_alpha { int a,b,c,d; };
+enum { H=1, g_rowbytes=1, EVIOCGRAB, FBIOBLANK, HB_MXCFB_SET_LOC_ALPHA, FBIOPUT_VSCREENINFO };
+
+static void mock_poll(struct pollfd *pf, int n) {
+    assert(++polls<12);
+    if(n==2) pf[1].revents=POLLIN;
+}
+static int mock_read(void *buf, size_t n) {
+    unsigned char *p=buf;
+    if(n!=20) return 0;
+    memset(p,0,n);
+    if(outcome!=BAD_ELF) memcpy(p,"\177ELF",4);
+    p[18]=outcome==BAD_ARCH ? 3 : 40;
+    return 20;
+}
+static int mock_fork(void) {
+    forks++;
+    if (ADAPTED && strcmp(g_app_dir[0],"/usb/homebrew/apps/ui23")==0) {
+        assert(g_tfd<0 && g_ofd<0 && g_fbfd<0 && !g_o_on);
+        assert(*g_vis==3);  // original frame restored before the handoff
+    }
+    *g_vis=9;  // a new parking frame belongs to the host from now on
+    return outcome==FORK_ERROR ? -1 : 31;
+}
+static int mock_wait(int *status) {
+    assert(++waits<=2);
+    if (outcome==WAIT_ERROR) { errno=ECHILD; return -1; }
+    if (outcome==INTERRUPTED && waits==1) { errno=EINTR; return -1; }
+    if (outcome==HELD) g_down=3;
+    *status=outcome==SIGNALLED ? SIGTERM : outcome==EXEC_ERROR ? (127<<8) : 0;
+    return 31;
+}
+static void mock_ioctl(int cmd, uintptr_t value) {
+    if (cmd==EVIOCGRAB && value==1) grabs++;
+    if (cmd==FBIOBLANK) assert(g_tfd==-1);  // original input released first
+}
+#define ioctl(fd,c,v) mock_ioctl(c,(uintptr_t)(v))
+#define FB_BLANK_POWERDOWN 4
+#define media_tmp() "/fake"
+#define stat(p,s) -1
+#define open(p,f,...) (outcome==APP_MISSING || ((f)&O_CREAT && outcome==COPY_ERROR) ? -1 : 5)
+#define read(fd,p,n) mock_read(p,n)
+#define close(...) ((void)0)
+#define mkdir(...) ((void)0)
+#define chmod(...) ((void)0)
+#define unlink(...) ((void)0)
+#define munmap(...) ((void)0)
+#define mp4_write_all(...) 0
+#define app_ini_value(...) ((void)0)
+#define ini_value(...) ((void)0)
+#define touch_open() 0
+#define fb_open() 0
+#define fb_track() 0
+#define fb_overdrawn() 0
+#define overlay_pause(...) ((void)0)
+#define overlay_resume() (++resumes)
+#define merge_hmi_pixels() ((void)0)
+#define draw_title(...) ((void)0)
+#define draw_back_button() ((void)0)
+#define textf(...) ((void)0)
+#define text(...) ((void)0)
+#define text_set(...) (++texts)
+#define save_report(...) (++reports)
+#define logf_(...) ((void)0)
+#define now_ms() 120
+#define fork() mock_fork()
+#define setpgid(...) ((void)0)
+#define chdir(...) 0
+#define setenv(...) ((void)0)
+#define putenv(...) ((void)0)
+#define execv(...) abort()
+#define _exit(...) abort()
+#define kill(...) abort()
+#define waitpid(pid,s,flags) mock_wait(s)
+#define poll(pf,n,timeout) mock_poll(pf,n)
+#define keys_read() ((void)0)
+#define drives_scan() ((void)0)
+#define viewer_free() ((void)0)
+#define viewer_drag(...) 0
+#define viewer_tick() 0
+#define touch_poll(x,y) TOUCH_TAP
+#define handle_tap(page,x,y) ((page)==PAGE_MENU ? PAGE_APPS : (page)==PAGE_APPS ? launch_app(0) : PAGE_EXIT)
+#define draw_page(...) ((void)0)
+#define present() (++presents)
+
+/* SOURCE */
+
+static void run(const char *dir, int scenario, int dedicated) {
+    g_app_dir[0]=dir;
+    outcome=scenario;
+    waits=grabs=resumes=forks=presents=texts=reports=polls=g_down=g_fired=0;
+    g_ofd=6; g_tfd=7; g_fbfd=8; g_o_on=1;
+    g_saved=malloc(1); *g_saved=3;
+    session(60);
+    assert(!g_in_session && g_tfd<0 && g_ofd<0 && g_fbfd<0);
+    assert(forks==(!g_app_mode && scenario<APP_MISSING));
+    if (dedicated) {
+        assert(!grabs && !resumes && !texts && !reports && presents==2);
+        if(forks) assert(*g_vis==9);
+        if(scenario==HELD) assert(chord_wait()==-1);
+        if(scenario==INTERRUPTED) assert(waits==2);
+    } else {
+        assert(grabs==1 && resumes==1 && texts==1 && reports==1 && presents==4);
+    }
+}
+int main(void) {
+    const char *path="/usb/homebrew/apps/ui23";
+    run(path,OK,ADAPTED);
+    if(ADAPTED) for(int i=SIGNALLED;i<=COPY_ERROR;++i) run(path,i,1);
+    if(ADAPTED) {
+        g_app_mode=1;
+        run(path,OK,1); // a nested parent cannot release the outer launcher
+        g_app_mode=0;
+    }
+    run("/usb/homebrew/apps/ui23-backup",OK,0);
+    run("/usb/homebrew/apps/xui23",SIGNALLED,0);
+    puts(ADAPTED ? "PASS dedicated release, no stale repaint or chord replay, ordinary apps unchanged"
+                 : "PASS upstream baseline reacquires touch and overlay for ui23");
+}

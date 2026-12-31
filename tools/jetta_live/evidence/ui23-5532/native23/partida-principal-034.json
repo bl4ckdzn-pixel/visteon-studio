@@ -1,0 +1,68 @@
+{
+  "profile": "6RF035187C 5532 LS PQ 8K RVC=0",
+  "scope": "QEMU startup only",
+  "application": "3g popup reconstruction with embedded UI23",
+  "graphics": "explicit QEMU GL shim",
+  "host_needed": [
+    "libQtCore.so.4",
+    "libOSAL.so.1",
+    "libEGL.so.1",
+    "libGLESv2.so.2",
+    "libfreetype.so.6",
+    "libvmf_client.so",
+    "libts-1.0.so.0",
+    "libz.so.1",
+    "libexpat.so.0",
+    "libstdc++.so.6",
+    "libgcc_s.so.1",
+    "libm.so.6",
+    "libc.so.6",
+    "libpthread.so.0"
+  ],
+  "sha256": {
+    "opt/hmi": "31d162e08b4f13751c1ef98a83ce8aa8b167ec6940df41c36a32087bbc4dafe7",
+    "usr/lib/libEGL.so.1": "234648bed6d8e000aaad410741c2e586b845e600447d88f49ab02bc6d99ea39c"
+  },
+  "spi_start": true,
+  "buffered": true,
+  "pace_arm": true,
+  "ops_reply": "OK OPS_CFG",
+  "sensors": [
+    4,
+    4,
+    0,
+    0
+  ],
+  "first": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a"
+  },
+  "settled": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a",
+    "matches_stock": true
+  },
+  "late": {
+    "nonblank": true,
+    "sha256": "6acf104561ed9a503d6c49a2e6c867df1ad62043ea60f0cbd7ecd9fa3a1fa769",
+    "matches_stock": true
+  },
+  "ui23": {
+    "primary_before_vmf": true,
+    "vmf_attached": true,
+    "page_prepared": true,
+    "page_bound": null,
+    "input_ready": true,
+    "input_lost": false,
+    "probes_active": true,
+    "presented": false,
+    "target_routed": false,
+    "presented_with_input": false
+  },
+  "main": true,
+  "wake": true,
+  "errors": [
+    "(media:706): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed"
+  ],
+  "failure": "Runtime errors. Inspect arm.log and vip.log."
+}

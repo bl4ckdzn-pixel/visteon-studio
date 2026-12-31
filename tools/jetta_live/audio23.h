@@ -9,13 +9,27 @@ struct audio23 {
     int volume, mute;             // -1 when unavailable, zero is a reading.
     unsigned seen, visible;
     uint64_t changed_at;
+    double from;                  // rail position when the change arrived
+    int level, muted;             // last reported state, -1 when never seen
 };
+
+// VSoundNormalVolumePopupPage draws min(30, active) / 30 of its bar.
+enum { AUDIO23_FULL=30, AUDIO23_MOVE_MS=160 };
+static double audio_level23(const struct audio23 *a) {
+    if(a->muted==1 || a->level<0)return 0;
+    return a->level>=AUDIO23_FULL?1.:a->level/(double)AUDIO23_FULL;
+}
+static double audio_rail23(const struct audio23 *a,uint64_t now) {
+    double end=audio_level23(a);
+    if(!a->visible || now-a->changed_at>=AUDIO23_MOVE_MS)return end;
+    return a->from+(end-a->from)*(now-a->changed_at)/AUDIO23_MOVE_MS;
+}
 
 // Zero-initialize once, then call on each snapshot, even with no new data.
 // The return value belongs in the render key so the clock is restored on time.
 static int update_audio23(struct audio23 *a,const struct live *s,int connected,uint64_t now) {
     if(!connected || !s || in_standby(s,now)) {
-        *a=(struct audio23){.volume=-1,.mute=-1};
+        *a=(struct audio23){.volume=-1,.mute=-1,.level=-1,.muted=-1};
         return 0;
     }
     int volume=available(s,VOLUME_RAW,now)?s->field[VOLUME_RAW].value:-1;
@@ -27,8 +41,13 @@ static int update_audio23(struct audio23 *a,const struct live *s,int connected,u
     // The first report per signal after connecting establishes a quiet baseline.
     // A fresh reading after expiry is visible again, even for sparse events.
     changed&=known&a->seen;
+    // Except silence itself, which is always worth announcing.
+    if(mute==1 && !(a->seen&AUDIO23_MUTE))changed|=AUDIO23_MUTE;
+    if(changed)a->from=audio_rail23(a,now);
     a->volume=volume;
     a->mute=mute;
+    a->level=s->level_known?s->level:-1;
+    a->muted=s->mute_known?s->mute_on:-1;
     a->seen|=known;
     a->visible&=known;
     if(now-a->changed_at>=AUDIO23_HOLD_MS)a->visible=0;
@@ -39,26 +58,4 @@ static int update_audio23(struct audio23 *a,const struct live *s,int connected,u
     return a->visible!=0;
 }
 
-#ifdef VST_PANEL23
-// Cover only the clock in the 42 px status row. The primary byte has no
-// confirmed physical scale. Do not derive a percentage, a rail or mute from it.
-static void draw_audio_notice23(const struct audio23 *a) {
-    if(!a->visible)return;
-    char volume[24]="Volume bruto --";
-    if(a->volume>=0)snprintf(volume,sizeof volume,"Volume bruto %d",a->volume);
-    const char *mute=a->mute<0?"Mudo --":a->mute?"Mudo ligado":"Mudo desligado";
-    box(195,0,410,41,0x101113);
-    box(195,41,410,1,0x489bff);
-    box(420,8,1,25,0x454548);
-    vc(327,8,volume,0,a->volume<0?0x999999:0xffffff);
-    vc(513,8,mute,0,a->mute<0?0x999999:0xffffff);
-    // Speaker and explicit mute cross. No atlas or demo audio state required.
-    box(206,16,6,9,0xffffff);
-    for(int i=0;i<7;i++)box(212+i,16-i,1,9+2*i,0xffffff);
-    if(a->mute==1)for(int i=0;i<9;i++) {
-        box(222+i,15+i,2,2,0xffffff);
-        box(222+i,23-i,2,2,0xffffff);
-    }
-}
-#endif
 #endif

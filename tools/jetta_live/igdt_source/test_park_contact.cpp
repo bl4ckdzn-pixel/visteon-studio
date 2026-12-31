@@ -1,6 +1,7 @@
 // Standalone regression for the two independent VPageManager input streams.
 // No page factory, renderer, vehicle or device state is needed.
 #include "ui23_park_touch.h"
+#include "ui23_pending_ops.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -51,7 +52,49 @@ static unsigned roundTrip(uint8_t base, bool initiallyParked, bool move) {
     return unsigned(leakedRaw)+unsigned(leakedWidget);
 }
 
+static void earlyOps(int mode, bool cancel) {
+    Ui23PendingOps ops;
+    int other = 0xb4;
+    ops.defer(Ui23OpsSlot, other);
+    const unsigned first = ops.ticket();
+    ops.defer(0x70,other);
+    assert(first && first == ops.ticket() && other == 0x70);
+    assert(!ops.eligible(first,false,0,true));
+    assert(!ops.eligible(first,true,0xff,true));
+    assert(!ops.eligible(first,true,1,true));
+    assert(!ops.eligible(first,true,0,false));
+    ops.clear(0x0e);
+    if (cancel) ops.clear(Ui23OpsSlot);
+    unsigned shows = 0;
+    for (int tick=0; tick<3; ++tick) {
+        const unsigned id = ops.ticket();
+        if (!ops.active(id,true,mode) || !ops.eligible(id,true,0,true)) continue;
+        // First attempt rejected by the native popup arbiter.
+        if (tick==0) continue;
+        ++shows;
+        ops.clear(Ui23OpsSlot);
+    }
+    assert(shows == (cancel ? 0u : 1u) && !ops.ticket() && other == 0x70);
+    // A superseded BAP snapshot cannot veto a fresh activation. A close
+    // between eligibility and popup insertion must invalidate the ticket.
+    ops.defer(Ui23OpsSlot,other);
+    const unsigned next = ops.ticket();
+    assert(!ops.active(first,false,0) && ops.ticket() == next);
+    assert(ops.active(next,true,mode) && ops.eligible(next,true,0,true));
+    ops.clear(Ui23OpsSlot);
+    assert(!ops.eligible(next,true,0,true));
+    ops.defer(Ui23OpsSlot,other);
+    assert(!ops.active(ops.ticket(),false,mode) && !ops.ticket());
+    ops.defer(Ui23OpsSlot,other);
+    assert(!ops.active(ops.ticket(),true,3) && !ops.ticket() && other == 0x70);
+}
+
 int main() {
+    for (int mode=1; mode<=2; ++mode) {
+        earlyOps(mode,false);
+        earlyOps(mode,true);
+    }
+    puts("OK: early OPS waits for normal startup, cancels stale requests and dispatches once");
     const uint8_t pages[]={0xf9,0x52,UI23_VEHICLE_SCREEN};
     unsigned leaks=0;
     for (unsigned i=0;i<sizeof pages/sizeof pages[0];++i) {

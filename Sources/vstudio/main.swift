@@ -195,6 +195,57 @@ do {
             to: URL(fileURLWithPath: args[2]), packageName: "executivo-lab-resources.tar")
         print("Tema Executivo B8: \(manifest.items.count) recursos; \(refused.count) recusados pelo limite de bytes.")
         for n in refused { print("PRESERVADO: " + n) }
+
+    case ("native-executive-theme-full"?, 3):
+        let base = try FirmwarePackage(url: URL(fileURLWithPath: args[1]))
+        guard base.sha256 == "7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f" else {
+            fail("Tema nativo experimental: apenas o pacote 5532 de laboratório validado.")
+        }
+        var reps: [GraphicsReplacement] = []
+        var refused = 0, preserved = 0
+        for t in base.textures where NativeExecutiveTheme.includesFull(t.name) {
+            guard t.format != .a8, let old = try? base.pixels(t) else { continue }
+            let new = NativeExecutiveTheme.recolor(old, name: t.name)
+            guard old != new else { preserved += 1; continue }
+            let check = TextureReplacementCheck(rgba: new, width: t.width, height: t.height, target: t)
+            guard check.fits else { refused += 1; continue }
+            reps.append(.init(target: t.name, source: .texture(rgba: new, width: t.width, height: t.height)))
+        }
+        let manifest = try GraphicsPackageBuilder.write(base: base, plan: .init(replacements: reps),
+            to: URL(fileURLWithPath: args[2]), packageName: "executivo-full-resources.tar")
+        print("Tema Executivo B8 COMPLETO: \(manifest.items.count) recursos recolorizados; \(refused) recusados pelo limite; \(preserved) sem mudança de cor.")
+
+    case ("list-textures"?, 2):
+        // name<TAB>format<TAB>width<TAB>height for every decodable non-A8 texture.
+        let fw = try FirmwarePackage(url: URL(fileURLWithPath: args[1]))
+        for t in fw.textures where t.format != .a8 {
+            guard (try? fw.pixels(t)) != nil else { continue }
+            print("\(t.name)\t\(t.format.label)\t\(t.width)\t\(t.height)")
+        }
+
+    case ("native-recolor-list"?, 4):
+        // Recolor exactly the texture names listed in a file (one per line),
+        // using NativeExecutiveTheme.recolor. For the bisection harness.
+        let base = try FirmwarePackage(url: URL(fileURLWithPath: args[1]))
+        guard base.sha256 == "7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f" else {
+            fail("Tema nativo experimental: apenas o pacote 5532 de laboratório validado.")
+        }
+        let wanted = Set(try String(contentsOf: URL(fileURLWithPath: args[3]), encoding: .utf8)
+            .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty })
+        var reps: [GraphicsReplacement] = []
+        var refused = 0
+        for t in base.textures where wanted.contains(t.name) {
+            guard t.format != .a8, let old = try? base.pixels(t) else { continue }
+            let new = NativeExecutiveTheme.recolor(old, name: t.name)
+            guard old != new else { continue }
+            let check = TextureReplacementCheck(rgba: new, width: t.width, height: t.height, target: t)
+            guard check.fits else { refused += 1; continue }
+            reps.append(.init(target: t.name, source: .texture(rgba: new, width: t.width, height: t.height)))
+        }
+        let manifest = try GraphicsPackageBuilder.write(base: base, plan: .init(replacements: reps),
+            to: URL(fileURLWithPath: args[2]), packageName: "recolor-subset.tar")
+        print("recolor-subset: \(manifest.items.count) recursos; \(refused) recusados.")
     case ("gen-graphics"?, 3...):
         // vstudio gen-graphics <base.tar> <pasta-saida> [nomeDescriptor=img.png ...]
         let base = try FirmwarePackage(url: URL(fileURLWithPath: args[1]))

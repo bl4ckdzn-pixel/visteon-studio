@@ -7,8 +7,13 @@ let package = Package(
     targets: [
         .target(name: "StudioCore"),
         .executableTarget(name: "vstudio", dependencies: ["StudioCore"]),
-        .executableTarget(name: "VisteonStudio", dependencies: ["StudioCore"]),
+        // The former design tools remain in the tree for old projects only.
+        .executableTarget(name: "VisteonStudio", dependencies: ["StudioCore"], exclude: [
+            "CustomizationView.swift", "EditorView.swift", "SimulatorView.swift",
+            "FirmwareViews.swift", "StudioModel.swift", "MIB2Theme.swift",
+            "ExecutiveEmulatorLauncher.swift",
+        ]),
         .testTarget(name: "StudioCoreTests", dependencies: ["StudioCore"]),
-        .testTarget(name: "VisteonStudioTests", dependencies: ["VisteonStudio"]),
+        .testTarget(name: "VisteonStudioTests", dependencies: ["VisteonStudio", "StudioCore"]),
     ]
 )

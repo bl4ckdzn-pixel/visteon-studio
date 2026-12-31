@@ -3,30 +3,34 @@ import StudioCore
 
 @main
 struct VisteonStudioApp: App {
-    @State private var model = StudioModel()
+    @State private var model = FirmwareWorkspace()
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
         Window(StudioEdition.name, id: "main") {
             RootView()
                 .environment(model)
-                .frame(minWidth: 1180, minHeight: 740)
-                .onOpenURL { model.open($0) }
-                .dropDestination(for: URL.self) { urls, _ in urls.first.map(model.open) != nil }
+                .frame(minWidth: 990, minHeight: 640)
+                .onOpenURL { model.openFromFinder($0) }
+                .task { model.restore() }
         }
-        .defaultSize(width: 1360, height: 840)
+        .defaultSize(width: 1160, height: 740)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Importar firmware…") { model.importFirmware() }.keyboardShortcut("i")
-                Button("Abrir projeto…") { model.openProject() }.keyboardShortcut("o")
-                Button("Exportar projeto…") { model.exportProject() }.keyboardShortcut("e")
+                Button("Abrir pacotes TAR…") { model.choose() }.keyboardShortcut("o").disabled(model.progress != nil)
+                Button("Abrir 5532 LS…") { model.choose(.original) }.disabled(model.progress != nil)
+                Button("Abrir UI23.1…") { model.choose(.ui23) }.disabled(model.progress != nil)
+                Divider()
+                Button("Exportar comparação…") { model.exportReport() }
+                    .keyboardShortcut("e")
+                    .disabled(model.pair.comparison == nil || model.progress != nil)
             }
             CommandGroup(replacing: .saveItem) {
-                Button("Salvar versão") { model.saveVersion(note: "") }.keyboardShortcut("s")
-            }
-            CommandGroup(replacing: .undoRedo) {
-                Button("Desfazer") { model.undo() }.keyboardShortcut("z").disabled(!model.canUndo)
-                Button("Refazer") { model.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).disabled(!model.canRedo)
+                Button("Gerar TAR para o emulador…") {
+                    model.target = .guest
+                    model.section = .generate
+                    model.chooseDestination()
+                }.keyboardShortcut("s").disabled(!model.pair.verified || !model.hasAdapter || model.progress != nil)
             }
         }
     }
@@ -40,82 +44,67 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
-enum Section: String, CaseIterable, Identifiable {
-    case mib2Studio = "MIB2 Studio"
-    case overview = "Central", customization = "Personalização", editor = "Editor", simulator = "Simulador", boot = "Inicialização"
-    case firmware = "Firmware", resources = "Recursos", compare = "Comparação", emulator = "Emulador"
-    case versions = "Versões", recovery = "Recuperação", findings = "Viabilidade"
-    var id: String { rawValue }
-    var symbol: String {
-        switch self {
-        case .mib2Studio: return "rectangle.on.rectangle"
-        case .overview: return "car"
-        case .customization: return "slider.horizontal.3"
-        case .editor: return "square.on.square.dashed"
-        case .simulator: return "play.display"
-        case .boot: return "power"
-        case .firmware: return "shippingbox"
-        case .resources: return "photo.stack"
-        case .compare: return "arrow.left.arrow.right"
-        case .emulator: return "cpu"
-        case .versions: return "clock.arrow.circlepath"
-        case .recovery: return "lifepreserver"
-        case .findings: return "checklist"
-        }
-    }
-    static let groups: [(String, [Section])] = [
-        ("Criação", [.mib2Studio, .overview, .customization, .editor, .simulator]),
-        ("Teste real", [.emulator, .firmware, .resources, .compare]),
-        ("Segurança", [.versions, .recovery, .findings]),
-    ]
-}
-
 struct RootView: View {
-    @Environment(StudioModel.self) private var model
+    @Environment(FirmwareWorkspace.self) private var model
+    @State private var targeted = false
     var body: some View {
         @Bindable var model = model
         NavigationSplitView {
-            List(selection: $model.section) {
-                ForEach(Section.groups, id: \.0) { group in
-                    SwiftUI.Section(group.0) {
-                        ForEach(group.1) { Label($0.rawValue, systemImage: $0.symbol).tag($0) }
-                    }
-                }
+            List(FirmwareWorkspace.Page.allCases, selection: $model.section) { page in
+                Label(page.rawValue, systemImage: page.symbol)
+                    .padding(.vertical, 5)
+                    .tag(page)
             }
-            .navigationSplitViewColumnWidth(190)
+            .navigationSplitViewColumnWidth(min: 176, ideal: 198, max: 240)
+            .safeAreaInset(edge: .bottom) {
+                HStack(spacing: 9) {
+                    Image(systemName: "car.fill").font(.title2)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Jetta TSI").font(.headline)
+                        Text("6RF 035 187 C").font(.caption.monospaced())
+                    }
+                    Spacer()
+                }.foregroundStyle(.secondary).padding(18)
+            }
         } detail: {
             Group {
                 switch model.section {
-                case .mib2Studio:
-                    LightweightMIB(directory: URL(fileURLWithPath:FileManager.default.currentDirectoryPath)
-                        .appendingPathComponent("dist"), standalone:true) {
-                            model.section = .emulator
-                        }
-                case .overview: OverviewView()
-                case .customization: CustomizationView()
-                case .editor: EditorView()
-                case .simulator: SimulatorView()
-                case .boot: BootView()
-                case .firmware: FirmwareView()
-                case .resources: ResourcesView()
-                case .compare: CompareView()
+                case .firmware: PackagesView()
+                case .compare: DifferencesView()
+                case .generate: BuildFirmwareView()
                 case .emulator: EmulatorView()
-                case .versions: VersionsView()
-                case .recovery: RecoveryView()
-                case .findings: FindingsView()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(model.section.rawValue)
-            .navigationSubtitle(model.project.name)
-            .toolbar {
-                Menu("Ajustes", systemImage:"gearshape") {
-                    Button("Inicialização do projeto") { model.section = .boot }
-                    Button("Personalização") { model.section = .customization }
+            .navigationSubtitle("Visteon Studio  ·  5532 LS + UI23.1")
+            .overlay {
+                if targeted {
+                    RoundedRectangle(cornerRadius: 14)
+                        .strokeBorder(.tint, style: StrokeStyle(lineWidth: 3, dash: [8, 6]))
+                        .padding(6).allowsHitTesting(false)
                 }
+            }
+            .dropDestination(for: URL.self) { urls, _ in
+                guard !urls.isEmpty, model.progress == nil else { return false }
+                model.load(urls)
+                return true
+            } isTargeted: { targeted = $0 }
+        }
+        .disabled(model.progress != nil)
+        .overlay {
+            if let label = model.progress {
+                HStack(spacing: 16) {
+                    ProgressView().controlSize(.small)
+                    Text(label).font(.headline)
+                }
+                .padding(24).background(.regularMaterial, in: .rect(cornerRadius: 14))
+                .shadow(color: .black.opacity(0.18), radius: 14, y: 4)
             }
         }
-        .overlay { if model.busy { ProgressView("Analisando o pacote…").padding(24).background(.regularMaterial, in: .rect(cornerRadius: 12)) } }
-        .alert("Não foi possível concluir", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        .alert("Não foi possível concluir", isPresented: Binding(
+            get: { model.error != nil }, set: { if !$0 { model.error = nil } }
+        )) {
             Button("OK") {}
         } message: { Text(model.error ?? "") }
     }

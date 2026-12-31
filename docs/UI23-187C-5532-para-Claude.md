@@ -5,8 +5,8 @@ Quero que a aplicação de fábrica da Visteon 6RF035187C, HW 557, software 5532
 ## O que está travando
 
 1. **Aplicativo original.** O executável ARM `/opt/hmi` da 5532 LS foi conferido contra a referência. A inspeção de dependências e importações da página retornou `Direct dependency on page: False imported page functions: []`. Ainda não identificamos um mecanismo suportado para registrar a UI23 no processo original e receber os eventos de foco e toque. Esse resultado descreve o vínculo direto. Ele não exclui a existência de outra API. O projeto dispõe de uma reconstrução pública parcial, sem o código-fonte de fábrica ou um SDK da Visteon confirmado para essa versão.
-2. **Reconstrução em QEMU.** A aplicação recompilada da revisão pública `dmaniaa/rcd330-fw@b9f86a66` carregou `libui23.so` e `libui23page.so`. O ensaio completo usou `--passive-ls` em RAM. Ele reproduz as janelas de antifurto e não recebe nem valida PIN. Nenhum desbloqueio foi tentado. Por projeto, o verificador considera um erro a UI23 assumir a tela durante esse ensaio. Por isso, o resultado abaixo não demonstra uma falha após a digitação do PIN. Essa etapa segue sem teste.
-3. **Possível bloqueio na reconstrução.** O gerenciador pode registrar uma janela protegida antes de saber se a fábrica consegue criá-la. Quatro janelas estão ausentes da fábrica pública. Se não existir uma instância, a confirmação de fechamento da mesma instância não pode ocorrer. Nesse caso a UI23 pode continuar aguardando mesmo após uma liberação legítima. É uma hipótese para a reconstrução, sem comprovação no carro.
+2. **Reconstrução em QEMU.** A revisão pública `3b3e3d43` inclui as quatro janelas protegidas ausentes na revisão anterior. A [partida com a UI23 embutida](../tools/jetta_live/evidence/ui23-5532/native23/partida-3g-030.json) chegou ao antifurto e preservou a tela durante o bloqueio. Nenhum PIN foi inserido.
+3. **Transferência no Studio 0.30.** O [teste ARM de transferência](INTEGRACAO-NATIVA-UI23.md#transferência-do-visor-e-do-toque) passou em quatro cenários com autorização simulada. A UI23 aguarda as duas filas de toque e descarta o gesto se perder o foco. A verificação separa a preparação dos recursos, a associação da página, a apresentação do quadro e a entrega do toque. Continua pendente o teste de transferência no processo de fábrica após autorização real.
 4. **Dados do veículo.** O registro do leitor VMF não comprova a chegada contínua de dados reais. A lógica também exige página ativa, toque disponível, estado de energia válido, dados recentes e ParkPilot livre. A partida já liberada e a troca de foco foram testadas com serviços simulados. Falta demonstrar a sequência completa com o controlador original, inclusive os três acionamentos do ParkPilot e o retorno à UI23.
 
 ## Evidência do último ensaio completo da reconstrução
@@ -18,6 +18,9 @@ Quero que a aplicação de fábrica da Visteon 6RF035187C, HW 557, software 5532
   "ui23": {
     "vmf_attached": true,
     "page_prepared": true,
+    "page_bound": null,
+    "presented": false,
+    "target_routed": false,
     "input_ready": true,
     "input_lost": false,
     "presented_with_input": false
@@ -25,7 +28,7 @@ Quero que a aplicação de fábrica da Visteon 6RF035187C, HW 557, software 5532
 }
 ```
 
-O dispositivo de toque foi configurado, a conexão Qt foi criada e o leitor iniciou. A página ficou preparada, sem confirmação de um primeiro quadro da UI23 com destino de toque ativo. O primeiro quadro do antifurto coincidiu byte a byte com o do original. Aos 4 e 16 segundos, diferiram apenas os 78 pixels do cursor.
+O leitor iniciou e a página preparou os recursos. O campo `page_bound` sem valor indica que a associação ao renderizador não foi observada. As capturas de 4 e 16 segundos passaram na comparação da tela original, que desconsidera o cursor.
 
 **Falha registrada nas duas execuções completas**, tanto na referência original quanto na reconstrução, com o mesmo ambiente gráfico emulado.
 
@@ -56,12 +59,12 @@ No projeto `visteon-studio`, os caminhos abaixo são relativos a `tools/jetta_li
 - `igdt_source/ui23_passive.h` contém a apresentação de bancada. Na árvore pública, consultar também `src/hmi/control_logic/subsystem/proxy_decoders.cpp:364–376`.
 - `igdt_source/ui23_scene.cpp` e `igdt_source/ui23_sample.h` tratam da apresentação e da validade de toques enfileirados.
 
-No diretório de trabalho, as evidências estão em `work/original2014/session37/`. Cada pasta de partida contém `report.json` e `arm.log`.
+No diretório de trabalho, as evidências da versão anterior estão em `work/original2014/session37/`. Cada pasta de partida contém `report.json` e `arm.log`.
 
 | Pasta | Execução |
 |---|---|
 | `stock/logs-pbzmt5ce/` | Aplicativo original |
-| `boot4/logs-5k1jls2h/` | Reconstrução final com os dois módulos |
+| `boot4/logs-5k1jls2h/` | Reconstrução anterior com os dois módulos |
 | `boot2/logs-yh5s2epy/` | Falha anterior do controlador de toque emulado |
 | `routed3/arm-run.log` | Ensaios ARM com serviços simulados |
 

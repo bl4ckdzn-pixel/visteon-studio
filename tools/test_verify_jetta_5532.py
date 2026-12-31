@@ -65,7 +65,7 @@ class VerificationTests(unittest.TestCase):
             return pq_rx_comparison(bytes(0x5A276) + struct.pack("<38H", *values))
 
         base = inventory([])
-        self.assertTrue(base["bap_ops"] and base["matches_reference"])
+        self.assertTrue(base["bap_ops"] and base["bap_ops_02"] and base["matches_reference"])
         self.assertFalse(base["bap_clima"] or base["mclima_ids"])
         self.assertTrue(base["motor7"])
         self.assertEqual(base["mfa_ids"], ["0x629", "0x62b", "0x62d"])

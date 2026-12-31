@@ -2,19 +2,46 @@
 #ifdef VST_TELEMETRY
 // Reuse the UI23 renderer. No UI event loop, input or main display.
 #define VST_PANEL23
+
+// Barra inferior como na MIB 2.5: após FOOTER_IDLE_MS sem toque ela diminui e
+// mostra só os ícones, no mesmo lugar. Ela nunca some. frame_now23 é o relógio
+// do quadro atual; last_touch23 é o último toque.
+#define FOOTER_TOP23 393
+#define FOOTER_FOLD23 427
+#define FOOTER_IDLE_MS 5000u
+static uint64_t last_touch23=0, frame_now23=0;
+static int vehicle_menu23;   // lista "Seleção" aberta sobre uma tela de veículo
+static int footer_reveal23=0;   // o toque atual só reexibiu a barra: não roteia
+static int footer_visible23(uint64_t now){ return !last_touch23 || now-last_touch23 < FOOTER_IDLE_MS; }
 #include <fcntl.h>
 #include "../b8/preview23.c"
+#ifdef VST_IN_PROCESS23
+#include "host23.h"
+#endif
 #include "status23.h"
 #include "home23.h"
 #include "views23.h"
 #include "audio23.h"
+#ifdef VST_IN_PROCESS23
+#include "header23.h"
+#endif
 static struct audio23 panel_audio23;
 static int aux23;
 #ifdef VST_IN_PROCESS23
 #include "exlap23.h"
+#include "carlink23.h"
 static struct ex_data23 ex23;
 enum { AUX_VOLTS=0, AUX_OIL=1, AUX_FIRST=2, AUX_END=AUX_FIRST+EX_REFUEL };
 
+// Amostras EXLAP recentes alimentam os mostradores b8 do Sport (Potência,
+// Torque, Arrefecimento). Pressão absoluta e turbo relativo não viram "boost".
+static void exlap_dials23(uint64_t now){
+    static const int ids[]={EX_KW,EX_NM,EX_COOLANT}, kinds[]={CAR_POWER,CAR_TORQUE,CAR_COOLANT};
+    for(int i=0;i<3;i++){
+        const struct ex_sample23 *s=&ex23.field[ids[i]];
+        if(ex_fresh23(s,ids[i],now)){ car_frame.dial[kinds[i]]=s->value; car_sampled=1; }
+    }
+}
 static void next_aux23(uint64_t now){
     do {
         aux23=(aux23+1)%AUX_END;
@@ -83,9 +110,22 @@ static void format_number(char *buf,int n,int digits) {
     else snprintf(buf,32,"%s%d,%d",n<0?"-":"",abs(n)/10,abs(n)%10);
 }
 
+#ifdef VST_IN_PROCESS23
+// Short answer to a tap that changed nothing. It covers only the page bottom.
+static void draw_notice23(void) {
+    if(!notice23 || frame_now23>=notice_until23)return;
+    int w=measure(jText(notice23),0)+56;
+    if(w<260)w=260;
+    if(w>760)w=760;
+    box(400-w/2,340,w,44,0x111215);
+    bBorder(400-w/2,340,w,44,dpAccent());
+    vc(400,350,notice23,0,0xffffff);
+}
+#endif
 static int save_surface(void) {
-#ifdef VST_TELEMETRY
-    draw_audio_notice23(&panel_audio23);
+#ifdef VST_IN_PROCESS23
+    draw_notice23();
+    draw_audio_notice23(&panel_audio23,header_height23(),frame_now23);
 #endif
 #ifdef VST_IN_PROCESS23
     return 1; // The host submits the private RGB buffer after rechecking focus.
@@ -98,6 +138,7 @@ static int save_surface(void) {
 }
 
 static void render_footer(const struct live *s,int connected,uint64_t now) {
+    // Rodapé só de texto: não há ícones, então ele não diminui.
     const char *const status[]={"Ignição","Luzes","Marcha à ré","Modo noturno"};
     const int keys[]={IGNITION,LIGHTS,REVERSE,NIGHT};
     const char *const positive[]={"Ligada","Acesas","Engatada","Ligado"};
@@ -106,21 +147,35 @@ static void render_footer(const struct live *s,int connected,uint64_t now) {
         int id=keys[i],x=100+200*i;
         if(i)for(int y=413;y<467;y++)px(x-100,y,0x53555a);
         vc(x,409,status[i],0,0xb4b6bd);
-        const char *label=!connected||!available(s,id,now)?"--":s->field[id].value?positive[i]:negative[i];
+        int state;
+        const char *label=!connected||!reading23(s,id,now,&state)?"--":state?positive[i]:negative[i];
         vc(x,441,label,0,0xffffff);
     }
 }
 
 static int render(const struct live *s,int connected,uint64_t now,int selected) {
     (void)selected;
+    frame_now23=now;
     memset(pixels,0,sizeof pixels);
 #ifdef VST_TELEMETRY
     car_use_vmf(s,connected,now);
+#ifdef VST_IN_PROCESS23
+    if(connected)link_dials23(now);
+#endif
+#if defined(VST_ARM23_DISPLAY) && !defined(VST_IN_PROCESS23)
+    if(selected==TRIP_START23 || selected==TRIP_LONG23) {
+        render_trip23(s,connected,now,selected);
+        return save_surface();
+    }
+    aux23=selected==SPORT_OIL23;
+#endif
     if (selected==MENU23 || selected==MORE23) {
         if(!art)return 0;
         bpage=selected==MORE23?9:0;
+        int chosen=profile;
         profile=2; // Tile illustration only.
         dpMenu();
+        profile=chosen;
         dpStatusLine();
         return save_surface();
     }
@@ -129,8 +184,7 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
         return save_surface();
     }
     if (selected==VEHICLE23) {
-        render_vehicle23(s,connected,now);
-        render_footer(s,connected,now);
+        render_vehicle23(s,connected,now);   // desenha o próprio rodapé (ref 21)
         return save_surface();
     }
     if (selected==STATUS23) {
@@ -141,13 +195,30 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
         render_home23(s,connected,now);
         return save_surface();
     }
+    if(selected==SPORT23){                      // 13-desempenho/01-sport
+#ifdef VST_IN_PROCESS23
+        exlap_dials23(now);
+#endif
+        dpSportCompact=0; refpage23(3); return save_surface();
+    }
+#if defined(VST_ARM23_DISPLAY) && !defined(VST_IN_PROCESS23)
+    if(selected==SPORT_OIL23){                 // 13-desempenho/03-oleo-rotacao
+        int keep[3]; memcpy(keep,dialset,sizeof keep);
+        dialset[0]=1; dialset[1]=3; dialset[2]=4; dpSportCompact=1;
+        refpage23(3);
+        memcpy(dialset,keep,sizeof keep); dpSportCompact=0;
+        return save_surface();
+    }
+#endif
     const char *title=!connected?"Sem comunicação":car_sampled?"Monitor de desempenho":"Aguardando dados";
     connected=car_sampled;
     dpSportCompact=1;
     dpStatusLine();
     vc(400,53,title,1,0xffffff);
+    vnav23();                                  // setas < > da barra de topo b8
     grad(0,100,800,161,0x030305,0x151516);
     grad(0,261,800,132,0x1a1b1c,0x030304);
+    for(int i=0;i<3;i++)dpInstrumentArrows(i==0?155:i==1?400:645); // ^ v por mostrador
     for (int i=0;i<2;i++) {
         int cx=i?400:155,radius=i?125:98;
         dpPlate(cx,224,0,radius);
@@ -175,7 +246,7 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
         vc(645,237,"V",0,0xf7f7f7);
         vc(645,359,"Tensão",0,0xdddddd);
     }
-    box(0,398,800,1,0xd71926);
+    dpFooterAuto23();                          // barra inferior b8 (recolhe sem toque)
 #else
     const int ids[]={KMH100,RPM4,VOLTS100};
     const char *const labels[]={"Velocidade","Rotação","Bateria"};
@@ -193,18 +264,20 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
     } else strcpy(value,"--:--");
     vc(400,9,value,0,0xffffff);
     char ambient[42];
-    if(available(s,TEMP10,now)) format_number(value,s->field[TEMP10].value,1);
+    int ambient10;
+    if(connected && reading23(s,TEMP10,now,&ambient10)) format_number(value,ambient10,1);
     else strcpy(value,"--");
     snprintf(ambient,sizeof ambient,"%s °C",value);
     vt(780-measure(ambient,0),9,ambient,0,0xffffff);
-    for(int x=0;x<800;x++){px(x,41,0x424247);px(x,398,0xd71926);}
+    for(int x=0;x<800;x++)px(x,41,0x424247);
+    box(0,393,800,2,dpAccent());
     vc(400,53,"Monitor de desempenho",1,0xffffff);
     for(int i=0;i<3;i++) {
         int cx=138+262*i,cy=222,id=ids[i];
         pqImage21(pqBlack,254,cx,cy);
-        int valid=available(s,id,now);
+        int n;
+        int valid=connected && reading23(s,id,now,&n);
         if(valid){
-            int n=s->field[id].value;
             double t=fmax(0.,fmin(1.,(double)(n-min[i])/(max[i]-min[i])));
             pqHand21(cx,cy,(-135.+270.*t)*3.141592653589793/180.);
             if(i==0) format_number(value,(n+50)/100,0);
@@ -217,7 +290,10 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
         vc(cx,357,labels[i],0,0xffffff);
     }
 #endif
-    render_footer(s,connected,now);
+    // Barra de funções do Sport (ref p2): só ícones à direita, sem linha de status.
+    sprite(dpArtStatusCar,664,420,0x9a9ca2);
+    sprite(dpArtPhoto,706,420,0x9a9ca2);
+    sprite(dpArtSetup,748,420,0x9a9ca2);
     return save_surface();
 }
 

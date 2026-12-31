@@ -116,8 +116,10 @@ static void row22(int row,const char *label,int kind,const char *value,int n,int
    end=608;
    int u=620+78*n/100;
    grad(620,y+23,100,13,0x696969,0xa5a5a5);bBorder(620,y+23,100,13,0x555555);
+   if(n>=0){ // negative: no reading, no thumb
    grad(u,y+23,22,13,0xeeeeee,0xaaaaaa);bBorder(u,y+23,22,13,0x555555);
    box(u+10,y+24,1,11,0xd0001d);
+   }
 #else
    grad(659,y+23,100,13,0x6e6e6e,0xa6a6a6);
    bBorder(659,y+23,100,13,0x585858);box(660,y+36,98,1,0xc7c7c7);
@@ -312,9 +314,15 @@ static int page22(void){
      if(bpage==U_LANG?jLang==i:additional22[i])mediaIcon(OEM_TICK,700,rowY22(i)+10,39,39,0x151515);
    }break;
  case U_SYSTEM:
+#ifdef VST_IN_PROCESS23
+   // Na central: nada de emulador nem versão presumida (a unidade pode ser 5516).
+   title22("Informações do sistema");plain22(0,"Visteon Studio   UI23.1");
+   plain22(1,"Referência de interface   5532 LS");plain22(2,"Companion somente leitura");break;
+#else
    title22("Informações do sistema");plain22(0,"Visteon Studio   UI22 · ARM / QEMU");
    plain22(1,"Referência de interface   5532 LS");plain22(2,"Versão no veículo   5532 (informada)");
    plain22(3,"Bancada para testes");break;
+#endif
  case U_CREDIT:
    title22("Direitos autorais");vt(30,94,"Volkswagen AG",2,0xffffff);
    vt(30,160,"Recursos da cópia local 5532.",1,0xdddddd);

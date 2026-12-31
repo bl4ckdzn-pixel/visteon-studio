@@ -1,0 +1,50 @@
+{
+  "scope": "Isolated ARM menu and page lifecycle in QEMU. No PIN, physical hardware or OEM unlock.",
+  "public_source": "3b3e3d4362e1bc050787db4ed559ff75a8f7787f",
+  "test_doubles": [
+    "authorization status",
+    "power",
+    "vehicle events",
+    "Qt scheduling",
+    "page factory",
+    "GLES"
+  ],
+  "scene_clock": "QEMU icount shift 0, no wall-clock latency measurement",
+  "scenarios": [
+    "f9, timer, page lifecycle, OPS interruption and first tap",
+    "52, timer, page lifecycle, OPS interruption and first tap",
+    "0a, timer, page lifecycle, OPS interruption and first tap",
+    "direct, radio already clear, no keypad or parking overlay",
+    "primary, locked radio, OPS, local Radio and automatic return to UI23",
+    "authorized, primary UI23 and first tap without a second prompt"
+  ],
+  "primary_menu_tiles": 13,
+  "frames_under_test_grants": 325,
+  "source_notifications": [
+    "Radio",
+    "Media",
+    "System",
+    "Sound",
+    "Balance/Fader"
+  ],
+  "native_authentication_exercised": false,
+  "duplicate_prompt_in_authorized_scenario": false,
+  "protected_sources_compared_to": "public source reconstruction, not device storage",
+  "pass_markers": [
+    "PASS IGDT ARM",
+    "PASS UI23 ARM"
+  ],
+  "sha256": {
+    "owner.arm": "c05e15482d01aa74c32a5708e67db4926d4ebcd6c0142179c5b09be954505996",
+    "stack.arm": "4bb3846408fe7265f95f5a1ddfca820ea1a92aef4cadf529c1de18a331720cba",
+    "core/runner": "b919e610c25e17750b64a7aefe73091500f20daf3d4664f943dc2b785ce7c86c",
+    "arm-run.log": "9df4d7e16de754b973a14f22428547a68002fd8a2e82404988bf814c9ae9f148",
+    "core/arm-run.log": "f4ec78cd0b71f497540f979e8f04c9936584c122668430564d9bffbb0642702c",
+    "Native23/libui23.so": "a0e72a58596379014a56ebbca025beb03c8765927c1773a617ac015e85cbf42c",
+    "Native23/libui23page.so": "fdd1578aad0796e3c2363a19f4d03a21320f9f0e73bed7213c30b616c08e61f4",
+    "Native23/libui23host.a": "329ba71faad961b66826fd5ff5baa23ce896fc2c6df4fc261908122d8f7265a7",
+    "integrated.arm": "3f43548e73df67a56fc42297b8d9d7cf9806d521846014305a191c0958709bed",
+    "studio.arm": "275b46ab09cbcd3cb9a4486fb8488fc9098b44136b40d3ee29cfecaad7b9bfdf",
+    "UI23/integracao.json": "a16e9fa54f8a8b0ff38585f57a0fc5b242c0abb75f7a420067f6a3dde37dffc1"
+  }
+}

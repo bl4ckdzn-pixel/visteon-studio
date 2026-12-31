@@ -98,9 +98,9 @@ static void check_visible_input(uint64_t menu) {
     uint64_t vehicle=checksum;
     assert(vehicle!=menu);
     // The second tap was made before the vehicle page actually appeared.
-    touch_pair(42,652,now-6,now-3);
+    touch_pair(42,741,now-6,now-3);
     assert(checksum==vehicle);
-    touch_pair(42,652,now,now);
+    touch_pair(42,741,now,now);
     uint64_t start=checksum;
     assert(start!=vehicle);
     touch_pair(405,60,now,now);

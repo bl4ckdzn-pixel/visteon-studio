@@ -1,0 +1,70 @@
+{
+  "profile": "6RF035187C 5532 LS PQ 8K RVC=0",
+  "scope": "QEMU startup only",
+  "application": "3g popup reconstruction with shared UI23",
+  "graphics": "explicit QEMU GL shim",
+  "host_needed": [
+    "libui23page.so",
+    "libui23.so",
+    "libQtCore.so.4",
+    "libOSAL.so.1",
+    "libEGL.so.1",
+    "libGLESv2.so.2",
+    "libfreetype.so.6",
+    "libvmf_client.so",
+    "libts-1.0.so.0",
+    "libstdc++.so.6",
+    "libgcc_s.so.1",
+    "libm.so.6",
+    "libc.so.6",
+    "libpthread.so.0"
+  ],
+  "sha256": {
+    "opt/hmi": "426b1bf351b411c32403b2b217ad9c87f117c84944c6c2e7044ba5d44bab9913",
+    "usr/lib/libui23page.so": "fdd1578aad0796e3c2363a19f4d03a21320f9f0e73bed7213c30b616c08e61f4",
+    "usr/lib/libui23.so": "a3319fb4bc6f7616638143c7e90f7349a8862d1591ba99a69e088bee4149b198",
+    "usr/lib/libEGL.so.1": "234648bed6d8e000aaad410741c2e586b845e600447d88f49ab02bc6d99ea39c"
+  },
+  "spi_start": true,
+  "buffered": true,
+  "pace_arm": true,
+  "ops_reply": "OK OPS_CFG",
+  "sensors": [
+    4,
+    4,
+    0,
+    0
+  ],
+  "first": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a"
+  },
+  "settled": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a",
+    "matches_stock": true
+  },
+  "late": {
+    "nonblank": true,
+    "sha256": "2d0f8fab13dfb6714e239593887f757ead0f4355b0028b6d085058f21adddb1a",
+    "matches_stock": true
+  },
+  "ui23": {
+    "primary_before_vmf": true,
+    "vmf_attached": true,
+    "page_prepared": true,
+    "page_bound": null,
+    "input_ready": true,
+    "input_lost": false,
+    "probes_active": true,
+    "presented": false,
+    "target_routed": false,
+    "presented_with_input": false
+  },
+  "main": true,
+  "wake": true,
+  "errors": [
+    "(media:705): GStreamer-CRITICAL **: gst_element_class_add_pad_template: assertion `GST_IS_PAD_TEMPLATE (templ)' failed"
+  ],
+  "failure": "Runtime errors. Inspect arm.log and vip.log."
+}

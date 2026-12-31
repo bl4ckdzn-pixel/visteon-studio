@@ -10,6 +10,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include "live.h"
+#include "signals23.h"
 #include "panel.h"
 
 #include "vmf23.h"
@@ -155,6 +156,7 @@ static void snapshot(struct live *current,unsigned *summary,uint64_t now) {
     summary[4]=group_seen[63];summary[5]=group_seen[42];summary[6]=group_seen[31];
     summary[7]=group_seen[52];summary[8]=group_seen[198];summary[9]=group_seen[162];
     summary[10]=audio_meta[0];summary[11]=audio_meta[1];summary[12]=wheel_events;
+    summary[13]=group_seen[112];
     pthread_mutex_unlock(&lock);
     int standby=in_standby(current,now);
     for(int i=0;i<SIGNAL_COUNT;i++) {
@@ -162,12 +164,36 @@ static void snapshot(struct live *current,unsigned *summary,uint64_t now) {
     }
 }
 
+static void metric23(FILE *f,const char *key,int valid,int value) {
+    fprintf(f,",\"%s\":",key);
+    if(valid)fprintf(f,"%d",value);else fputs("null",f);
+}
+// Converted, unit-checked readings in the guest's private status file.
+// Never include the odometer, identifiers, or unconfirmed seat assignments.
+static void data_status23(FILE *f,const struct live *s,uint64_t now,int online) {
+    uint32_t bits=online?signal_bits23(s,now):0;
+    fprintf(f,",\"signalMask\":%u",bits);
+    metric23(f,"oilC",bits&16u,s->field[OIL_RAW].value-60);
+    metric23(f,"instant10",bits&32u,s->field[MFA1_RATE].value);
+    metric23(f,"instantUnit",bits&32u,s->field[MFA1_UNIT].value);
+    for(int i=0;i<=1;i++) {
+        const struct pq_trip23 t=pq_trip23(s,i,now);
+        unsigned valid=(bits>>(6+4*i))&15;
+        fprintf(f,",\"%s\":{\"valid\":%u",i?"longTerm":"sinceStart",valid);
+        metric23(f,"km",valid&1,t.km);
+        metric23(f,"minutes",valid&2,t.minutes);
+        metric23(f,"kmh",valid&4,t.kmh);
+        metric23(f,"kmPerLiter10",valid&8,t.km_l10);
+        fputc('}',f);
+    }
+}
+
 static void publish(const struct live *s,const unsigned *info,uint64_t now) {
     FILE *f=fopen("status.new","w");
     if(!f) return;
     fprintf(f,"{\"connected\":%u,\"messages\":%u,\"decoded\":%u,\"faults\":%u,"
-              "\"groups\":{\"63\":%u,\"42\":%u,\"31\":%u,\"52\":%u,\"198\":%u,\"162\":%u}",
-            info[0],info[1],info[2],info[3],info[4],info[5],info[6],info[7],info[8],info[9]);
+              "\"groups\":{\"63\":%u,\"42\":%u,\"31\":%u,\"52\":%u,\"198\":%u,\"162\":%u,\"112\":%u}",
+            info[0],info[1],info[2],info[3],info[4],info[5],info[6],info[7],info[8],info[9],info[13]);
     fprintf(f,",\"page\":\"%s\",\"audioMeta\":[[%u,%u],[%u,%u]]",panel_pages[view],
             info[10]>>16,info[10]&0xffff,info[11]>>16,info[11]&0xffff);
     fprintf(f,",\"wheelEvents\":%u",info[12]);
@@ -175,10 +201,10 @@ static void publish(const struct live *s,const unsigned *info,uint64_t now) {
         "accessory","ignition","lights","night","pq162_2","reverse","power","rl","rr","passenger",
         "driver","trunk","hood","ops1","ops2","ops3","ops4","ops5","ops6","ops7","ops8","wheel","mute","volumeRaw","mute1","mute2","mute3",
         "exRpm4","exTempRaw","exReverse","exDim","balanceRight","faderRear"};
-    // Publish the original allowlist only. No raw trip fields, odometer or
-    // tentative climate readings. The mask reports presence, never values.
+    // Keep the original allowlist. No raw trip fields or tentative climate values.
     _Static_assert(sizeof names/sizeof *names==BAL_REAR+1,"published field names");
-    fprintf(f,",\"bapClimateCandidates\":%u",climate_candidates23(s,now));
+    data_status23(f,s,now,info[0]);
+    fprintf(f,",\"bapClimateCandidates\":%u",info[0]?(signal_bits23(s,now)>>14)&2047u:0);
     for(int i=0;i<=BAL_REAR;i++) if(names[i]) {
         fprintf(f,",\"%s\":",names[i]);
         if(available(s,i,now)) fprintf(f,"%d",s->field[i].value); else fputs("null",f);
@@ -207,6 +233,7 @@ static void report23(const struct live *s,unsigned connected,uint64_t now,unsign
 #ifdef VST_ARM23_DISPLAY
     // Only the test launcher routes stderr to a serial log. No device handle.
     if(n>0&&(size_t)n<sizeof line) (void)write(STDERR_FILENO,line,(size_t)n);
+    fprintf(stderr,"VST-DATA23 %u END\n",connected?signal_bits23(s,now):0);
 #else
     if(console>=0&&n>0&&(size_t)n<sizeof line && write(console,line,n)<0){close(console);console=-1;}
 #endif
@@ -239,7 +266,9 @@ int main(int argc,char **argv) {
     // of tuning, the presentation client, and the stock display's foreground.
     int loaded=0;
 #endif
-    int previous[SIGNAL_COUNT+2]={-1};
+    // Give metadata separate slots, including the last signal in the enum.
+    enum { KEY_AUDIO=SIGNAL_COUNT+1, KEY_VIEW, KEY_SUSPENDED, KEY_LAYOUT, KEY_COUNT };
+    int previous[KEY_COUNT]={-1};
     uint64_t last_status=0;
 #ifdef VST_TELEMETRY
     unsigned revision=0;
@@ -247,13 +276,18 @@ int main(int argc,char **argv) {
     while(!done) {
         uint64_t now=now_ms();
         struct live s;
-        unsigned stats[13];
+        unsigned stats[14];
         snapshot(&s,stats,now);
 #ifdef VST_ARM23_DISPLAY
         if(!stats[0] || !available(&s,POWER_MODE,now) || in_standby(&s,now)) {
             // The receive thread revokes display leases on standby or disconnect.
             // Force a fresh private frame after every return to a running mode.
             previous[0]=-1;
+            if(!last_status || now-last_status>=500) {
+                publish(&s,stats,now);
+                fprintf(stderr,"VST-DATA23 0 END\n");
+                last_status=now;
+            }
             usleep(100000);
             continue;
         }
@@ -263,15 +297,22 @@ int main(int argc,char **argv) {
         }
 #endif
         int target=read_view();
-        int key[SIGNAL_COUNT+2]={stats[0]};
-        key[SIGNAL_COUNT+1]=target;
-        for(int i=0;i<EX_RPM4;i++) key[i+1]=available(&s,i,now)?s.field[i].value:-99999;
+        int key[KEY_COUNT]={stats[0]};
+        key[KEY_VIEW]=target;
+        key[KEY_SUSPENDED]=s.hmi_suspended;
+        key[KEY_LAYOUT]=s.parking_layout;
+        for(int i=0;i<EX_RPM4;i++) {
+            key[i+1]=-99999;
+            reading23(&s,i,now,&key[i+1]);
+        }
+        key[PQ_DIM23+1]=available(&s,PQ_DIM23,now)?s.field[PQ_DIM23].value:-99999;
 #ifdef VST_TELEMETRY
         key[EX_REVERSE+1]=available(&s,EX_REVERSE,now)?s.field[EX_REVERSE].value:-99999;
-        for(int i=OIL_RAW;i<=OIL_ERROR;i++)key[i+1]=available(&s,i,now)?s.field[i].value:-99999;
+        for(int i=MFA1_RATE;i<=OIL_ERROR;i++)key[i+1]=available(&s,i,now)?s.field[i].value:-99999;
+        key[BAP_TEMP_L100+1]=(int)climate_candidates23(&s,now);
         int backing=(available(&s,REVERSE,now)&&s.field[REVERSE].value) ||
                     (available(&s,EX_REVERSE,now)&&s.field[EX_REVERSE].value);
-        key[SIGNAL_COUNT]=update_audio23(&panel_audio23,&s,stats[0]&&!backing,now);
+        key[KEY_AUDIO]=update_audio23(&panel_audio23,&s,stats[0]&&!backing,now);
 #endif
         int changed=memcmp(key,previous,sizeof key);
         int rendered=!changed || render(&s,stats[0],now,target);

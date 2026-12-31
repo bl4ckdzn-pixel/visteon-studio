@@ -28,6 +28,12 @@ int ui23_igdt_post(uint64_t target,uint64_t sampled_ms,int32_t x,int32_t y,uint3
     if(atomic_load_explicit(&lost,memory_order_acquire))return 0;
     unsigned pos=atomic_load_explicit(&tail,memory_order_relaxed);
     unsigned next=next_slot(pos);
+    // A slow frame must not fill the queue with movement. Only the press and
+    // the lift decide a tap, so intermediate positions can be thinned out.
+    if(type==0) {
+        unsigned first=atomic_load_explicit(&head,memory_order_acquire);
+        if((pos+SLOTS-first)%SLOTS>=SLOTS/2)return 1;
+    }
     if(next==atomic_load_explicit(&head,memory_order_acquire)) {
         atomic_store_explicit(&lost,1,memory_order_release);
         return 0;
@@ -73,6 +79,10 @@ enum ui23_page_result ui23_igdt_pump(void) {
     }
     enum ui23_page_result r=ui23_native_tick(pos==end?NULL:&fifo[pos]);
     if(pos!=end && r!=UI23_PENDING)pos=next_slot(pos);
+    // Finish the gesture now instead of one sample per painted frame. Stop as
+    // soon as a tap opens another page: that page has to be shown first.
+    while(r==UI23_VISIBLE && pos!=end && ui23_native_contact(&fifo[pos]))
+        pos=next_slot(pos);
     atomic_store_explicit(&head,pos,memory_order_release);
     return r;
 }

@@ -1,6 +1,7 @@
 // Discover Pro 9.2, VW Arteon quick guide p. 62, figure QM8007.
 // Use the vehicle from the local Jetta artwork, preserving its aspect ratio.
 static int dpTyres;
+static int stateUnknown; // no door or bonnet reading, so nothing to conclude
 static int dpMessageCount(void){
  int n=0;
  for(int i=0;i<6;i++)n+=(alerts12>>i)&1;
@@ -86,8 +87,8 @@ static void dpState(void){
  }
  int n=dpMessageCount();
  bBorder(24,110,298,45,0xceced0);
- dpStatusIcon(47,132,n);
- if(!n)vt(75,114,"Nenhum registro.",1,0xffffff);
+ if(n||!stateUnknown)dpStatusIcon(47,132,n);
+ if(!n)vt(75,114,stateUnknown?"Sem dados.":"Nenhum registro.",1,stateUnknown?0xb4b6bd:0xffffff);
  else{
   const char *parts[]={"Motor","Câmbio","Pneus","Freios","Bateria","Óleo"};
   int first=0;while(first<5&&!(alerts12&(1u<<first)))first++;

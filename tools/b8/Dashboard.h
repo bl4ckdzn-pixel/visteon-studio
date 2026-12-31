@@ -386,6 +386,8 @@ static void bLaunch(const char*);
 #include "Jetta.h"
 static int inspection=0;
 static unsigned alerts12=1u<<5; // Demonstration only. Oil service initially highlighted.
+static int inspectKnown=63;
+static int inspectRead;
 static void transparentCar(int x,int y,int part){
  if(part<0||part>=6)return;
 #ifdef STUDIO_HD
@@ -393,14 +395,17 @@ static void transparentCar(int x,int y,int part){
  sprite(b8_sedan,x,y,-1);
 #else
  const unsigned char*body=art+b8_inspection.offset;
+ // Green only for a part that was approved. Read or unread parts are silver.
  const int warn=(alerts12>>part)&1;
- static const uint32_t finish[2][6]={
+ const int look=warn?1:(inspectRead>>part&1)||!(inspectKnown>>part&1)?2:0;
+ static const uint32_t finish[3][6]={
    {0x051310,0x076335,0x20b95a,0x61da8d,0xb3f4cc,0xf1fff8},
-   {0x1a0f04,0x935502,0xeba609,0xffd031,0xffeb9d,0xfffbe4}};
+   {0x1a0f04,0x935502,0xeba609,0xffd031,0xffeb9d,0xfffbe4},
+   {0x101214,0x4a4f55,0x8b9198,0xb9bec4,0xe0e3e6,0xffffff}};
  unsigned tone[16];
  for(int i=0;i<16;i++){
     const unsigned k=i<15?i/3:4;
-    tone[i]=fade(finish[warn][k],finish[warn][k+1],(i-3*k)*85);
+    tone[i]=fade(finish[look][k],finish[look][k+1],(i-3*k)*85);
  }
  for(int w=0;w<223;w++){
    for(int u=0;u<468;u++,body+=4){
@@ -487,6 +492,9 @@ static void tirePanel(int warn){
     0,(warn&&havePSI)?0xffcf0a:0xc4c6ca);
 }
 #endif
+// Bit per component with a confirmed reading. The preview simulates all.
+// Bits that only have a measured value. White: neither approved nor failed.
+static const char *inspectText;
 static void jControls(void){
  bBase();
  const char *entries[]={"Climatronic","Inicialização","Idioma","Adicionar página","Páginas","Cores da tela","Manutenção","Veículo","Som"};
@@ -507,14 +515,16 @@ static void jControls(void){
      vt(32,y+6,components[i],1,0xffffff);
      if(i==inspection)box(12,y,4,45,accents[bstyle]);
      for(int dy=-6;dy<=6;dy++)for(int dx=-6;dx<=6;dx++)if(dx*dx+dy*dy<=36)
-       px(235+dx,y+22+dy,alerts12&(1u<<i)?0xffcf0a:(i==2?0x9399a1:0x16ec73));
+       px(235+dx,y+22+dy,!(inspectKnown&(1<<i))?0x9399a1:alerts12&(1u<<i)?0xffcf0a:inspectRead&(1<<i)?0xffffff:(i==2?0x9399a1:0x16ec73));
    }
    if(inspection!=2){
      int warn=(alerts12>>inspection)&1;
      grad(267,346,525,46,0x161920,0x040608);
      if(inspection==0)vt(279,350,"EA888 Gen 3",1,0xe1e2e6);
      if(inspection==1)vt(279,350,"DSG 6 DQ250",1,0xe1e2e6);
-     vc(inspection<=1?667:530,350,warn?(inspection==5?((unitMask&4)?"Atenção   528 mi":"Atenção   850 km"):"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
+     if(!(inspectKnown&(1<<inspection)))vc(inspection<=1?667:530,350,"Sem dados",1,0x9399a1);
+     else if(inspectText)vc(inspection<=1?667:530,350,inspectText,1,warn?0xffcf0a:inspectRead&(1<<inspection)?0xffffff:0x16ec73);
+     else vc(inspection<=1?667:530,350,warn?(inspection==5?((unitMask&4)?"Atenção   528 mi":"Atenção   850 km"):"Atenção"):"OK",1,warn?0xffcf0a:0x16ec73);
    }
  }
  bFooter();

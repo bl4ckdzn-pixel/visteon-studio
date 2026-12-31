@@ -31,7 +31,7 @@ static void render_status23(const struct live *s, int connected, uint64_t now) {
 
     box(0, 0, 800, 480, 0);
     dpStatusLine();
-    vc(400, 52, "Estado do veículo", 1, 0xffffff);
+    vc(400, 52, "Diagnóstico do veículo", 1, 0xffffff);
     grad(0, 98, 800, 133, 0x070709, 0x202024);
     grad(0, 231, 800, 133, 0x202024, 0x050507);
     box(0, 97, 800, 1, 0x48484a);
@@ -41,8 +41,8 @@ static void render_status23(const struct live *s, int connected, uint64_t now) {
         const char *text = "--";
         unsigned color = dim;
         char code[16];
-        if (enabled && available(s, id, now)) {
-            int n = s->field[id].value;
+        int n;
+        if (enabled && reading23(s,id,now,&n)) {
             if (id == WHEEL || id == VOLUME_RAW) {
                 if (id == WHEEL) snprintf(code, sizeof code, "0x%02X", (unsigned)n);
                 else snprintf(code, sizeof code, "%d", n);
@@ -53,12 +53,12 @@ static void render_status23(const struct live *s, int connected, uint64_t now) {
         }
         vt(x + 22, y + 4, rows[i].name, 0, 0xc8cacf);
         vt(x + 378 - measure(text, 0), y + 4, text, 0, color);
-        if (i % per_column != per_column - 1) box(x + 22, y + 36, 356, 1, 0x38383b);
+        if (i % per_column != per_column - 1) box(x + 22, y + 36, 356, 1, 0x454548);
     }
 
     // Keep the two four-byte groups in wire order. There is no calibrated
     // distance or obstacle threshold for these codes on the Jetta.
-    box(0, 364, 800, 2, 0xd71926);
+    box(0, 364, 800, 2, dpAccent());
     vc(400, 374, "ParkPilot · códigos brutos", 0, 0xe7e7e9);
     box(399, 411, 1, 51, 0x545457);
     for (int group = 0; group < 2; group++) {

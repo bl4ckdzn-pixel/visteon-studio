@@ -65,6 +65,12 @@ extern "C" ui23_page_result ui23_native_tick(const ui23_page_contact* event) {
     return target?UI23_VISIBLE:UI23_HIDDEN;
 }
 
+// Every sample here is drained alone, so nothing is left to finish.
+extern "C" int ui23_native_contact(const ui23_page_contact*) {
+    assert(!"unexpected second sample");
+    return 0;
+}
+
 static void route(uint32_t node,const IgdtTouchEvent& ev,void*) {
     hit=node;
     ++callbacks;
@@ -145,7 +151,8 @@ int main() {
     sample(IGDT_TOUCH_PRESS,300,220,page);
     sample(IGDT_TOUCH_RELEASE,300,220,page);
     assert(!queue.captured);
-    const IgdtTouchEvent ev={300,220,IGDT_TOUCH_MOVE};
+    // Movement is thinned out. Only real presses can fill the queue.
+    const IgdtTouchEvent ev={300,220,IGDT_TOUCH_PRESS};
     for(unsigned i=0;i<=IGDT_TOUCH_QUEUE_LEN;i++)
         assert(ui23_igdt_route(page,page,target,sampled,ev));
     assert(!retired && ui23_igdt_pump()==UI23_HIDDEN && retired==1);

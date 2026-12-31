@@ -74,18 +74,47 @@ static void dpSubTap(int x,int y){
   bShow(bpage);return;
  }
 }
-static void dpTV(void){
- dpBase();
- vc(400,153,"TV",2,0xffffff);vc(400,222,"Sintonizador indisponível.",1,0xbdbdbd);
- box(0,393,800,1,mediaColor());
- const char *names[]={"Fonte","Memórias","Emissoras","Manual","Dados"};
- B8Sprite icons[]={dpArtNote,ui_save,dpArtList,dpArtManual,ui_info};
- for(int i=0;i<5;i++){
-  int x=62+122*i,c=i?0x686868:0xf4f4f4;
-  vc(x,402,names[i],0,c);if(i==1||i==4)smallIcon(icons[i],x,452,34,0,c);
-  else sprite(icons[i],x-29,433,c);
-  box(x+61,403,1,64,0x4a4a4a);
+// Apps: the page around fills in what each one can do now. on: worth a tap.
+static struct { const char *line[2],*action; int on; } dpApps[3];
+static int dpDisc(int x,int y,int r){return x*x+y*y<=r*r;}
+static int dpRing(int x,int y,int r,int w){return dpDisc(x,y,r) && !dpDisc(x,y,r-w);}
+// One sample, 8 units per pixel, origin at the centre of the symbol.
+static int dpAppInk(int app,int x,int y){
+ if(app==0){
+  if(!dpDisc(x,y,272))return 0;
+  for(int i=0;i<3;i++)
+   if(dpRing(x+24,y-304,428-i*84,34-i*4) && y<304 && abs(x)<200-i*36)return 0;
+  return 1;
  }
+ if(app==1)
+  return (dpRing(x,y*6/5,280,34) && !dpDisc(x+112,y-236,72) && !dpDisc(x-112,y-236,72)) ||
+         dpDisc(x+112,y-236,56) || dpDisc(x-112,y-236,56) ||
+         dpDisc(x+88,y+48,32) || dpDisc(x-88,y+48,32) || (y>50 && dpRing(x,y-16,136,26));
+ int sx=abs(x-40),sy=abs(y+48),px0=abs(x+168),py0=abs(y-48);
+ if(px0<=132 && py0<=212)return px0<=104 && py0<=184?0:px0>76 || py0>156;
+ return (sx<=240 && sy<=176 && (sx>212 || sy>148)) || (abs(x-64)<=100 && abs(y-196)<=14);
+}
+static void dpAppIcon(int app,int cx,int cy,unsigned color){
+ for(int y=-36;y<36;y++)for(int x=-36;x<36;x++){
+  int n=0;
+  for(int j=1;j<8;j+=2)for(int i=1;i<8;i+=2)n+=dpAppInk(app,8*x+i,8*y+j);
+  if(n)alpha_px(cx+x,cy+y,color,n*255/16);
+ }
+}
+static void dpTV(void){
+ static const char *const names[]={"Spotify","Waze","Espelhar iPhone"};
+ dpBase();
+ vc(400,51,"Aplicativos",2,0xffffff);
+ for(int i=0;i<3;i++){
+  int x=26+254*i,on=dpApps[i].on;
+  grad(x,112,240,258,0x1d232b,0x070a0e);box(x,112,240,2,on?mediaColor():0x5a5d63);
+  dpAppIcon(i,x+120,164,on?mediaColor():0x6c7076);
+  vc(x+120,208,names[i],1,on?0xffffff:0x9399a1);
+  for(int k=0;k<2;k++)if(dpApps[i].line[k])vc(x+120,250+28*k,dpApps[i].line[k],0,on?0xbdbdbd:0x9399a1);
+  if(dpApps[i].action)vc(x+120,328,dpApps[i].action,1,on?mediaColor():0x9399a1);
+ }
+ box(0,393,800,1,mediaColor());
+ vc(62,402,"Fonte",0,0xf4f4f4);sprite(dpArtNote,33,433,0xf4f4f4);box(123,403,1,64,0x4a4a4a);
  setupIcon22();
 }
 static void dpMap(void){
@@ -210,7 +239,7 @@ static void dpColors(void){
  }
  if(!choosingTone){
   vt(32,299,"Brilho",0,0xf0f0f0);
-  box(160,313,495,7,0x525252);box(160,313,55*brightness,7,accents[bstyle]);
+  box(160,313,495,7,0x525252);box(160,313,55*brightness,7,dpAccent());
   grad(149+55*brightness,301,22,30,0xffffff,0x777777);
   char level[12];snprintf(level,sizeof level,"%d%%",10*(brightness+1));vc(725,301,level,0,0xffffff);
   dpGray(26,394,748);vc(400,406,"Tema do menu",1,0x151515);
@@ -239,6 +268,7 @@ static void dpReadings(void){
 }
 // Passat MY19, fig. 127. Keep up to 30 five-second samples from this trip.
 static int dpTip;
+static const char *dpEcoMean;   // média lida do carro; sem ela a página é o simulador
 static void dpThinkBlue(void){
  static int samples[30],count;
  static double recorded=-1;
@@ -249,14 +279,17 @@ static void dpThinkBlue(void){
   if(count==30){memmove(samples,samples+1,29*sizeof(int));count--;}
   samples[count++]=score;recorded=trip.seconds;
  }
+ if(dpEcoMean)count=score=0;
  dpBase();dpVehicleTitle("Think Blue. Trainer.");
  sprite(score>=60?dpArtSideDial:dpArtIdleDial,29,108,-1);
  sprite(score>=60?dpArtSideDial:dpArtIdleDial,523,108,-1);
  char value[40];
  snprintf(value,sizeof value,"%d",score);
  int left=153-(measure(value,3)+measure("/100",0)+6)/2;
- vt(left,199,value,3,0xffffff);vt(left+measure(value,3)+6,224,"/100",0,0xffffff);
- if(trip.litres>.0001)bNum(value,sizeof value,displayDistance(trip.km/trip.litres),1);
+ if(dpEcoMean){vc(153,199,"--",3,0xffffff);vc(153,263,"Sem dados",0,0xdadada);}
+ else{vt(left,199,value,3,0xffffff);vt(left+measure(value,3)+6,224,"/100",0,0xffffff);}
+ if(dpEcoMean)snprintf(value,sizeof value,"%s",dpEcoMean);
+ else if(trip.litres>.0001)bNum(value,sizeof value,displayDistance(trip.km/trip.litres),1);
  else strcpy(value,"--");
  vc(647,199,value,3,0xffffff);
  vc(647,263,unitMask&4?"Ø mi/l":"Ø km/l",0,0xdadada);
@@ -280,7 +313,7 @@ static void dpThinkBlue(void){
   px(400+x,232+y,c);
  }
  ready=1;dpDot(400,232,46,0x00a8e2);dpDot(400,232,43,0x262626);
- sprite(speed>110?dpArtRevs:load>70?dpArtEconomy:dpArtCoast,364,196,0xffffff);
+ if(!dpEcoMean)sprite(speed>110?dpArtRevs:load>70?dpArtEconomy:dpArtCoast,364,196,0xffffff);
  bBorder(545,338,205,45,0x959595);sprite(dpArtEcoText,582,341,-1);
  if(dpTip){
   box(120,173,560,122,0x101010);bBorder(120,173,560,122,0x858585);
@@ -288,32 +321,43 @@ static void dpThinkBlue(void){
   vc(400,241,"Mantenha uma velocidade constante.",0,0xffffff);
  }
 }
+// Volante e bússola não têm leitura nesta central. Óleo, água e velocidade só
+// aparecem com um valor confirmado. No simulador valem os números de exemplo.
+static int dpOffroadRead(int k,double *v){
+#ifdef VST_TELEMETRY
+ static const int kind[]={-1,-1,CAR_OIL,CAR_COOLANT,CAR_SPEED};
+ if(kind[k]<0||!car_read_dial(kind[k],v)||!isfinite(*v))return 0;
+ if(k==4)*v=displayDistance(*v);
+#endif
+ return 1;
+}
 static void dpOffroad(void){
  dpBase();vc(400,53,"Indicação off-road",1,0xffffff);
  double vals[]={0,heading16,86+load*.23*response_factor(),88+load*.08,displayDistance(speed)};
  for(int i=0;i<3;i++){
   int cx=171+229*i,k=offroad[i],x=cx-103,y=141;
+  int ok=dpOffroadRead(k,&vals[k]);
   dpInstrumentArrows(cx);
   if(k==0){
    sprite(dpArtSteeringRing,x,y,-1);sprite(dpArtSteeringWheel,x,y,-1);
-   sprite(dpArtSteeringInner,x,y,-1);sprite(dpArtPointers,x,y,dpAccent());
+   sprite(dpArtSteeringInner,x,y,-1);if(ok)sprite(dpArtPointers,x,y,dpAccent());
   }else if(k==1){
    sprite(dpArtCompassFrame,x,y,-1);sprite(dpArtCompassFace,x,y,-1);
    const char *directions[]={"N","L","S","O"};
-   for(int j=0;j<36;j++){
+   for(int j=0;j<36&&ok;j++){
     double a=(j*10-heading16)*.01745329252,sn=sin(a),cs=cos(a);
     if(j%9==0)vc(cx+(int)round(sn*70),231-(int)round(cs*70),directions[j/9],0,0xffffff);
     else for(int r=60;r<=(j%3?68:76);r++)dpDot(cx+(int)round(sn*r),244-(int)round(cs*r),1,0xcdcdcf);
    }
-   sprite(dpArtNorth,x,y,dpAccent());
+   if(ok)sprite(dpArtNorth,x,y,dpAccent());
   }else{
    sprite(k==4?dpArtMeter:dpArtThermometer,x,y,-1);
-   dpNeedle(cx,244,k==4?(speed/280.-.5)*4.4:(vals[k]-90)*.035,0,97);
+   if(ok)dpNeedle(cx,244,k==4?(vals[4]/280.-.5)*4.4:(vals[k]-90)*.035,0,97);
    if(k==4)vc(cx,292,speedUnit(),0,0xffffff);
    else sprite(k==2?dpArtOilTemp:dpArtCoolant,cx-27,281,0xffffff);
   }
-  char a[32];bNum(a,sizeof a,vals[k],0);
-  if(k!=4)strcat(a,"°");
+  char a[32]="--";
+  if(ok){bNum(a,sizeof a,vals[k],0);if(k!=4)strcat(a,"°");}
   vc(cx,226,a,1,0xffffff);
  }
  dpFooter();
@@ -376,8 +420,8 @@ static int dpDetail(void){
   dpGray(26,409,748);vc(400,421,"Restaurar padrão",1,0x151515);break;
  case U_HELP:
   dpTitle(systems16[guide]);smallIcon(ui_phoneUSB,159,205,100,0,-1);
-  vt(263,135,"Conecte o dispositivo à entrada USB.",1,0xffffff);
-  vt(263,196,"Verifique a compatibilidade do telefone.",0,0xcccccc);
+  vt(263,135,dpHelpText?dpHelpText:"Conecte o dispositivo à entrada USB.",1,0xffffff);
+  vt(263,196,dpHelpNote?dpHelpNote:"Verifique a compatibilidade do telefone.",0,0xcccccc);
   plain22(5,"Informações do App-Connect");break;
  case U_READINGS:dpReadings();break;
  case U_ABOUT:dpTitle("Informações do sistema");plain22(0,"Visteon Studio MIB2");plain22(1,"Discover Pro    UI23.1");break;

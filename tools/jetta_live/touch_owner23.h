@@ -44,7 +44,7 @@ static inline int ui23_touch_filter(struct ui23_touch_owner *t,uint64_t serial,
     // During a contact it indicates reordering, so cancel and await a real UP.
     if(sampled_ms<t->visible_ms && !pressed)return 0;
     int valid_time=sampled_ms>=t->visible_ms && sampled_ms>=t->last_ms && sampled_ms<=now_ms &&
-                   now_ms-sampled_ms<=500;
+                   now_ms-sampled_ms<=1500;
     if(valid_time)t->last_ms=sampled_ms;
     int lifted=valid_time && phase==UI23_UP;
     if(!serial || t->state==UI23_WAIT_UP) {

@@ -1,7 +1,9 @@
 // Source integration for the reconstructed IGDT renderer, never an overlay
 // process. The OEM owner serializes scene and display transitions with us.
 #include "ui23_scene.h"
+#include "command23.h"
 #include "display/igdt/igdt_scene.h"
+#include "display/igdt/igdt_gl.h"
 
 extern "C" {
 unsigned glGetError();
@@ -20,13 +22,20 @@ struct SceneState {
     IgdtRuntime* rt;
     unsigned texture, candidate;
     uint64_t active, deadline, target, contactTarget, clearAt;
+    uint32_t clearInput;
     bool submitted, hostHeld, ours, original, revoked, swapped, warming;
 };
 SceneState s;
-// One writer under the display lock. The touch thread only reads this
-// generation, never GL, the current page or a 64-bit target on ARM32.
+bool coverVehicle;
+uint64_t coveredSince;
+const uint64_t kFirstFrameMs = 20000;
+// Qt stamps also change on page transitions. Keep the hardware session
+// independent, so publishing a new target doesn't invalidate its own grant.
 uint32_t inputGeneration;
-uint32_t inputParts;
+const uint32_t kInputParts = UI23_DEVICE | UI23_ROUTE | UI23_READER;
+const uint32_t kSessionStep = kInputParts + 1;
+uint32_t inputState;
+uint32_t pendingWidgets;
 bool discardUntilLift;
 
 void SetTarget(uint64_t target) {
@@ -120,17 +129,38 @@ void Ui23InputChanged() {
     __atomic_add_fetch(&inputGeneration, 1u, __ATOMIC_RELEASE);
 }
 
-bool Ui23InputReady() {
-    return __atomic_load_n(&inputParts, __ATOMIC_ACQUIRE) ==
-           (UI23_DEVICE | UI23_ROUTE | UI23_READER);
+uint32_t Ui23InputSession() {
+    const uint32_t state = __atomic_load_n(&inputState, __ATOMIC_ACQUIRE);
+    return (state & kInputParts) == kInputParts ? state : 0;
+}
+
+bool Ui23InputReady() { return Ui23InputSession() != 0; }
+
+bool Ui23WidgetsIdle() {
+    return __atomic_load_n(&pendingWidgets, __ATOMIC_ACQUIRE)==0;
+}
+void Ui23WidgetQueued() {
+    __atomic_add_fetch(&pendingWidgets, 1u, __ATOMIC_RELEASE);
+}
+Ui23WidgetDelivery::~Ui23WidgetDelivery() {
+    __atomic_sub_fetch(&pendingWidgets, 1u, __ATOMIC_RELEASE);
 }
 
 void Ui23InputStatus(Ui23InputPart part, bool ready) {
+    if (part != UI23_DEVICE && part != UI23_ROUTE && part != UI23_READER) return;
     const uint32_t bit = part;
-    const uint32_t previous = ready
-        ? __atomic_fetch_or(&inputParts, bit, __ATOMIC_ACQ_REL)
-        : __atomic_fetch_and(&inputParts, ~bit, __ATOMIC_ACQ_REL);
-    if (bool(previous & bit) != ready) Ui23InputChanged();
+    // Publish loss and generation together on ARM32, without taking IGDT's
+    // mutex on the reader thread. Repeated healthy reports are idempotent.
+    uint32_t previous = __atomic_load_n(&inputState, __ATOMIC_ACQUIRE);
+    while (bool(previous & bit) != ready) {
+        if ((previous & ~kInputParts) == ~kInputParts) return; // exhausted
+        const uint32_t next = ready ? previous | bit : (previous & ~bit) + kSessionStep;
+        if (__atomic_compare_exchange_n(&inputState, &previous, next, false,
+                                        __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+            Ui23InputChanged();
+            return;
+        }
+    }
 }
 
 Ui23InputStamp Ui23StampInput() {
@@ -170,6 +200,8 @@ bool Ui23ScenePrepared() {
     return s.warming || s.rt;
 }
 
+uint64_t Ui23RoutedTarget() { return s.target; }
+
 void Ui23SceneClose() {
     if (!s.rt && !s.warming) return;
     ui23_native_stop();
@@ -178,9 +210,33 @@ void Ui23SceneClose() {
     Ui23InputChanged();
 }
 
+void Ui23CoverVehiclePage() { coverVehicle = true; }
+
+// A popup, a call or parking is on top, or a frame is late. Keep the last
+// UI23 image below it. The old page would flash and take time to draw.
+static bool CoverVehiclePage() {
+    if (!coverVehicle) return false;
+    if (s.texture && !ui23_projecting() && Ui23DrawPageTexture(s.texture)) return true;
+    const Ui23Owner& owner = Ui23OriginalOwner();
+    const uint64_t now = owner.milliseconds(owner.ctx);
+    if (!coveredSince) coveredSince = now;
+    // Without a first frame there may be no working input either. Give the
+    // original page back rather than leave the screen black for good.
+    if (!s.texture && now - coveredSince >= kFirstFrameMs) return false;
+    IgdtDrawState& state = IgdtCurrentState();
+    const IgdtDrawState saved = state;
+    state.x = state.y = 0;
+    IgdtDrawRect(800, 480, 0xff000000);
+    IgdtCurrentState() = saved;
+    return true;
+}
+
 bool Ui23DrawAssignedPage() {
-    if (!s.candidate || !Uncovered() || s.revoked) return false;
-    s.submitted = Ui23DrawPageTexture(s.candidate);
+    if (!s.candidate || !Uncovered() || s.revoked) return CoverVehiclePage();
+    coveredSince = 0;
+    // CarPlay plays on the plane below. The cleared frame lets it through.
+    // Anything the original draws later (reversing, popups) stays on top.
+    s.submitted = ui23_projecting() ? true : Ui23DrawPageTexture(s.candidate);
     return s.submitted;
 }
 
@@ -193,7 +249,21 @@ void Ui23SceneInvalidate() {
 }
 
 bool Ui23RecentVehicle(uint64_t now) {
-    return s.clearAt && now >= s.clearAt && now - s.clearAt < 100;
+    return s.clearAt && s.clearInput && s.clearInput == Ui23InputSession() &&
+           now >= s.clearAt &&
+           now - s.clearAt < (coverVehicle ? kUi23PrimaryPatienceMs : 100);
+}
+
+bool Ui23PrimeVehicle(uint64_t now) {
+    // Only the display owner calls this with the IGDT lock held and no
+    // current offer. Discard an invalidated epoch before reading any data.
+    // The render thread still has to drain again and validate at swap.
+    if (!now || (!s.warming && !s.rt) || s.ours || s.original || s.target) return false;
+    if (s.revoked && s.active) ui23_native_pause();
+    if (s.active) return false;
+    s.clearInput = Ui23InputSession();
+    s.clearAt = s.clearInput && ui23_native_prime() ? now : 0;
+    return Ui23RecentVehicle(now);
 }
 
 bool Ui23SceneFrame(bool originalContact) {
@@ -203,14 +273,20 @@ bool Ui23SceneFrame(bool originalContact) {
         s.revoked = false;
     }
     s.hostHeld = s.original || originalContact;
+    // A drain that straddles reader loss cannot qualify a recovered path.
+    s.clearInput = Ui23InputSession();
     const ui23_page_result result = ui23_igdt_pump();
     s.clearAt = !s.hostHeld && (result == UI23_HIDDEN || result == UI23_VISIBLE) &&
                 ui23_vehicle_status() == UI23_CLEAR ? s.owner.milliseconds(s.owner.ctx) : 0;
     SetTarget(ui23_native_target());
     // During a bounded batch the existing front buffer can stay only if
     // the same page is still authorized, with an unexpired deadline.
-    if ((result == UI23_VISIBLE || result == UI23_PENDING) && Valid(s.active, s.deadline))
+    if ((result == UI23_VISIBLE || result == UI23_PENDING) && Valid(s.active, s.deadline)) {
+        // An old front buffer kept while draining VMF is not a new launch.
+        if (result == UI23_VISIBLE && s.target && s.owner.presented)
+            s.owner.presented(s.owner.ctx, s.active);
         return true;
+    }
     if (s.active) ui23_native_pause();
     return false;
 }
@@ -236,11 +312,16 @@ bool Ui23DiscardQueuedInput(const IgdtTouchEvent& ev, const Ui23InputStamp& stam
 bool Ui23SceneInput(const IgdtTouchEvent& ev, uint64_t sampledMs) {
     if (!s.rt) return false;
     const bool up = (ev.type & 0x3fffffffu) == IGDT_TOUCH_RELEASE;
+    // A queued press can be the first observer of revoked focus. Keep its
+    // original routing decision across Invalidate(), which clears s.target.
+    const bool routed = s.target != 0;
     const bool visible = Valid(s.active, s.deadline);
     if (s.active && !visible) Ui23SceneInvalidate();
     if (ev.type == IGDT_TOUCH_PRESS && !s.ours && !s.original) {
-        s.ours = visible;
-        s.original = !visible;
+        // Retain a cancelled press only through its lift. No coordinates
+        // may leak to the native page or a later UI23 grant.
+        s.ours = visible || routed;
+        s.original = !s.ours;
         s.contactTarget = visible ? s.target : 0;
     }
     const bool consumed = s.ours;

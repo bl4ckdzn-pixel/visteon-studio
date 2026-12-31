@@ -22,6 +22,9 @@ static int dpClockSeconds(void){
  return (uiTime+(int)last+dpClockOffset+86400)%86400;
 #endif
 }
+#if defined(VST_TELEMETRY) && defined(VST_IN_PROCESS23)
+static void status_icons23(int right);
+#endif
 static void dpStatusLine(void){
  grad(0,0,800,41,0x101113,0x020204);box(0,41,800,1,0x404042);
  int sec=dpClockSeconds();
@@ -44,6 +47,9 @@ static void dpStatusLine(void){
   if(decimal&&jLang!=1)*decimal=',';
  }
  vt(780-measure(temp,0),8,temp,0,0xffffff);
+#ifdef VST_IN_PROCESS23
+ status_icons23(780-measure(temp,0));
+#endif
 #else
  vt(52,8,modes[profile],0,0xe7e7e9);
  vt(697,8,"21,0 °C",0,0xffffff);
@@ -89,9 +95,9 @@ static B8Sprite dpProfileIcon(void){
 }
 static void dpMenu(void){
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
-  "TV","Imagens","Ajustes","Modo de condução","Som",0,0,0};
+  "Aplicativos","Imagens","Ajustes","Modo de condução","Som","Climatização",0,0};
  const B8Sprite icon[]={dpArtRadio,dpArtMedia,dpArtOnline,dpArtConnect,dpArtPhone,dpArtCar,dpArtNav,dpArtTraffic,
-  dpArtTV,dpArtPhoto,dpArtSetup,{0},dpArtSound,{0},{0},{0}};
+  dpArtTV,dpArtPhoto,dpArtSetup,{0},dpArtSound,dpArtClimate,{0},{0}};
  box(0,0,800,480,0);
  for(int i=0;i<8;i++){
   int n=i+(bpage==9?8:0),x=55+180*(i%4),y=51+194*(i/4),cx=x+75;

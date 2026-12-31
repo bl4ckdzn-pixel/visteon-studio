@@ -5,7 +5,7 @@
 
 // Source integration only. One ordinary listener on the application's
 // VMF thread, one consumer on the IGDT thread. No VMF writes or page grants.
-static const uint8_t ui23_host_groups[]={12,16,42,63,110,111,112,116,162,198};
+static const uint8_t ui23_host_groups[]={12,16,31,32,42,63,110,111,112,116,162,198};
 #ifdef __cplusplus
 extern "C" {
 #endif

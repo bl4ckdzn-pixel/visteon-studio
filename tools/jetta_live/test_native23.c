@@ -11,6 +11,7 @@ static struct {
     uint64_t now,epoch,candidate,visible,checksum,previous;
     unsigned committed,retired,navigated,uploads;
     int unlocked,front,input,held,interrupt,reject,fail_rx,online,lose_after_offer;
+    int offer_on_disconnect;
 } app;
 static uint8_t queue[64][40];
 static uint8_t screens[UI23_LAYER_COUNT];
@@ -49,6 +50,7 @@ int nw_vmf_timed_receive(int h,void *buf,int size,int ms) {
 int nw_vmf_disconnect(int h) {
     assert(app.online && h==5);
     app.online=0;
+    if(app.offer_on_disconnect)app.epoch++;
     return 0;
 }
 static uint64_t clock_ms(void *ctx) {assert(ctx==&app);return app.now;}
@@ -163,6 +165,12 @@ int native23_cases(void) {
     assert(!ui23_native_prepare(&app,clock_ms));
     TICK(UI23_HIDDEN);
     assert(app.online);
+    app.fail_rx=1;
+    TICK(UI23_OFFLINE); // No display callbacks during preparation.
+    assert(!app.online && !app.retired && !ui23_native_target());
+    app.fail_rx=0;
+    app.now+=110;
+    TICK(UI23_HIDDEN);
     ui23_native_stop();
     assert(!app.online);
     TICK(UI23_OFFLINE);
@@ -211,6 +219,24 @@ int native23_cases(void) {
     assert(app.previous==app.epoch && ui23_vehicle_status()==UI23_PARKING);
     TICK(UI23_HIDDEN);
     assert(!app.uploads && !ui23_native_target());
+    // Focus is offered while the queue is still draining. A lost link
+    // before the first frame must invalidate that serial too.
+    unsigned before_loss=app.retired;
+    app.epoch++;
+    for(int i=0;i<32;i++)EVENT(12,1,3);
+    TICK(UI23_PENDING);
+    app.fail_rx=1;
+    TICK(UI23_OFFLINE);
+    assert(!app.online && !ui23_native_target());
+    app.fail_rx=0;
+    app.now+=110;
+    vehicle();
+    TICK(UI23_HIDDEN);
+    assert(app.online && ui23_vehicle_status()==UI23_CLEAR);
+    assert(send_touch(0,UI23_DOWN,650,100)==UI23_HIDDEN);
+    assert(send_touch(0,UI23_UP,650,100)==UI23_HIDDEN);
+    assert(!app.uploads && !app.committed && !app.visible && !ui23_native_target());
+    assert(app.previous==app.epoch && app.retired==before_loss+1 && !app.navigated);
     resume();
     // The display stack can change before VMF reports parking. Recheck
     // after the texture upload even when the host grant is unchanged.
@@ -252,8 +278,8 @@ int native23_cases(void) {
     interrupted_lift(0,0,1);
     uint64_t menu=app.checksum,tag=ui23_native_target();
     assert(ui23_igdt_post(tag,app.now,310,300,1));
-    assert(ui23_igdt_post(tag,app.now,310,300,3));
     assert(ui23_igdt_pump()==UI23_VISIBLE);
+    assert(ui23_igdt_post(tag,app.now,310,300,3));
     // A ParkPilot request is behind a full batch of other messages.
     for(int i=0;i<32;i++)EVENT(12,1,3);
     EVENT(112,1,0x4b,1,1);
@@ -331,13 +357,15 @@ int native23_cases(void) {
     assert(!ui23_native_target() && !app.visible);
     TICK(UI23_HIDDEN);
     resume();
-    app.fail_rx=1;
+    // Closing the old page may leave a different grant on the owner.
+    // Revoke only the serial that was active when the poll began.
+    uint64_t closing=app.epoch;
+    app.offer_on_disconnect=app.fail_rx=1;
     TICK(UI23_OFFLINE);
-    assert(!app.online && !app.visible);
-    app.fail_rx=0;
+    assert(!app.online && !app.visible && app.previous==closing && app.epoch>closing);
+    app.offer_on_disconnect=app.fail_rx=0;
     app.now+=110;
-    app.epoch++; // Focus offered first. No opening without fresh readings.
-    TICK(UI23_HIDDEN);
+    TICK(UI23_HIDDEN); // Focus offered first. No opening without fresh readings.
     vehicle();
     TICK(UI23_VISIBLE);
     assert(app.checksum==menu);
@@ -408,14 +436,17 @@ int native23_cases(void) {
     assert(ui23_igdt_post(tag,app.now,310,300,3));
     for(int i=0;i<32;i++)EVENT(12,1,3);
     assert(ui23_igdt_pump()==UI23_PENDING);
-    for(int i=0;i<3;i++)assert(ui23_igdt_pump()==UI23_VISIBLE);
-    assert(!ui23_native_target()); // The first fresh tap changed page.
+    for(int i=0;i<3 && ui23_native_target()==tag;i++)assert(ui23_igdt_pump()==UI23_VISIBLE);
+    assert(ui23_native_target()!=tag); // The first fresh tap changed page.
     TICK(UI23_VISIBLE);
     uint64_t fresh=ui23_native_target();
     assert(fresh && fresh!=tag);
     // Wrap the ring. A lost event retires the page before any touch.
     for(int i=0;i<60;i++)assert(ui23_igdt_post(fresh,app.now,310,300,i?0:1));
-    assert(!ui23_igdt_post(fresh,app.now,310,300,3));
+    // Movement alone leaves room for the lift; anything else can still fill it.
+    int full=0;
+    for(int i=0;i<64 && !full;i++)full=!ui23_igdt_post(fresh,app.now,820,490,0x80000000u);
+    assert(full && !ui23_igdt_post(fresh,app.now,310,300,3));
     assert(ui23_igdt_pump()==UI23_HIDDEN);
     assert(!app.visible && !ui23_native_target());
     resume();

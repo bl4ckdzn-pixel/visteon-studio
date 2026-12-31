@@ -19,6 +19,7 @@ emulator/native-executive-lab/
 /emulator/rcd330-fw/qemu/build/
 /docs/*
 !/docs/*.md
+!/docs/ui23-v2/
 __pycache__/
 *.pyc
 .env

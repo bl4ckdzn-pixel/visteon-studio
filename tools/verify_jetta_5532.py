@@ -81,7 +81,7 @@ def pq_rx_comparison(vip):
     if not PQ_RX_REFERENCE.issubset(ids) or any(key > 0x7ff for key in ids):
         raise ValueError("Unrecognized PQ RX candidate list")
     return dict(matches_reference=ids == PQ_RX_REFERENCE, unique_ids=len(ids),
-                bap_ops=0x6DA in ids, bap_clima=0x6DB in ids,
+                bap_ops=0x6DA in ids, bap_ops_02=0x678 in ids, bap_clima=0x6DB in ids,
                 mfa_ids=[hex(key) for key in (0x629, 0x62B, 0x62D, 0x529) if key in ids],
                 motor7=0x555 in ids,
                 mclima_ids=[hex(key) for key in (0x3E1, 0x3E3, 0x5E1, 0x5E3) if key in ids])
