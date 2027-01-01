@@ -1,4 +1,4 @@
-# Telas da UI23, versão 5
+# Telas da UI23, versão 6
 
 Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são fotos da central. Sem leitura do carro, os valores aparecem como `--`. A navegação mostra um mapa de demonstração e não está nesta galeria.
 
@@ -30,6 +30,15 @@ Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são f
 | ![Climatização](climatizacao.png)<br>Climatização | ![Monitor de desempenho com a barra diminuída](sport-barra-diminuida.png)<br>Monitor com a barra diminuída |
 | ![ParkPilot](parkpilot.png)<br>ParkPilot, com distâncias de exemplo |  |
 
+## Clima e bancos com dados simulados
+
+Estas telas usam mensagens de teste enviadas ao desenhista. Elas mostram como a UI23 reage quando o carro informa o clima. Não provam que este carro manda essas mensagens.
+
+| | |
+|---|---|
+| ![Clima com dados simulados](climatizacao-simulada.png)<br>Clima (simulado) | ![Aviso de ventilador simulado](aviso-ventilador-simulado.png)<br>Aviso do ventilador (simulado) |
+| ![Aviso de banco simulado](aviso-banco-simulado.png)<br>Aviso do banco (simulado) | |
+
 ## Som
 
 | | |
@@ -48,6 +57,7 @@ Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são f
 
 | | |
 |---|---|
-| ![Configurações do sistema](ajustes.png)<br>Configurações do sistema | ![Brilho e cores](tela-e-cores.png)<br>Brilho e cores |
+| ![Configurações do sistema](ajustes.png)<br>Configurações do sistema | ![Brilho e cores](tela-e-cores.png)<br>Brilho e 32 cores |
+| ![Outra cor de tema](cores-outro-tema.png)<br>A mesma tela com outra cor | |
 | ![Personalizar a HOME](personalizar-home.png)<br>Personalizar a HOME | ![Tela de inicialização](tela-de-inicializacao.png)<br>Tela de inicialização |
 | ![Informações do sistema](informacoes.png)<br>Informações do sistema | ![Imagens](imagens.png)<br>Imagens |
