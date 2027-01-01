@@ -24,8 +24,8 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
 nice -n 17 python3 -B "$here/embed23.py" "$lab" "$tmp/ui23_resources.h"
-nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 \
-    -mfloat-abi=soft -std=gnu11 -O2 -g0 -fPIC -ffunction-sections -fdata-sections \
+nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon \
+    -mfloat-abi=softfp -std=gnu11 -O3 -g0 -fPIC -ffunction-sections -fdata-sections \
     -I"$tmp" -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
     -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY -DVST_EMBEDDED23 \
     -c "$here/surface23.c" -o "$tmp/surface23.o"

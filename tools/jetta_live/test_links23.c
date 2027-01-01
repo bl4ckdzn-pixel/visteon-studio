@@ -38,7 +38,11 @@ static void tap(int x,int y){
     f.now+=40;draw(1);
     while(ui23_animating()){f.now+=60;draw(1);}
 }
-static uint64_t open23(int p){ui23_test_page(p);notice_until23=0;f.now+=100;draw(1);return sum();}
+static uint64_t open23(int p){
+    ui23_test_page(p);notice_until23=0;last_touch23=f.now;
+    do{f.now+=100;draw(1);}while(ui23_animating());          // footer up, nothing moving
+    return sum();
+}
 static void pass(int ms23){for(;ms23>0;ms23-=100){f.now+=100;draw(1);}}
 static void awake(void){last_touch23=f.now;draw(1);}   // footer already in view
 static int none(void){struct ui23_order o;return !ui23_take_order(&o);}

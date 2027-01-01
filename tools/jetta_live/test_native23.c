@@ -1,6 +1,7 @@
 /* Integration test in its own process. Traffic, OEM focus and the GLES
  * driver are test doubles. Exercise the real page, loader and renderer. */
 #include "native23.h"
+#include "texture23.h"
 #include "igdt23.h"
 #include "vmf23.h"
 #include <stdio.h>
@@ -82,11 +83,12 @@ void glBindTexture(unsigned target,unsigned id) {
 }
 void glPixelStorei(unsigned p,int v) {assert(p==0x0cf5);alignment=v;}
 void glTexSubImage2D(unsigned t,int l,int x,int y,int w,int h,unsigned f,unsigned ty,const void *pixels) {
-    assert(t==0x0de1 && !l && !x && !y && w==800 && h==480 && f==0x1907 && ty==0x1401);
+    assert(t==0x0de1 && !l && !x && y>=0 && w==800 && h>0 && y+h<=480 && f==0x1907 && ty==0x1401);
     assert(bound==17 && alignment==1 && pixels && focused(&app));
-    const uint8_t *rgb=pixels;
+    static uint8_t rgb[800*480*3];           // only the changed rows arrive
+    memcpy(rgb+y*2400,pixels,(size_t)h*2400);
     app.candidate=0;
-    for(int i=0;i<w*h*3;i+=17)app.candidate=app.candidate*31+rgb[i];
+    for(int i=0;i<800*480*3;i+=17)app.candidate=app.candidate*31+rgb[i];
     assert(app.candidate);
     app.uploads++;
     if(app.interrupt==1)app.front=0;
@@ -241,6 +243,7 @@ int native23_cases(void) {
     // The display stack can change before VMF reports parking. Recheck
     // after the texture upload even when the host grant is unchanged.
     unsigned before=app.committed;
+    ui23_texture_reset();        // an unchanged picture is not uploaded again
     app.interrupt=2;
     TICK(UI23_HIDDEN);
     assert(!app.visible && !ui23_native_target() && app.committed==before);
@@ -327,6 +330,7 @@ int native23_cases(void) {
     resume();
     // The page disappears between staging and committing.
     count=app.committed;
+    ui23_texture_reset();        // an unchanged picture is not uploaded again
     app.interrupt=1;
     TICK(UI23_HIDDEN);
     assert(!app.visible && app.committed==count && bound==22 && alignment==4);

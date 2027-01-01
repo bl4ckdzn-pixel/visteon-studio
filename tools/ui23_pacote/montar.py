@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STOCK_SHA = '44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2'
 TAR_SHA = '7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f'
-UI_SHA = 'a4b651569ae6c1280c5671b136bc07adc11e4648031902e61181ec304c2220fb'
+UI_SHA = 'b8aa6f5528d884a5ba5c3ee9cd3c1bd1925ffda53574d9fe7064ccbc30994a5a'
 IMAGES = ('kernelImage', 'u-boot.bin', 'vipImage.bin', 'bt_ac_firm')
 FLAGS = ''.join(f'{k}_update:{v}\n' for k, v in dict(kernel=0, bootloader=0, vip=0, bt=0, middleware=1).items())
 

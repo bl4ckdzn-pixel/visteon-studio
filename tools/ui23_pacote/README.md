@@ -1,6 +1,16 @@
 # UI23 para a 6RF035187C: sistema completo baseado na 5532
 
-Versão 2, feita depois dos defeitos vistos na primeira instalação na central. Esta versão só foi ensaiada no emulador. Teste com o carro parado.
+Versão 3, feita depois do uso da versão 2 na central. Esta versão só foi ensaiada no computador. Teste com o carro parado.
+
+## O que mudou da versão 2 para a 3
+
+- Troca de tela, arraste e listas acompanham o dedo, com quadros mais frequentes.
+- O botão físico abre a função direto, sem mostrar o menu antes.
+- Ícones do menu redesenhados, nítidos.
+- A barra inferior diminui e volta com animação, com os ícones centrados.
+- No desempenho, as setas trocam de aba. Com a barra diminuída, os mostradores crescem e as setas somem.
+- Na mídia, Fontes abre uma barra lateral. No rádio, a faixa também.
+- Arraste para o lado troca foto, e sobre a capa da mídia troca a faixa. Segurar uma memória do rádio grava a estação.
 
 O pacote leva o sistema inteiro: todos os arquivos da 5532 original, mais a UI23. Não é preciso instalar a 5532 antes, nem remover a UI23 anterior. Só quatro itens ficam de fora: kernel, bootloader, controlador do carro (VIP) e firmware do Bluetooth. A central já tem os da 5532, e regravá-los só criaria risco. Por isso, não instale em uma central com outra versão de base.
 
@@ -16,7 +26,7 @@ O pacote leva o sistema inteiro: todos os arquivos da 5532 original, mais a UI23
 
 ## Instalar
 
-1. Abra a interface original. Com a primeira versão da UI23 instalada, reinicie a central duas vezes seguidas, antes de 90 segundos de cada partida. A partida seguinte abre a original.
+1. Abra a interface original. Com a versão 2 instalada, segure os dois botões giratórios e o SETUP por 15 segundos, ou use o arquivo `ui23-desligar`. Com a primeira versão, reinicie a central duas vezes seguidas, antes de 90 segundos de cada partida.
 2. Ligue um carregador de bateria ou deixe o motor funcionando em local aberto. A energia não pode cair durante a gravação, que agora demora mais por levar o sistema inteiro.
 3. Tire o cartão SD e coloque o pendrive A.
 4. Segure **Setup** por 5 a 6 segundos, escolha **Update software** e o arquivo, e confirme.

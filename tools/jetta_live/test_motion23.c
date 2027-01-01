@@ -76,7 +76,7 @@ static void drags(void) {
     open23(TRIP_START23);press(300,200);to(300,200,600,200,8);lift(600,200);rest();assert(page==TRIP_LONG23);
     // Photos follow the finger too. On the cover, a flick asks for a track.
     open23(PHOTOS23);int shot=dpImage;keep();press(600,200);to(600,200,300,200,8);save("imagens-arrastando");
-    assert(dpImage==shot && !rows(393,480));lift(300,200);rest();assert(dpImage==(shot+1)%DP_SHOTS);
+    assert(dpImage==shot && !rows(393,480) && rows(0,40));lift(300,200);rest();assert(dpImage==(shot+1)%DP_SHOTS);
     struct ui23_order o;while(ui23_take_order(&o));
     open23(PLAYBACK23);press(600,200);to(600,200,400,200,6);lift(400,200);
     assert(!ui23_take_order(&o) && page==PLAYBACK23);       // nothing is playing
@@ -109,6 +109,9 @@ static void footers(void) {
         char name[60];
         open23(pages23[i]);keep();assert(!fold23);
         save(names[i]);
+#ifdef VST_SLOW_GUEST                // the emulated ARM draws few frames per second
+        last_touch23=f.now-FOOTER_IDLE_MS+48;puts(names[i]);fflush(stdout);
+#endif
         while(f.now-last_touch23<FOOTER_IDLE_MS)step23(1);
         int steps=0,last=fold23;
         while(fold23<256){step23(1);assert(fold23>=last);last=fold23;if(++steps==8){snprintf(name,sizeof name,"%s-meio",names[i]);save(name);}}
@@ -142,7 +145,7 @@ static void panels(void) {
     assert(!ui23_take_order(&o) && page==PLAYBACK23);rest();
     tap(190,441);assert(page==SOURCES23);rest();     // Seleção keeps its own page
     // Held memory: stores the station. A short tap there recalls it.
-    open23(TUNER23);bank23=0;st.presets_known=1;st.presets[1]=101100;
+    open23(TUNER23);bank23=0;st.presets_known=1;st.presets[1]=101100;f.now+=1100;draw();save("memorias");
     while(ui23_take_order(&o));
     press(200,240);f.now+=1600;draw();ui23_touch(1,UI23_UP,200,240);step23(1);
     assert(ui23_take_order(&o) && o.command==UI23_DO_PRESET_SAVE && o.a==1 && !ui23_take_order(&o));

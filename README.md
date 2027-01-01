@@ -2,20 +2,20 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
-## UI23 para a central 5532 · versão 2
+## UI23 para a central 5532 · versão 3
 
-Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A primeira versão abriu em uma central real, com defeitos. A versão 2 os corrige e ainda não foi testada na central.
+Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrige e ainda não foi testada na central.
 
 O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
 
 | | |
 |---|---|
 | ![Menu principal](docs/ui23-v2/menu-1.png)<br>Menu principal | ![Rádio com a barra diminuída](docs/ui23-v2/radio-barra-diminuida.png)<br>Rádio com a barra diminuída |
-| ![Estado do veículo com o menu de páginas](docs/ui23-v2/selecao-sport-offroad.png)<br>Estado do veículo com o menu de páginas | ![Monitor de desempenho](docs/ui23-v2/sport.png)<br>Monitor de desempenho |
+| ![Estado do veículo com o menu de páginas](docs/ui23-v2/selecao-sport-offroad.png)<br>Estado do veículo com o menu de páginas | ![Monitor de desempenho](docs/ui23-v2/sport-barra-diminuida.png)<br>Monitor de desempenho com a barra diminuída |
 | ![Perfil de condução](docs/ui23-v2/modo-de-conducao.png)<br>Perfil de condução | ![Climatização](docs/ui23-v2/climatizacao.png)<br>Climatização |
 | ![Balanço e fader](docs/ui23-v2/balanco-fader.png)<br>Balanço e fader | ![Aplicativos](docs/ui23-v2/aplicativos.png)<br>Aplicativos |
 
-As 34 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
+As 37 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
 
 ### Funções
 
@@ -37,6 +37,8 @@ Quando a central não informa um valor, a tela mostra `--` ou "Sem dados". A lis
 
 ### Uso na central
 
+- **Gestos:** arraste para o lado troca de página no menu, de memórias no rádio, de tela no veículo e de foto. Na capa da mídia, troca de faixa. Listas rolam com o dedo. Segurar uma memória do rádio grava a estação atual.
+- **Barra inferior:** depois de alguns segundos ela diminui e mostra só os ícones. No monitor de desempenho os mostradores crescem e as setas somem. Um toque traz tudo de volta.
 - **Antifurto:** a tela e a verificação são as de fábrica.
 - **Trocar de interface:** segure os dois botões giratórios e o SETUP por 15 segundos. O mesmo gesto volta para a UI23.
 - **Queda:** a UI23 reabre sozinha. Depois de 4 quedas em 10 minutos, a original abre até a próxima partida.

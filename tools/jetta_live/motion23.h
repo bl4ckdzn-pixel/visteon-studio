@@ -76,7 +76,7 @@ static void slide_area23(int a,int b) {
     slide23.y1=480;
     slide23.footer=0;
     if(a==TUNER23 && b==TUNER23){slide23.y0=148;slide23.y1=336;slide23.footer=1;}
-    else if(a==PHOTOS23 && b==PHOTOS23){slide23.y1=FOOTER_TOP23;slide23.footer=1;}
+    else if(a==PHOTOS23 && b==PHOTOS23){slide23.y0=0;slide23.y1=FOOTER_TOP23;slide23.footer=1;}
     else if((a==MENU23 || a==MORE23) && (b==MENU23 || b==MORE23))slide23.y1=440;
     else if(vehicle_family23(a) && vehicle_family23(b)){slide23.y1=FOOTER_TOP23;slide23.footer=1;}
 }

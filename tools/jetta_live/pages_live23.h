@@ -126,7 +126,7 @@ static void show_radio23(uint64_t now) {
         if(khz>=10000)snprintf(s,sizeof s,khz%100?"%u,%02u":"%u,%u",khz/1000,khz%100?khz%1000/10:khz%1000/100);
         else if(khz)snprintf(s,sizeof s,"%u",khz);
         else snprintf(s,sizeof s,"%s",state->presets_known==1?"Livre":"--");
-        vc(cx,265,s,0,khz?0xffffff:0xa8abae);
+        vc(cx,251,s,0,khz?0xffffff:0xa8abae);
     }
     for(int i=0;i<3;i++)dpDot(379+i*21,355,5,i==bank23?0xffffff:0x55565a);
     footer_begin23();

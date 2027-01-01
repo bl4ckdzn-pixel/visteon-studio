@@ -1,4 +1,4 @@
-# Telas da UI23, versão 2
+# Telas da UI23, versão 3
 
 Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são fotos da central. Sem leitura do carro, os valores aparecem como `--`. A navegação mostra um mapa de demonstração e não está nesta galeria.
 
@@ -15,6 +15,7 @@ Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são f
 |---|---|
 | ![Rádio](radio.png)<br>Rádio | ![Rádio com a barra diminuída](radio-barra-diminuida.png)<br>Rádio com a barra diminuída |
 | ![Sintonia manual](sintonia-manual.png)<br>Sintonia manual | ![Mídia](midia.png)<br>Mídia |
+| ![Fontes em painel lateral](midia-fontes.png)<br>Fontes em painel lateral | ![Faixa em painel lateral](radio-faixa.png)<br>Faixa em painel lateral |
 | ![Telefone](telefone.png)<br>Telefone | ![Discar](discar.png)<br>Discar |
 
 ## Veículo
@@ -26,7 +27,7 @@ Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são f
 | ![Perfil de condução](modo-de-conducao.png)<br>Perfil de condução | ![Cronômetro](cronometro.png)<br>Cronômetro |
 | ![Dados desde a partida](viagem.png)<br>Dados desde a partida | ![Pneus](pneus.png)<br>Pneus |
 | ![Manutenção](manutencao.png)<br>Manutenção | ![Diagnóstico do veículo](diagnostico.png)<br>Diagnóstico do veículo |
-| ![Climatização](climatizacao.png)<br>Climatização |  |
+| ![Climatização](climatizacao.png)<br>Climatização | ![Monitor de desempenho com a barra diminuída](sport-barra-diminuida.png)<br>Monitor com a barra diminuída |
 
 ## Som
 
