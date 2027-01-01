@@ -226,6 +226,30 @@ int main() {
     car.range = 420;
     now += 200; Ui23CommandTick();
     assert(seen.climate_ready && seen.temp10[0] == 215 && seen.temp10[1] == -1000);
+    // Zone bytes: windscreen, dash, feet, mode, and one without a known meaning.
+    assert(seen.flow == 0 && !seen.automatic);
+    for (int i = 0; i < 5; ++i) {
+        memset(car.climZoneLeft, 0, sizeof car.climZoneLeft);
+        car.climZoneLeft[i] = 3;
+        now += 200; Ui23CommandTick();
+        static const int flow[] = {4, 1, 2, 0, 0};
+        assert(seen.flow == flow[i] && seen.automatic == (i == 3) && seen.climate_raw[i] == 3);
+    }
+    // The unit that asked for the seat display hears that it is over, once.
+    // While the factory popup shows, that popup answers by itself.
+    calls.clear();
+    car.climSeatPopup[0] = car.climSeatPopup[1] = 1;
+    VDisplayProxy::Instance()->popup = VDisplayProxy::kPopShown;
+    for (int i = 0; i < 50; ++i) { now += 100; Ui23CommandTick(); }
+    assert(calls.empty());
+    VDisplayProxy::Instance()->popup = VDisplayProxy::kPopNone;
+    for (int i = 0; i < 39; ++i) { now += 100; Ui23CommandTick(); }
+    assert(calls.empty());
+    for (int i = 0; i < 50; ++i) { now += 100; Ui23CommandTick(); }
+    EXPECT(calls, "climate 030f0204 f;");
+    calls.clear(); car.climSeatPopup[2] = 1;
+    for (int i = 0; i < 50; ++i) { now += 100; Ui23CommandTick(); }
+    EXPECT(calls, "climate 0f020f04 f;");
     assert(seen.trip_ready[0] && seen.trip[0].km10 == 1234 && seen.trip[0].kmh == 46 && seen.trip[0].km_l10 == 125);
     assert(seen.service_km == 5000 && seen.service_days == 0 && seen.oil_km == -1 && seen.range_km == 420);
     // Clearing a trip: only the two memories of the factory page, only while

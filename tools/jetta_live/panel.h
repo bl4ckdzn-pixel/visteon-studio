@@ -115,12 +115,9 @@ static void format_number(char *buf,int n,int digits) {
 // Short answer to a tap that changed nothing. It covers only the page bottom.
 static void draw_notice23(void) {
     if(!notice23 || frame_now23>=notice_until23)return;
-    int w=measure(jText(notice23),0)+56;
-    if(w<260)w=260;
-    if(w>760)w=760;
-    box(400-w/2,340,w,44,0x111215);
-    bBorder(400-w/2,340,w,44,dpAccent());
-    vc(400,350,notice23,0,0xffffff);
+    int h=header_height23(),w=h==62?705:800;     // the back button stays in reach
+    box(0,0,w,h-1,0x111215);box(0,h-1,800,2,dpAccent());
+    vc(400,h==62?13:5,notice23,h==62,0xffffff);
 }
 #endif
 static int save_surface(void) {
@@ -190,6 +187,19 @@ static int render(const struct live *s,int connected,uint64_t now,int selected) 
     }
     if (selected==STATUS23) {
         render_status23(s,connected,now);
+        // As received, to compare with the climate panel. The fifth byte has no confirmed meaning.
+        const struct ui23_state *u=state23();
+        if(vip_temp23[0]>=0 && vip_temp23[1]>=0) {
+            char raw[40];
+            snprintf(raw,sizeof raw,"Temperatura %02X %02X",vip_temp23[0],vip_temp23[1]);
+            vt(22,57,raw,0,0xb4b6bd);
+        }
+        if(u->climate_ready>0 && !vip_cabin23) {
+            char raw[40];
+            snprintf(raw,sizeof raw,"Clima %02X %02X %02X %02X %02X",u->climate_raw[0],u->climate_raw[1],
+                     u->climate_raw[2],u->climate_raw[3],u->climate_raw[4]);
+            vt(22,57,raw,0,0xb4b6bd);
+        }
         return save_surface();
     }
     if (selected==HOME23) {

@@ -359,6 +359,10 @@ bool Ui23TakesVolume() {
     return true;
 }
 
+bool Ui23TakesSeats() {
+    return __atomic_load_n(&onScreen, __ATOMIC_ACQUIRE) && !ui23_projecting() && ui23_seats_known();
+}
+
 void Ui23SceneInvalidate() {
     if (!s.rt) return;
     SetTarget(0);

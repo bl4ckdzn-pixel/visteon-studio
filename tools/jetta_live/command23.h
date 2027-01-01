@@ -120,6 +120,7 @@ struct ui23_state {
     int temp10[2];                 // 0.1 degC, -1000 LO, 1000 HI, -1 unknown
     int flow;                      // 1 dash, 2 feet, 4 glass
     int automatic;
+    int climate_raw[5];            // zone bytes as received, for the diagnosis page
     int seat_ready[2], seat[2];
     // Spotify running on the radio itself (tools/spotify23).
     int spotify;                   // enum ui23_spotify, 0 not installed or not running

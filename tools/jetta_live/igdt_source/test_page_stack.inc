@@ -48,6 +48,9 @@ struct VBAPProxy : Ui23TestService<VBAPProxy> {
     CarStatus car;
     CarStatus GetCarStatus() const { return car; }
     void SetSavedTrip(int) {}
+    bool climateOpen;
+    VBAPProxy() : climateOpen(false) {}
+    void SetClimatePopupShown(bool shown) { climateOpen=shown; }
 };
 struct ComplexControl {
     void OnStop() {}
@@ -281,7 +284,17 @@ static void primaryMenuCase(unsigned requests) {
     assert(!Ui23RouteSource(mgr,source,power,car,0xde,&VDisplayProxy::Ui23ConfirmNavigation));
     assert(!Ui23RouteSource(mgr,source,power,car,0xfe,&VDisplayProxy::Ui23ConfirmNavigation));
     assert(ui23_native_target()==back);
-    const uint8_t sources[]={0xf9,0x52,0xee,0xe6,0xf6,0x63,0x02,0x0a};
+    const uint8_t sources[]={0xf9,0x52,0xee,0xe6,0xf6,0x63,0x02,0x0a,UI23_CLIMATE_SCREEN};
+    // With the radio asleep the factory page keeps its own light and timeout.
+    car->climateOpen=true;
+    const uint8_t awake=power->powerMode;
+    power->powerMode=7;
+    assert(!Ui23Route(mgr,source,power,car,UI23_CLIMATE_SCREEN,&VDisplayProxy::Ui23ConfirmNavigation,true));
+    power->powerMode=awake;
+    ::VDisplayProxy::Instance()->off=true;
+    assert(!Ui23Route(mgr,source,power,car,UI23_CLIMATE_SCREEN,&VDisplayProxy::Ui23ConfirmNavigation,true));
+    ::VDisplayProxy::Instance()->off=false;
+    assert(car->climateOpen && ui23_native_target()==back);
     for (unsigned index=0;index<sizeof sources;++index) {
         source->m_main_page=index<2 ? index+1 : sources[index]==0x63 ? 4 : 3;
         source->m_cur_display_page=sources[index]==0xee ? 11 : sources[index]==0x02 ? 8 : source->m_main_page;
@@ -290,6 +303,7 @@ static void primaryMenuCase(unsigned requests) {
         // Hardware keys use the forced slot, notifications the other one.
         if (index&1) task.OnForceShowPage(sources[index]);
         else task.OnShowPage(sources[index]);
+        assert(car->climateOpen==(sources[index]!=UI23_CLIMATE_SCREEN));   // the request ends here
         assert(!ui23_native_target());
         frame();
         assert(source->m_main_page==3 && source->m_cur_display_page==3 && g_lastMainPage==3);

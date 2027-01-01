@@ -55,6 +55,263 @@ static void save(const char *dir,const char *name){
     fputs("P6\n800 480\n255\n",o);fwrite(picture,1,sizeof picture,o);fclose(o);
 }
 
+// The mark of the color page always names the color of the whole interface.
+static int marked23(int i){
+    int x=26+68*i-list_px23();
+    if(x<0 || x+COLOR_W23>800)return 0;
+    const uint8_t *p=picture+(COLOR_TOP23*800+x)*3,*q=p+(3*800+3)*3;
+    return !memcmp(p+6,"\xff\xff\xff",3) && !memcmp(q+9,"\0\0\0",3);
+}
+static void swipe(int from,int to,int y,int ms23){
+    f.now+=300;draw(1);
+    ui23_touch(1,UI23_DOWN,from,y);
+    for(int i=1;i<=8;i++){f.now+=ms23/8;ui23_touch(1,UI23_MOVE,from+(to-from)*i/8,y);draw(1);}
+    ui23_touch(1,UI23_UP,to,y);
+}
+static void still(void){do{f.now+=16;draw(1);}while(ui23_animating());}
+static void check_colors(const char *dir){
+    original_colors23();updateHue();
+    ui23_test_page(SETTINGS23);awake();
+    tap(120,100);assert(page==COLORS23);save(dir,"cores-azul");
+    assert(dpAccent()==0x489bff && accents[bstyle]==0x489bff && marked23(ORIGINAL_COLOR23));
+    // To the start: the strip follows the finger, stops on a whole color, picks nothing.
+    for(int i=0;i<4;i++){swipe(100,700,105,160);still();assert(list_px23()%68==0);}
+    assert(list_px23()==0 && page==COLORS23 && menuTone==-1);save(dir,"cores-inicio");
+    swipe(600,300,105,800);int px=list_px23();assert(px>200 && px<=300);save(dir,"cores-arrastando");
+    still();assert(list_px23()%68==0 && menuTone==-1);
+    // While it moves only the strip is painted: same picture as a whole page.
+    ui23_touch(1,UI23_DOWN,600,105);
+    for(int i=1;i<=5;i++){f.now+=16;ui23_touch(1,UI23_MOVE,600-30*i,105);draw(1);}
+    assert(scroll23.on && clean23);
+    static uint8_t moving[sizeof picture];memcpy(moving,picture,sizeof moving);
+    px=list_px23();full_at23=0;f.now+=101;draw(1);
+    assert(full_at23==f.now && list_px23()==px && !memcmp(moving,picture,sizeof moving));
+    ui23_touch(1,UI23_UP,450,105);still();
+    // Up and down, or below the strip, nothing slides.
+    px=list_px23();swipe(600,300,300,160);still();assert(list_px23()==px && menuTone==-1);
+    for(int i=0;i<4;i++){swipe(700,100,105,160);still();}
+    assert(list_px23()==68*(COLORS_TOTAL23-COLORS_SHOWN23));save(dir,"cores-fim");
+    for(int i=0;i<COLORS_TOTAL23;i++){
+        list_first23=i<COLORS_SHOWN23?0:COLORS_TOTAL23-COLORS_SHOWN23;
+        if(i>=COLORS_SHOWN23 && i<COLORS_TOTAL23-COLORS_SHOWN23)list_first23=i-5;
+        unsigned want=i==ORIGINAL_COLOR23?0x489bff:fade(0,tones[FIRST_TONE23+i],102+brightness*17);
+        for(int x=0;x<COLOR_W23;x+=12)for(int y=0;y<COLOR_H23;y+=17){
+            tap(26+68*i-list_px23()+x,COLOR_TOP23+y);
+            assert(page==COLORS23 && color_now23()==i && dpAccent()==want && accents[bstyle]==want);
+        }
+        for(int k=0;k<COLORS_TOTAL23;k++)assert(marked23(k)==(k==i));
+        for(int k=0;k<i;k++)assert(tones[FIRST_TONE23+k]!=tones[FIRST_TONE23+i]);
+        if(i==13)save(dir,"cores-verde");
+        if(i==29)save(dir,"cores-pink");
+    }
+    const int level=brightness,tone=menuTone;
+    for(int i=0;i<5;i++){tap(160+122*i,LIGHT_TOP23+29);assert(brightness==2*i+1 && brightness/2==i && menuTone==tone);}
+    tap(160+122*(level/2),LIGHT_TOP23+29);assert(brightness/2==level/2);
+    tap(130,300);tap(400,450);assert(page==COLORS23 && menuTone==tone);      // the preview is not a button
+    for(jLang=1;jLang<3;jLang++){f.now+=200;draw(1);save(dir,jLang==1?"cores-en":"cores-es");}
+    jLang=0;
+    uint8_t saved[UI23_PREFERENCES];
+    for(int i=-1;i<FIRST_TONE23+COLORS_TOTAL23;i++){
+        menuTone=i;unsigned size=ui23_preferences(saved);menuTone=30;
+        assert(ui23_restore_preferences(saved,size) && color_now23()>=0);
+        if(i<0 || i>=FIRST_TONE23)assert(menuTone==i);
+    }
+    // The ten of the older versions: blue, red, green, orange, white, turquoise, purple, pink, yellow, cyan.
+    uint8_t seen[10];
+    static const uint8_t near[10]={20,0,13,4,30,16,25,29,8,18};
+    for(int h=0;h<10;h++){
+        menuTone=-2;manualHue=h;unsigned size=ui23_preferences(saved);
+        assert(ui23_restore_preferences(saved,size) && !manualHue);
+        printf("%s%s",color_names23[color_now23()],h<9?", ":"\n");
+        seen[h]=color_now23();
+    }
+    assert(!memcmp(seen,near,sizeof near));
+    original_colors23();updateHue();
+    tap(745,30);assert(page==SETTINGS23 && list_px23()==0);
+    struct ui23_order o;while(ui23_take_order(&o))assert(o.command==UI23_DO_BACKLIGHT || o.command==UI23_DO_STORE);
+}
+
+static int popup(void){return climate_visible23(&panel_climate23,f.now);}
+static int moving(void){                  // distinct pictures in one second
+    int n=0;uint64_t last=0;
+    for(int i=0;i<30;i++){f.now+=33;draw(1);uint64_t h=sum();n+=h!=last;last=h;}
+    return n;
+}
+// Seat heater and climate, from the unit's own readings of the car.
+static void check_climate(const char *dir){
+    const struct ui23_state before=st;
+    open23(MENU23);
+    for(int i=0;i<50;i++){f.now+=100;draw(1);}
+    const uint64_t menu=sum();
+    st.seat_ready[0]=st.seat_ready[1]=1;st.seat[0]=st.seat[1]=0;
+    f.now+=100;draw(1);assert(!popup() && ui23_seats_known());            // baseline only
+    for(int side=0;side<2;side++)for(int level=3;level>=0;level--){
+        st.seat[side]=level;f.now+=100;draw(1);
+        assert(popup() && panel_climate23.current.event==(side?UI23_SEAT_R:UI23_SEAT_L));
+        assert(panel_climate23.current.heat[side]==level);
+        int n=moving();assert(level || st.seat[!side]?n>15:n<4);
+        if(level==3)save(dir,side?"aviso-banco-direito":"aviso-banco-esquerdo");
+        if(!level)save(dir,"aviso-banco-desligado");
+    }
+    for(int i=0;i<45;i++){f.now+=100;draw(1);}
+    assert(!popup() && page==MENU23 && sum()==menu);                      // gone after four seconds
+    st.seat_ready[1]=0;st.seat[0]=2;f.now+=100;draw(1);assert(!popup() && !ui23_seats_known());
+
+    st=before;
+    st.climate_ready=st.climate_power=1;st.climate_sync=0;st.automatic=0;st.flow=1;
+    st.temp10[0]=st.temp10[1]=210;
+    f.now+=100;draw(1);assert(!popup());
+    static const struct {int event;const char *name;} steps[]={{UI23_TEMP_L,"aviso-temperatura"},{UI23_TEMP_R,"aviso-temperatura-d"},
+        {UI23_AUTO,"aviso-auto"},{UI23_GLASS,"aviso-vidro"},{UI23_FEET,"aviso-pes"},{UI23_SYNC,"aviso-sync"},{UI23_POWER,"aviso-desligado"}};
+    for(int i=0;i<7;i++){
+        switch(i){
+        case 0:st.temp10[0]=225;break;
+        case 1:st.temp10[1]=190;break;
+        case 2:st.automatic=1;break;
+        case 3:st.flow=5;break;
+        case 4:st.flow=7;break;
+        case 5:st.climate_sync=1;break;
+        case 6:st.climate_power=0;break;
+        }
+        f.now+=100;draw(1);
+        assert(popup() && panel_climate23.current.event==steps[i].event);
+        int n=moving();assert(i<6?n>15:1);
+        save(dir,steps[i].name);
+    }
+    assert(!cabin23.sampled_ms);                                          // no invented blower stage
+    for(int i=0;i<45;i++){f.now+=100;draw(1);}
+    assert(!popup());
+    open23(CLIMATE23);st.temp10[0]=200;f.now+=100;draw(1);assert(!popup()); // the page shows it itself
+    st.temp10[0]=-1;st.climate_ready=0;f.now+=100;draw(1);assert(!popup());
+    open23(MENU23);st=before;f.now+=100;draw(1);assert(!popup());
+}
+// A/C, blower, recirculation and rear window, as the bridge hears them.
+static void air_packet(int has,int on,int fan){
+    struct car_climate c={(uint8_t)has,(uint8_t)on,(uint8_t)fan};uint8_t p[CAR_PACKET];
+    static uint16_t n;car_pack_climate(p,&c,n++);assert(ui23_car_link(p,f.now));
+}
+static void check_bridge_air(const char *dir){
+    const struct ui23_state before=st;
+    const int all=31,fan=CAR_AIR_FAN;
+    assert(!link_stage23(0,3) && link_stage23(1,0)==1 && link_stage23(100,0)==7 && link_stage23(43,0)==3);
+    assert(link_stage23(50,3)==3 && link_stage23(50,4)==4 && link_stage23(60,3)==4);   // no flicker between bars
+    open23(MENU23);for(int i=0;i<50;i++){f.now+=100;draw(1);}
+    st.climate_ready=st.climate_power=1;st.climate_sync=0;st.automatic=0;st.flow=1;st.temp10[0]=st.temp10[1]=210;
+    f.now+=100;air_packet(all,fan,43);draw(1);assert(!popup());                        // baseline only
+    f.now+=100;draw(1);assert(!popup());
+    static const struct {int on,fan,event;const char *name;} steps[]={
+        {16|1,43,UI23_AC,"aviso-ac"},{16|1|4,43,UI23_RECIRC,"aviso-recirculacao"},
+        {16|1|4|2,43,UI23_REAR,"aviso-vidro-traseiro"},{16|1|4|2,86,UI23_FAN,"aviso-ventilador"},{16|4|2,86,UI23_AC,"aviso-ac-desligado"}};
+    for(int i=0;i<5;i++){
+        f.now+=100;air_packet(all,steps[i].on,steps[i].fan);draw(1);
+        const struct ui23_climate *c=&panel_climate23.current;
+        assert(popup() && c->event==steps[i].event && !panel_climate23.from_state);
+        assert(c->ac==(steps[i].on&1) && c->recirc==!!(steps[i].on&4) && c->rear==!!(steps[i].on&2) && c->fan==(i<3?3:6));
+        moving();save(dir,steps[i].name);
+    }
+    assert(!cabin23.sampled_ms);
+    for(int i=0;i<45;i++){f.now+=100;air_packet(all,16|4|2,86);draw(1);}
+    assert(!popup());
+    st.automatic=1;f.now+=100;draw(1);assert(popup());
+    for(int i=0;i<45;i++){f.now+=100;air_packet(all,16|4|2,86);draw(1);}
+    f.now+=100;air_packet(all,16|4|2,30);draw(1);assert(!popup());                     // automatic blower stays quiet
+    st.automatic=0;
+    // The unit asks for its climate page, here the one of UI23.
+    assert(ui23_select_source(f.grant,ui23_touch_generation(f.grant),UI23_CABIN));
+    f.now+=100;air_packet(all,31&~8,57);draw(1);
+    assert(page==CLIMATE23 && jAC && jFan==4 && dpRecirc && !dpFanUnknown && !popup());
+    save(dir,"clima-ponte");
+    f.now+=LINK_CLIMATE_MS;draw(1);assert(!jAC && !dpRecirc && !dpRearUntil);          // silence is not a reading
+    save(dir,"clima-sem-ponte");
+    open23(MENU23);st=before;f.now+=100;draw(1);
+}
+// The frames of the climate unit, as the adapted CAN processor delivers them.
+static void air_bus(int number,int size,const uint8_t *b){
+    uint8_t d[11]={0x43,(uint8_t)number,(uint8_t)size};memcpy(d+3,b,8);report(198,0,d,sizeof d);
+}
+static void check_vip_air(const char *dir){
+    const struct ui23_state before=st;
+    open23(MENU23);
+    st.climate_ready=0;st.temp10[0]=st.temp10[1]=-1;st.seat_ready[0]=st.seat_ready[1]=0;
+    for(int i=0;i<50;i++){f.now+=100;draw(1);}
+    uint8_t keys[8]={0x10,0x90,0,0,0x6b},seats[8]={0},flaps[8]={0x80,0,0,0x02,0,0,0,0xee};
+#define BUS() do{air_bus(0,8,keys);air_bus(1,8,seats);air_bus(2,7,flaps);}while(0)
+#define STEP() do{f.now+=100;BUS();draw(1);}while(0)
+#define QUIET() do{for(int i=0;i<45;i++)STEP();assert(!popup());}while(0)
+    STEP();assert(!popup());STEP();assert(!popup());                // baseline
+    assert(vip_cabin23 && vip_seats23 && link23.stage==3);
+    keys[6]=2;STEP();assert(popup() && panel_climate23.current.event==UI23_AC && panel_climate23.current.ac);
+    moving();save(dir,"vip-ac");
+    flaps[0]|=1;STEP();assert(panel_climate23.current.event==UI23_RECIRC && panel_climate23.current.recirc);save(dir,"vip-recirculacao");
+    keys[4]=0xd7;STEP();assert(panel_climate23.current.event==UI23_FAN && panel_climate23.current.fan==6);moving();save(dir,"vip-ventilador");
+    flaps[3]=6;STEP();assert(panel_climate23.current.event==UI23_FEET && panel_climate23.current.flow==3);
+    keys[0]|=4;STEP();assert(panel_climate23.current.event==UI23_REAR);
+    flaps[3]|=8;STEP();assert(panel_climate23.current.event==UI23_AUTO);
+    keys[4]=0x30;STEP();assert(panel_climate23.current.event==UI23_AUTO);   // automatic blower stays quiet
+    seats[3]=2;STEP();assert(panel_climate23.current.event==UI23_SEAT_L && dpHeat[0]==2);save(dir,"vip-banco");
+    QUIET();
+    // A level outside the scale, and a wrong length, are not readings.
+    seats[3]=7;for(int i=0;i<3;i++)STEP();assert(!popup() && !vip_seats23);
+    seats[3]=2;for(int i=0;i<2;i++)STEP();assert(!popup() && vip_seats23);
+    { uint8_t bad[8]={0};air_bus(0,7,bad);air_bus(9,8,bad);f.now+=10;draw(1);assert(link23.climate.on&CAR_AIR_AC); }
+    // The unit has no way to command the heater, so nothing may be sent.
+    open23(CLIMATE23);STEP();assert(jAC && dpRecirc && !dpFanUnknown && dpHeat[0]==2);save(dir,"vip-pagina");
+    { struct ui23_order order;while(ui23_take_order(&order)){}
+      tap(60,457);assert(!ui23_take_order(&order)); }
+    open23(MENU23);QUIET();
+    // Silence on the bus ends every reading.
+    for(int i=0;i<60;i++){f.now+=100;draw(1);}
+    assert(!vip_cabin23 && !vip_seats23 && !popup() && !link_climate23(f.now).has);
+    // The BAP channel alone, with the values of the Passat recording.
+#define BAP(...) do{const uint8_t v[]={__VA_ARGS__};uint8_t b[8]={0};memcpy(b,v,sizeof v);air_bus(4,sizeof v,b);}while(0)
+    BAP(0x30,0x5b,0x5f,0);BAP(0x30,0x61,0x5f,0);BAP(0x30,0x5c,2);BAP(0x30,0x5e,0,1,0,0);
+    BAP(0x30,0x71,0);BAP(0x30,0x58,0);BAP(0x30,0x5f,0);BAP(0x30,0x65,0);
+    for(int i=0;i<5;i++){f.now+=100;draw(1);}assert(!popup() && vip_cabin23 && link23.stage==2);
+    BAP(0x40,0x71,1);f.now+=100;draw(1);assert(popup() && panel_climate23.current.event==UI23_AC);
+    BAP(0x40,0x5c,3);f.now+=100;draw(1);assert(panel_climate23.current.event==UI23_FAN && panel_climate23.current.fan==3);
+    BAP(0x40,0x5b,0x64,0);f.now+=100;draw(1);
+    assert(panel_climate23.current.event==UI23_TEMP_L && climate_label23(&panel_climate23.current,&panel_climate23.previous)==465);
+    save(dir,"vip-temperatura");
+    BAP(0x40,0x5b,0x5f,0);f.now+=100;draw(1);
+    assert(climate_label23(&panel_climate23.current,&panel_climate23.previous)==405);
+    BAP(0x40,0x5e,0,0,0,3);f.now+=100;draw(1);assert(panel_climate23.current.event==UI23_AUTO);
+#undef BAP
+#undef QUIET
+#undef STEP
+#undef BUS
+    for(int i=0;i<720;i++){f.now+=100;draw(1);}assert(!vip_cabin23 && !popup());
+    st=before;f.now+=100;draw(1);
+}
+// Ways in and out added by the review, and nothing sent that the unit cannot do.
+static void check_ways(void){
+    open23(VEHICLE23);tap(752,71);assert(page==TIREPRESS23);
+    tap(750,430);assert(page==SETTINGS23);tap(745,30);assert(page==TIREPRESS23);
+    open23(MORE23);tap(470,100);assert(page==SETTINGS23);tap(745,30);assert(page==MORE23);
+    open23(CLIMATE23);tap(768,24);assert(page==MENU23);
+    for(int p=NAV23;p<=TRAFFIC23;p++){
+        open23(p);tap(60,430);assert(page==PLAYBACK23);
+        open23(p);tap(750,430);assert(page==SETTINGS23);tap(745,30);assert(page==p);
+        tap(400,120);assert(page==p);tap(400,338);assert(page==APPCONN23);
+    }
+    open23(MYPAGE23);if(!nPages){tap(400,266);assert(page==PAGESEDIT23);}
+    int kept[3];memcpy(kept,individual,sizeof kept);
+    open23(INDIVIDUAL23);for(int i=0;i<3;i++)tap(300,95+69*i);
+    assert(none() && !memcmp(kept,individual,sizeof kept));
+    // The seat buttons and the brightness reach the unit, each once.
+    const struct ui23_state before=st;
+    open23(CLIMATE23);tap(70,450);assert(none());                        // heater not reported: nothing is sent
+    st.seat_ready[0]=st.seat_ready[1]=1;st.seat[0]=0;st.seat[1]=2;
+    open23(CLIMATE23);struct ui23_order o;
+    tap(70,450);assert(ui23_take_order(&o) && o.command==UI23_DO_SEAT && o.a==0 && o.b==3 && none());
+    tap(740,450);assert(ui23_take_order(&o) && o.command==UI23_DO_SEAT && o.a==1 && o.b==1 && none());
+    st.backlight=2;
+    open23(COLORS23);while(ui23_take_order(&o)){}
+    tap(160+122*4,LIGHT_TOP23+29);
+    int sent=0;while(ui23_take_order(&o))if(o.command==UI23_DO_BACKLIGHT){assert(o.a==4);sent++;}
+    assert(sent==1);
+    st=before;f.now+=100;draw(1);
+    open23(ONLINE23);tap(300,164);assert(page==ONLINE23 && none());
+}
 int main(int argc,char **argv){
     assert(argc>=3);
     const char *dir=argc>3?argv[3]:NULL;
@@ -66,6 +323,11 @@ int main(int argc,char **argv){
     readings();ui23_draw();
     f.grant=1;assert(ui23_foreground(1));
     f.now+=100;draw(1);
+
+    check_colors(dir);
+    check_climate(dir);
+    check_bridge_air(dir); check_vip_air(dir);
+    check_ways();
 
     // Rows 0 and 2 clear, row 1 (since refuelling) never does.
     for(int i=0;i<3;i++){st.trip_ready[i]=1;st.trip[i].km10=1234;st.trip[i].minutes=95;st.trip[i].kmh=48;st.trip[i].km_l10=112;}

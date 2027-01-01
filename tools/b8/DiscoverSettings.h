@@ -46,7 +46,7 @@ static const DpRow dpVehicle[]={
 };
 static const DpRow dpAudio[]={{"Comando de voz",DP_SLIDE,1},{"Instruções de navegação",DP_SLIDE,0},{"Reconhecimento de voz",DP_DISABLED}};
 static const DpRow dpNetwork[]={{"WLAN",DP_DISABLED},{"Redes disponíveis",DP_DISABLED},{"Ponto de acesso móvel",DP_DISABLED}};
-static const DpRow dpNet[]={{"Serviços online",DP_DISABLED},{"WLAN",DP_WLAN},{"App-Connect",U_APP}};
+static const DpRow dpNet[]={{"Serviços online",DP_DISABLED},{"WLAN",DP_DISABLED},{"App-Connect",U_APP}};
 static const DpRow dpAdvanced[]={{"Salvar logotipos automaticamente",DP_DISABLED},{"Região dos logotipos",DP_DISABLED},{"Logotipos das emissoras",DP_LOGO}};
 static const DpRow dpLogos[]={{"Importar de USB",DP_DISABLED},{"Importar do cartão SD",DP_DISABLED}};
 static const DpRow dpAssist[]={{"Idioma",DP_LANGUAGE},{"Data e hora",DP_CLOCK},{"Unidades",24},{"Bluetooth",U_BT},{"Rádio",19},{"Concluir",0}};

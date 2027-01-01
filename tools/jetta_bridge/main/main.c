@@ -1,5 +1,6 @@
 // ESP32-S3 with a 3.3 V CAN transceiver and its native USB port on the radio.
 // Normal build: listens to the powertrain CAN and never transmits.
+// JB_RADIO build: the same listener on the infotainment CAN behind the radio.
 // JB_OBD build: asks through the OBD socket. See README.md.
 #ifdef JB_OBD
 #include "car_bridge.h"
@@ -102,21 +103,26 @@ static void start_usb(bool access_point) {
 }
 static void start_can(twai_mode_t mode) {
     const twai_general_config_t g=TWAI_GENERAL_CONFIG_DEFAULT(CAN_TX,CAN_RX,mode);
+#ifdef JB_RADIO
+    const twai_timing_config_t t=TWAI_TIMING_CONFIG_100KBITS();   // infotainment CAN, behind the radio
+#else
     const twai_timing_config_t t=TWAI_TIMING_CONFIG_500KBITS();
+#endif
     const twai_filter_config_t f=TWAI_FILTER_CONFIG_ACCEPT_ALL();
     ESP_ERROR_CHECK(twai_driver_install(&g,&t,&f));
     ESP_ERROR_CHECK(twai_start());
 }
 
 #ifndef JB_OBD
-enum { ENGINE_MS=50, LAMPS_MS=2000 };
+enum { ENGINE_MS=50, LAMPS_MS=2000, AIR_MS=250 };
 void app_main(void) {
     static struct jl_listener l;
     struct car_engine e;
     struct car_module m;
+    struct car_climate air;
     uint8_t packet[CAR_PACKET];
     uint16_t serial=0;
-    uint32_t engine_at=0,lamps_at=0;
+    uint32_t engine_at=0,lamps_at=0,air_at=0;
     nvs_handle_t store=0;
     // The outside pressure is learnt with the engine at rest. The radio may
     // power this board after the start, so the last one is kept.
@@ -141,6 +147,10 @@ void app_main(void) {
         if(now-engine_at>=ENGINE_MS) {
             engine_at=now;
             if(jl_engine(&l,now,&e)){car_pack_engine(packet,&e,serial++);publish(packet);}
+        }
+        if(now-air_at>=AIR_MS) {
+            air_at=now;
+            if(jl_climate(&l,now,&air)){car_pack_climate(packet,&air,serial++);publish(packet);}
         }
         if(now-lamps_at>=LAMPS_MS) {
             lamps_at=now;

@@ -350,6 +350,7 @@ static unsigned interval23(uint64_t now) {
     if(motion_on23())return 0;
     if(fold_to23!=(footer_page23(page) && !footer_visible23(now)?256:0))return 0;
     if(dpHandsMoving)return 0;
+    if(climate_visible23(&panel_climate23,now))return 30;       // air jets and seat heat move
     if(page==MIRROR23 || now-last_touch23<1500)return 30;
     switch(page){
     case SPORT23:case LAPTIMER23:case OFFROAD23:case CLIMATE23:case MODE23:return 30;
@@ -451,6 +452,12 @@ static const uint8_t *move_frame23(uint64_t now) {
         return compose_slide23(now);
     }
     if(panel_move23.on && panel_move23.ready)return raise_panel23(now);
+    if(page==COLORS23 && scroll23.on && clean23 && painted23 && now-full_at23<100) {
+        scroll_step23(now);                  // only the strip moves
+        draw_colors23();
+        scroll23.drawn=list_px23();
+        return &pixels[0][0][0];
+    }
     int grows=page==SPORT23 || page==OFFROAD23;
     if(grows && clean23 && shown23 && painted23 && footer_ready23 && !scroll23.on && !vehicle_menu23 &&
        (grow_on23 || fold_to23!=(footer_visible23(now)?0:256)))return grow_dials23(now);
@@ -654,7 +661,8 @@ static void select_page23(int target) {
     if(target>=0) {
         if(target!=page){
             vehicle_menu23=0;
-            list_first23=0;
+            list_first23=target==COLORS23?first_color23():0;
+            list_shift23=0;
             saving23=0;
             trip_armed23=-1;
             if(page==PHOTOS23)dpPlay=0;
@@ -677,6 +685,7 @@ static void select_page23(int target) {
 
 static void complete_tap23(int x,int y,uint64_t now) {
     int from=page,target=route_private23(x,y,now);
+    if(target==SETTINGS23 && from!=SETTINGS23 && (status_bar_page23(from) || from==MODE23))settings_from23=from;
     // With a compatible iPhone the App-Connect tile goes straight to CarPlay.
     if(target==APPCONN23 && (from==MENU23 || from==MORE23) && carplay_offered23())
         target=open_carplay23(from);
@@ -699,6 +708,7 @@ static int source_page23(enum ui23_destination source) {
     case UI23_PHONE:dest=PHONE23;break;
     case UI23_CONNECT:dest=CONNECT23;break;
     case UI23_CAR:dest=VEHICLE23;break;
+    case UI23_CABIN:dest=CLIMATE23;break;
     default:return -1;
     }
     return dest;
@@ -981,6 +991,7 @@ static void bap_popup23(uint64_t serial,uint64_t now) {
     int tl=rl/50, tr=rr/50;                     // PROVISIONAL half-degC; confirm on car
     if(tl<34 || tl>52 || tr<34 || tr>52)return; // outside setpoint window -> no popup
     static int seen, pl, pr;
+    if(car_known23 && now-car23.sampled_ms<STATE_MS23 && car23.climate_ready>0)return; // state_popup23 knows more
     int ev=0;
     if(seen && tl!=pl)ev=UI23_TEMP_L;
     else if(seen && tr!=pr)ev=UI23_TEMP_R;
@@ -989,6 +1000,80 @@ static void bap_popup23(uint64_t serial,uint64_t now) {
     struct ui23_climate c={.sampled_ms=now,.temp2={(uint8_t)tl,(uint8_t)tr},
                            .event=(uint8_t)ev};
     ui23_indicate(serial,&c);
+}
+// The unit's own climate and seat heater readings, as sent by the car. One
+// popup per change. The first reading is only a baseline, a page that already
+// shows the climate needs none, and nothing unknown is ever filled in.
+static struct { int seats,air,vip,code[2],seat[2],temp[2],power,sync,automatic,flow,bridge,on,stage; } seen_state23;
+int ui23_seats_known(void) {
+    uint64_t now;
+    return read_clock23(&now) && car_known23 && now>=car23.sampled_ms &&
+           now-car23.sampled_ms<STATE_MS23 && car23.seat_ready[0]>0 && car23.seat_ready[1]>0;
+}
+static int code_moved23(int side) {
+    return vip_temp23[side]>=0 && seen_state23.code[side]>=0 && vip_temp23[side]!=seen_state23.code[side];
+}
+static void state_popup23(uint64_t now) {
+    const struct ui23_state *s=&car23;
+    int temp[2];
+    const int air=cabin_known23(s,temp),left=temp[0],right=temp[1];
+    const int seats=s->seat_ready[0]>0 && s->seat_ready[1]>0 && s->seat[0]>=0 && s->seat[0]<=3 &&
+                    s->seat[1]>=0 && s->seat[1]<=3;
+    const struct car_climate link=link_climate23(now);
+    int event=0;
+    if(seats && seen_state23.seats) {
+        if(s->seat[0]!=seen_state23.seat[0])event=UI23_SEAT_L;
+        else if(s->seat[1]!=seen_state23.seat[1])event=UI23_SEAT_R;
+    }
+    const int flow=s->flow>0?s->flow&7:0;
+    if(!event && air && seen_state23.air && seen_state23.vip==vip_cabin23) {
+        const int moved=flow^seen_state23.flow;
+        if((s->climate_power!=0)!=seen_state23.power)event=UI23_POWER;
+        else if(left!=seen_state23.temp[0] || code_moved23(0))event=UI23_TEMP_L;
+        else if(right!=seen_state23.temp[1] || code_moved23(1))event=UI23_TEMP_R;
+        else if((s->climate_sync==1)!=seen_state23.sync)event=UI23_SYNC;
+        else if((s->automatic==1)!=seen_state23.automatic)event=UI23_AUTO;
+        else if(moved)event=moved&DP_GLASS?UI23_GLASS:moved&DP_FACE?UI23_FACE:UI23_FEET;
+        else {
+            const int known=link.has&seen_state23.bridge,changed=(link.on^seen_state23.on)&known;
+            if(changed&CAR_AIR_AC)event=UI23_AC;
+            else if(changed&CAR_AIR_RECIRC)event=UI23_RECIRC;
+            else if(changed&CAR_AIR_REAR)event=UI23_REAR;
+            // The automatic mode moves the blower all the time. Nobody asked for that.
+            else if(known&CAR_AIR_FAN && link23.stage!=seen_state23.stage && s->climate_power && s->automatic!=1)
+                event=UI23_FAN;
+        }
+    }
+    seen_state23.bridge=link.has;seen_state23.on=link.on;seen_state23.stage=link23.stage;
+    const int side=event==UI23_TEMP_R,rise=vip_temp23[side]>seen_state23.code[side];
+    for(int i=0;i<2;i++)seen_state23.code[i]=vip_temp23[i];
+    seen_state23.seats=seats;seen_state23.air=air;seen_state23.vip=vip_cabin23;
+    if(seats)for(int i=0;i<2;i++)seen_state23.seat[i]=s->seat[i];
+    if(air) {
+        seen_state23.temp[0]=left;seen_state23.temp[1]=right;
+        seen_state23.power=s->climate_power!=0;seen_state23.sync=s->climate_sync==1;
+        seen_state23.automatic=s->automatic==1;seen_state23.flow=flow;
+    }
+    if(!event || !active_grant || page==CLIMATE23 || ui23_projecting())return;
+    struct ui23_climate c={.sampled_ms=now,.event=(uint8_t)event};
+    int unknown=1;
+    if(seats)for(int i=0;i<2;i++)c.heat[i]=(uint8_t)s->seat[i];
+    if(!seat_event23(event)) {
+        const int on=s->climate_power!=0;
+        c.temp2[0]=(uint8_t)(vip_cabin23?1:left);c.temp2[1]=(uint8_t)(vip_cabin23?1:right);
+        if(vip_cabin23 && event==(side?UI23_TEMP_R:UI23_TEMP_L))c.temp2[side]=rise?2:1;
+        unknown=bridge_air23(&c,on,now);
+        c.flow=on?(uint8_t)flow:0;
+        c.sync=s->climate_sync==1;c.automatic=s->automatic==1;
+    }
+    // The climate page reads the service itself. Keep the stand-in stage out of it.
+    const struct ui23_climate cabin=cabin23;
+    if(ui23_indicate(active_grant,&c)) {
+        panel_climate23.from_state=unknown;
+        // Only the direction of the change is known, not the two values.
+        if(vip_cabin23 && event==(side?UI23_TEMP_R:UI23_TEMP_L))panel_climate23.previous.temp2[side]=rise?1:2;
+    }
+    cabin23=cabin;
 }
 int ui23_journey_report(uint64_t serial,const struct ui23_trip *t) {
     if(!t || !current_sample23(serial,t->sampled_ms) || t->period>UI23_LONG ||

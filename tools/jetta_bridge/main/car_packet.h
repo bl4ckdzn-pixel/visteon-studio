@@ -6,13 +6,17 @@
 #include <string.h>
 enum { CAR_PACKET=32, CAR_PACKET_CRC=30, CAR_FAULTS=4,
        CAR_USB_VENDOR=0x1209, CAR_USB_PRODUCT=0x0001 };   // pid.codes test id, private use only
-enum { CAR_ENGINE=1, CAR_MODULE=2 };
+enum { CAR_ENGINE=1, CAR_MODULE=2, CAR_CLIMATE=3 };
+// Each bit of car_climate.has says that the car reported it, the same bit of on its value.
+enum { CAR_AIR_AC=1, CAR_AIR_REAR=2, CAR_AIR_RECIRC=4, CAR_AIR_DEFROST=8, CAR_AIR_FAN=16 };
 enum { CAR_HAS_MAP=1, CAR_HAS_COOLANT=2, CAR_HAS_LOAD=4, CAR_HAS_TORQUE=8 };
 enum { CAR_GEARBOX, CAR_BRAKES, CAR_GATEWAY, CAR_MODULES };
 enum { CAR_UNREAD, CAR_ANSWERED, CAR_SILENT, CAR_REFUSED,
        CAR_LAMPS };   // only warnings heard: faults = 1 ABS lamp or gearbox fault, 2 brake lamp
 struct car_engine { uint8_t has,map_kpa,baro_kpa; int coolant; unsigned load10,rpm; int torque; };
 struct car_module { uint8_t module,result,faults,stored; uint16_t code[CAR_FAULTS]; uint8_t status[CAR_FAULTS]; };
+
+struct car_climate { uint8_t has,on,fan; };            // fan in % of full blower load
 
 static inline uint16_t car_crc(const uint8_t *p,unsigned n) {
     uint16_t c=0xffff;
@@ -41,6 +45,16 @@ static inline int car_unpack_engine(const uint8_t *p,struct car_engine *e) {
     e->has=p[6];e->map_kpa=p[7];e->baro_kpa=p[8];e->coolant=p[9]-40;
     e->load10=p[10]+256u*p[11];e->rpm=p[12]+256u*p[13];
     e->torque=(int16_t)(p[14]|p[15]<<8);
+    return 1;
+}
+static inline void car_pack_climate(uint8_t *p,const struct car_climate *c,uint16_t serial) {
+    memset(p,0,CAR_PACKET);
+    p[6]=c->has;p[7]=c->on;p[8]=c->fan;
+    car_seal(p,CAR_CLIMATE,serial);
+}
+static inline int car_unpack_climate(const uint8_t *p,struct car_climate *c) {
+    if(car_check(p)!=CAR_CLIMATE || !p[6] || p[6]>31 || (p[7]&~p[6]) || p[8]>100)return 0;
+    c->has=p[6];c->on=p[7];c->fan=p[8];
     return 1;
 }
 static inline void car_pack_module(uint8_t *p,const struct car_module *m,uint16_t serial) {

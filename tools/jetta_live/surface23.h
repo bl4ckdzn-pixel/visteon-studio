@@ -107,6 +107,8 @@ int ui23_copy_bgrx(const uint8_t *rgb,uint8_t *out,size_t capacity,size_t stride
 // These normalized events are NOT raw VMF identifiers or control requests.
 // Only publish complete, confirmed observations using this grant's clock.
 int ui23_indicate(uint64_t serial,const struct ui23_climate *sample);
+// 1 while both seat heaters are being reported, so a change shows the UI23 popup.
+int ui23_seats_known(void);
 // Neither "cycle" nor the seat codes establish a mapping for a given car.
 // The source must confirm these independently. Never reuse BAP code tables.
 struct ui23_exlap_profile {
@@ -144,7 +146,7 @@ enum ui23_destination { UI23_RADIO,UI23_MEDIA,UI23_ONLINE,UI23_CONNECT,
     UI23_PHONE,UI23_NAV,UI23_TRAFFIC,UI23_TV,UI23_SOUND,UI23_SYSTEM,
     UI23_RETURN, // User chose the underlying OEM page, no navigation.
     UI23_BALANCE, // Local destinations only. Preserve existing enum values.
-    UI23_CAR };
+    UI23_CAR, UI23_CABIN };
 typedef void (*ui23_request)(void *ctx,enum ui23_destination destination);
 // Source notifications from a cooperating HMI with a current layer and
 // touch target. No audio switching, focus request or synthetic touch.

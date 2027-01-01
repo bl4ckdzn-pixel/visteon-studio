@@ -16,7 +16,7 @@ static unsigned prefs_sum23(const uint8_t *d,unsigned n) {
 }
 struct pref23 { int *value,low,high; };
 #define PREF_LIST23 \
-    {&menuTone,-2,23},{&manualHue,0,9},{&automatic,0,1},{&brightness,0,9}, \
+    {&menuTone,-2,55},{&manualHue,0,9},{&automatic,0,1},{&brightness,0,9}, \
     {&jLang,0,2},{&sys_kb23[0],0,1},{&sys_kb23[1],0,1},{&sys_kb23[2],0,1}, \
     {&units,0,7},{&splash,0,6},{&home_layout23[0],0,H_COUNT23-1}, \
     {&home_layout23[1],0,H_COUNT23-1},{&home_layout23[2],0,H_COUNT23-1}, \
@@ -69,6 +69,22 @@ int ui23_restore_preferences(const uint8_t *data,unsigned size) {
     for(unsigned i=0;i<length;i++)
         if(!strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789- ",name[i]))return 0;
     for(unsigned i=0;i<26;i++)*list[i].value=d[i]+list[i].low;
+    // Older versions had other palettes. Their ten colors, in the order of
+    // vivid, and for the other tones the nearest color of this one.
+    static const uint8_t ten[10]={ORIGINAL_COLOR23,0,13,4,30,16,25,29,8,18};
+    if(menuTone!=-1 && menuTone<FIRST_TONE23){
+        int best=menuTone==-2?ten[manualHue]:0,least=INT32_MAX;
+        for(int i=0;menuTone>=0 && i<COLORS_TOTAL23;i++){
+            int apart=0;
+            for(int s=0;s<24;s+=8){
+                int d=(int)(tones[menuTone]>>s&255)-(int)(tones[FIRST_TONE23+i]>>s&255);
+                apart+=d*d;
+            }
+            if(apart<least){least=apart;best=i;}
+        }
+        menuTone=best==ORIGINAL_COLOR23?-1:FIRST_TONE23+best;
+    }
+    manualHue=automatic=0;
     memcpy(dpDriver,name,17);
     unitMask=(unsigned)units;
     for(int i=0;i<nPages;i++){
@@ -105,6 +121,7 @@ static void follow_projection23(uint64_t now) {
     }
 }
 
+static void state_popup23(uint64_t now);
 int ui23_update_state(const struct ui23_state *state) {
     uint64_t now;
     if(!state || !host.present || !read_clock23(&now) || state->sampled_ms>now ||
@@ -112,7 +129,9 @@ int ui23_update_state(const struct ui23_state *state) {
        (car_known23 && state->sampled_ms<car23.sampled_ms))return 0;
     car23=*state;
     car_known23=1;
+    vip_state23(&car23,&reports,now);
     accept_state23(now);
+    state_popup23(now);
     follow_projection23(now);
     follow_library23(now);
     follow_mirror23(now);

@@ -167,7 +167,7 @@ int main(int argc, char **argv) {
     // Por último: a cor escolhida vale para todas as telas seguintes.
     tap(750, 30); tap(750, 30);
     menu(); more(); tap(490, 126); tap(200, 100);
-    tap(107, 240); dump(dir, "colors_red");        // swatch[1] vermelho
+    tap(50, 105); dump(dir, "colors_red");         // vermelho
     // Task 7 (auto-hide) verificado por inspeção: o harness não simula idle sem
     // tripar o gate de frescor de dados (allowed23 -> ui23_draw 0).
     return 0;

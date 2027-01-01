@@ -51,7 +51,7 @@ static int host_status(unsigned g,unsigned e,const uint8_t *d,unsigned n) {
                   (d[0]>=0x4f && d[0]<=0x52));
     case 116: return e==1 && n && d[0]==0x83;
     case 162: return e==0 || e==2 || e==3 || e==5 || e==6 || e==9;
-    case 198: return e==0 && (n<3 || ((d[0]==1 || d[0]==2) &&
+    case 198: return e==0 && (n<3 || (n==11 && d[0]==0x43) || ((d[0]==1 || d[0]==2) &&
                   (d[2]==0xae || d[2]==0xbd || d[2]==0xc0 || d[2]==0xe4 ||
                    (d[2]>=0xca && d[2]<=0xdd))));
     default: return 0;

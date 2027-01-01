@@ -87,7 +87,10 @@ static void test_parking_layout(void) {
     FEED(112,1,0x0c,4,4,0); MISSING(OPS_3+2);
     assert(s.parking_layout==OPS_LAYOUT_OTHER23 && s.parking_banks==OPS_REAR23);
     FEED(112,1,0x0c,4,4,0,0);
-    FEED(112,1,0x0c,4,4,0,0,0);
+    // Real replies through the CAN processor arrive padded to 14 bytes.
+    FEED(112,1,0x0c,4,4,0,0,0,0,0,0,0,0,0,0,0);
+    assert(s.parking_layout==OPS_LAYOUT_8K23);
+    FEED(112,1,0x0c,4,4,4,4,0,0,0,0,0,0,0,0,0);
     assert(s.parking_layout==OPS_LAYOUT_OTHER23);
     FEED(110,200,1);
     uint8_t late[31]={2,[20]=112,[21]=1,[24]=5,[26]=0x0c,4,4,0,0};

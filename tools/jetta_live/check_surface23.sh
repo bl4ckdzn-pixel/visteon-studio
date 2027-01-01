@@ -82,7 +82,7 @@ test -z "$(ls -A "$tmp/run")"
 guest_tests=0
 if [ "${VST_TEST_VMF23:-0}" = 1 ] || [ "${VST_TEST_PQ23:-0}" = 1 ] ||
    [ "${VST_TEST_CLIMATE23:-0}" = 1 ] || [ "${VST_TEST_LATE23:-0}" = 1 ] ||
-   [ "${VST_TEST_OPS23:-0}" = 1 ]; then
+   [ "${VST_TEST_OPS23:-0}" = 1 ] || [ "${VST_TEST_VIP23:-0}" = 1 ]; then
     guest_tests=1
     set -- "$@" -DVST_VMF23_TEST
 fi
@@ -246,5 +246,14 @@ if [ "$guest_tests" = 1 ]; then
         mkdir "$tmp/climate"
         cp "$tmp/libui23.so" "$tmp/observe" "$tmp/climate/"
         nice -n 17 python3 -B "$here/verify_vmf23_guest.py" "$stage" "$tmp/climate" --climate
+    fi
+    # Same test with an adapted copy of the CAN processor (tools/vip_climate).
+    if [ "${VST_TEST_VIP23:-0}" = 1 ]; then
+        # Parking sensors, trip computer, wake-up and late start must not notice it.
+        for mode in --climate --ops --trip --late ""; do
+            mkdir "$tmp/vip$mode"
+            cp "$tmp/libui23.so" "$tmp/observe" "$tmp/vip$mode/"
+            nice -n 17 python3 -B "$here/verify_vmf23_guest.py" "$stage" "$tmp/vip$mode" --climate-vip $mode
+        done
     fi
 fi

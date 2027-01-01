@@ -22,7 +22,7 @@ static struct { int on,finger,base,from,to,drawn; uint64_t begin; } scroll23;
 static struct { int on,ready,top,height; uint64_t begin; } panel_move23;
 // Gesto atual. Velocidade em 1/256 px por ms, filtrada.
 static struct { int kind,x,y,far,vx,vy,ax,ay; uint64_t at; } gesture23;
-enum { NO_DRAG23, DRAG_PAGE23, DRAG_LIST23, DRAG_FLICK23 };
+enum { NO_DRAG23, DRAG_PAGE23, DRAG_LIST23, DRAG_FLICK23, DRAG_STRIP23 };
 
 static int ease23(int p) {           // desacelera até parar, 0..1024
     int q=1024-p;
@@ -194,8 +194,14 @@ static int gesture_move23(int x,int y,uint64_t now) {
             slide23.on=slide23.finger=1;
             slide23.commit=0;
             slide23.drawn=INT32_MAX;
-        }else if(abs(dy)>DRAG_SLOP23 && abs(dy)>abs(dx) && gesture23.y>=62 && list_scrolls23()) {
+        }else if(abs(dy)>DRAG_SLOP23 && abs(dy)>abs(dx) && gesture23.y>=62 && list_scrolls23() && page!=COLORS23) {
             gesture23.kind=DRAG_LIST23;
+            scroll23.on=scroll23.finger=1;
+            scroll23.base=list_px23();
+            scroll23.drawn=-1;
+        }else if(page==COLORS23 && gesture23.y>=62 && gesture23.y<164 &&
+                 abs(dx)>DRAG_SLOP23 && abs(dx)>abs(dy)) {
+            gesture23.kind=DRAG_STRIP23;             // faixa de cores, para os lados
             scroll23.on=scroll23.finger=1;
             scroll23.base=list_px23();
             scroll23.drawn=-1;
@@ -213,15 +219,20 @@ static int gesture_move23(int x,int y,uint64_t now) {
         dy+=dy<0?DRAG_SLOP23:-DRAG_SLOP23;
         if(abs(y-gesture23.y)<=DRAG_SLOP23)dy=0;
         list_move23(scroll23.base-dy);
+    }else if(gesture23.kind==DRAG_STRIP23) {
+        dx+=dx<0?DRAG_SLOP23:-DRAG_SLOP23;
+        if(abs(x-gesture23.x)<=DRAG_SLOP23)dx=0;
+        list_move23(scroll23.base-dx);
     }
     return 1;
 }
 static void select_page23(int target);
 static void drag_settle23(uint64_t now,int tap) {
     if(now-gesture23.at>120)gesture23.vx=gesture23.vy=0;
-    if(gesture23.kind==DRAG_LIST23) {
+    if(gesture23.kind==DRAG_LIST23 || gesture23.kind==DRAG_STRIP23) {
+        int speed=gesture23.kind==DRAG_STRIP23?gesture23.vx:gesture23.vy;
         if(tap)list_move23(scroll23.base);
-        list_glide23(tap?scroll23.base:list_px23()-gesture23.vy*3/4,now);
+        list_glide23(tap?scroll23.base:list_px23()-speed*3/4,now);
     }else if(gesture23.kind==DRAG_FLICK23) {
         int dx=gesture23.ax-gesture23.x;
         if(!tap && abs(dx)>=60) {

@@ -4,3 +4,6 @@ if(DEFINED ENV{JB_OBD})
     # This image has no network interface, but the USB class is still built.
     target_link_libraries(${COMPONENT_LIB} INTERFACE "-u tud_network_recv_cb")
 endif()
+if(DEFINED ENV{JB_RADIO})
+    target_compile_definitions(${COMPONENT_LIB} PRIVATE JB_RADIO=1)
+endif()

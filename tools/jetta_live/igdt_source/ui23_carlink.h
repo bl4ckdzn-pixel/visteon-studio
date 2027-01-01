@@ -10,7 +10,7 @@
 
 class Ui23CarLink {
 public:
-    enum { kSlots = 1 + CAR_MODULES };
+    enum { kClimate = 1 + CAR_MODULES, kSlots };
     Ui23CarLink() : m_started(false) { pthread_mutex_init(&m_lock, 0); memset(m_new, 0, sizeof m_new); }
     static bool IsBridge(const uint8_t* d, int size) {
         return size >= 18 && d[0] == 18 && d[1] == 1 && d[8] == (CAR_USB_VENDOR & 255) && d[9] == CAR_USB_VENDOR >> 8 &&
@@ -20,7 +20,7 @@ public:
     void Store(const uint8_t* packet, int size, uint64_t now) {
         if (size != CAR_PACKET) return;
         const int type = car_check(packet);
-        const int slot = type == CAR_ENGINE ? 0 : type == CAR_MODULE && packet[6] < CAR_MODULES ? 1 + packet[6] : -1;
+        const int slot = type == CAR_ENGINE ? 0 : type == CAR_CLIMATE ? int(kClimate) : type == CAR_MODULE && packet[6] < CAR_MODULES ? 1 + packet[6] : -1;
         if (slot < 0) return;
         pthread_mutex_lock(&m_lock);
         memcpy(m_packet[slot], packet, CAR_PACKET);

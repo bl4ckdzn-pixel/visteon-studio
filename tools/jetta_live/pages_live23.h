@@ -463,7 +463,7 @@ static void render_dial23(void) {
     for(int i=0;i<12;i++)dpKey(24+i%3*170,142+i/3*66,170,keys[i]);
     dpKey(560,142,216,"Apagar");
     dpKey(560,208,216,"+");
-    dpKey(560,340,216,"Ligar");
+    dpKey(560,340,216,jLang?"Chamar":"Ligar");
 }
 static int dial_tap23(int x,int y) {
     size_t n=strlen(dial23);
@@ -573,6 +573,7 @@ static void render_eq23(void) {
         return;
     }
     // Mesma página (15-som/15) sem cursor nem número: não há leitura.
+    bpage=U_AUDIO;
     dpTitle("Graves - Médios - Agudos");
     static const char *const name[]={"Graves","Médios","Agudos"};
     for(int i=0;i<3;i++){

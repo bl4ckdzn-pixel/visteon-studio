@@ -94,6 +94,50 @@ static int dpAppInk(int app,int x,int y){
  if(px0<=132 && py0<=212)return px0<=104 && py0<=184?0:px0>76 || py0>156;
  return (sx<=240 && sy<=176 && (sx>212 || sy>148)) || (abs(x-64)<=100 && abs(y-196)<=14);
 }
+// Smooth line icons: 4 x 4 samples per pixel, millimetric units of one pixel.
+static double dpBoxLine(double x,double y,double w,double h,double r,double t){
+ double a=fabs(x)-w+r,b=fabs(y)-h+r,o=hypot(a>0?a:0,b>0?b:0)+fmin(fmax(a,b),0)-r;
+ return fabs(o)-t;
+}
+static double dpSegment(double x,double y,double x0,double y0,double x1,double y1,double t){
+ double dx=x1-x0,dy=y1-y0,k=((x-x0)*dx+(y-y0)*dy)/(dx*dx+dy*dy);k=k<0?0:k>1?1:k;
+ return hypot(x-x0-k*dx,y-y0-k*dy)-t;
+}
+static int dpLineInk(int icon,double x,double y){
+ switch(icon){
+ case 0:{ // phone to screen
+  double phone=dpBoxLine(x+33,y-5,15,29,5,1.7),screen=dpBoxLine(x-15,y+6,36,23,4,1.7);
+  if(phone<0||dpSegment(x,y,-36,27,-30,27,1.5)<0)return 1;
+  if(fabs(x+33)<20&&fabs(y-5)<34)return 0;
+  if(dpSegment(x,y,-6,-6,28,-6,1.7)<0||dpSegment(x,y,18,-15,28,-6,1.7)<0||dpSegment(x,y,18,3,28,-6,1.7)<0)return 1;
+  return screen<0;}
+ case 1:return dpSegment(x,y,-11,0,11,0,1.3)<0||dpSegment(x,y,0,-11,0,11,1.3)<0||dpBoxLine(x,y,16,16,3,1)<0;      // add
+ case 2:return dpSegment(x,y,-12,12,-9,3,1)<0||dpSegment(x,y,-12,12,-3,9,1)<0||dpSegment(x,y,-9,3,7,-13,1)<0||
+               dpSegment(x,y,-3,9,13,-7,1)<0||dpSegment(x,y,7,-13,13,-7,1)<0||dpSegment(x,y,3,-9,9,-3,1)<0;          // edit
+ case 3:return dpSegment(x,y,-10,-10,10,10,1.4)<0||dpSegment(x,y,10,-10,-10,10,1.4)<0;                                // cancel
+ case 4:return dpSegment(x,y,-13,-10,13,-10,1.1)<0||dpSegment(x,y,-4,-14,4,-14,1.1)<0||dpSegment(x,y,-10,-10,-8,14,1.1)<0||
+               dpSegment(x,y,10,-10,8,14,1.1)<0||dpSegment(x,y,-8,14,8,14,1.1)<0||dpSegment(x,y,-3,-5,-3,9,1)<0||dpSegment(x,y,3,-5,3,9,1)<0; // clear
+ case 5:return dpSegment(x,y,-13,1,-4,10,1.6)<0||dpSegment(x,y,-4,10,14,-10,1.6)<0;                                   // save
+ case 6:for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)if(dpBoxLine(x-i*11,y-j*11,3.4,3.4,1,.9)<0)return 1;return 0;       // menu
+ case 7:return dpSegment(x,y,0,-44,-32,36,1.8)<0||dpSegment(x,y,0,-44,32,36,1.8)<0||dpSegment(x,y,-32,36,0,20,1.8)<0||dpSegment(x,y,32,36,0,20,1.8)<0;
+ case 8:return dpSegment(x,y,0,-40,-46,36,1.8)<0||dpSegment(x,y,0,-40,46,36,1.8)<0||dpSegment(x,y,-46,36,46,36,1.8)<0||
+               dpSegment(x,y,0,-14,0,12,1.8)<0||hypot(x,y-24)<3;
+ }
+ return 0;
+}
+static void dpLineIcon(int icon,int cx,int cy,double scale,unsigned color){
+ int half=(int)(56*scale);
+ for(int y=-half;y<half;y++)for(int x=-half;x<half;x++){
+  int n=0;for(int j=0;j<4;j++)for(int i=0;i<4;i++)n+=dpLineInk(icon,(x+i/4.+.125)/scale,(y+j/4.+.125)/scale);
+  if(n)alpha_px(cx+x,cy+y,color,n*255/16);
+ }
+}
+static void dpBarItem(int n,int count,const char *name,int icon){
+ int x=n*800/count,w=(n+1)*800/count-x;
+ if(n)box(x,403,1,64,0x4a4a4a);
+ vc(x+w/2,402,name,0,0xffffff);
+ if(icon<0)mediaIcon(OEM_GEARS,x+w/2-29,433,58,39,-1);else dpLineIcon(icon,x+w/2,452,1.,0xf4f4f4);
+}
 static void dpAppIcon(int app,int cx,int cy,unsigned color){
  for(int y=-36;y<36;y++)for(int x=-36;x<36;x++){
   int n=0;
@@ -324,7 +368,7 @@ static void dpThinkBlue(void){
  }
  ready=1;dpDot(400,232,46,0x00a8e2);dpDot(400,232,43,0x262626);
  if(!dpEcoMean)sprite(speed>110?dpArtRevs:load>70?dpArtEconomy:dpArtCoast,364,196,0xffffff);
- bBorder(545,338,205,45,0x959595);sprite(dpArtEcoText,582,341,-1);
+ bBorder(298,345,205,41,0x959595);sprite(dpArtEcoText,335,346,-1);
  if(dpTip){
   box(120,173,560,122,0x101010);bBorder(120,173,560,122,0x858585);
   vc(400,187,"Think Blue.",1,0x00a7e3);
@@ -410,8 +454,8 @@ static int dpDetail(void){
  case 5:{
   dpTitle("Individual");
   const char *labels[]={"Motor","Direção","Climatização"};
-  for(int i=0;i<3;i++)drop22(i,labels[i],modes[individual[i]]);
-  plain22(3,"Restaurar padrão");break;
+  for(int i=0;i<3;i++)row22(i,labels[i],VALUE22,"--",0,0);
+  plain22(3,"Restaurar padrão");vt(46,352,"A central não envia estes ajustes ao carro.",0,0xcccccc);break;
  }
  case 8:dpSim();break;
  case 11:case 12:dpMap();break;
@@ -430,7 +474,7 @@ static int dpDetail(void){
   grad(111+552*audioLevel/100,246,26,36,0xffffff,0x686868);
   dpGray(26,409,748);vc(400,421,"Restaurar padrão",1,0x151515);break;
  case U_HELP:
-  dpTitle(systems16[guide]);smallIcon(ui_phoneUSB,159,205,100,0,-1);
+  dpTitle(systems16[guide]);dpLineIcon(0,159,205,1.,0xffffff);
   vt(263,135,dpHelpText?dpHelpText:"Conecte o dispositivo à entrada USB.",1,0xffffff);
   vt(263,196,dpHelpNote?dpHelpNote:"Verifique a compatibilidade do telefone.",0,0xcccccc);
   plain22(5,"Informações do App-Connect");break;

@@ -12,7 +12,8 @@ static const char *dpNoticeLang(const char *pt,const char *en,const char *es){
  return jLang==1?en:jLang==2?es:pt;
 }
 static void dpTemperatureText(char text[24],int t){
- if(t==33||t==53)strcpy(text,t==33?"LO":"HI");
+ if(t<33)strcpy(text,"-- °C");           // setpoint not reported by the car
+ else if(t==33||t==53)strcpy(text,t==33?"LO":"HI");
  else snprintf(text,24,"%d,%d °C",t/2,t%2*5);
 }
 // Three ribbons grow or retract with the blower. Travelling crests stay

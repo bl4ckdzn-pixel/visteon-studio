@@ -173,6 +173,7 @@ static void original(unsigned expected) {
 }
 
 #ifdef UI23_TEST_OVERLAY
+#include "command23.h"
 #include "test_overlay.inc"
 #else
 int main() {

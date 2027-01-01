@@ -240,7 +240,8 @@ void VDisplayProxy::Ui23ConfirmNavigation(uint8_t from, uint8_t to) {
 void VDisplayProxy::Ui23ShowPopup(uint8_t pop_id, unsigned replay) {
     // A factory layer would cover UI23 and freeze its page. While UI23 is on
     // screen it shows the volume itself, in the color of the theme.
-    if (pop_id == UI23_VOLUME_POPUP && Ui23TakesVolume()) return;''')
+    if (pop_id == UI23_VOLUME_POPUP && Ui23TakesVolume()) return;
+    if (pop_id == UI23_SEATS_POPUP && Ui23TakesSeats()) return;''')
         startup = '''        if (m_main_page == 0) {
             m_pending_popup = pop_id;
             return;
@@ -388,14 +389,14 @@ private:
         show_page = 'void VDisplayTask::OnShowPage(unsigned char scr_id) {'
         edit(TASK, show_page, show_page + '''
     if (Ui23LocalDestination(scr_id) != UI23_RETURN &&
-        Ui23RouteSource(VPageManager::Instance(), VDisplayProxy::Instance(),
+        Ui23Route(VPageManager::Instance(), VDisplayProxy::Instance(),
                         VPowerProxy::Instance(), VBAPProxy::Instance(), scr_id,
                         &VDisplayProxy::Ui23ConfirmNavigation)) return;''')
         # Every hardware key goes through InsertPage and this second slot.
         force_page = 'void VDisplayTask::OnForceShowPage(unsigned char scr_id) {'
         edit(TASK, force_page, force_page + '''
     if (Ui23LocalDestination(scr_id) != UI23_RETURN &&
-        Ui23RouteSource(VPageManager::Instance(), VDisplayProxy::Instance(),
+        Ui23Route(VPageManager::Instance(), VDisplayProxy::Instance(),
                         VPowerProxy::Instance(), VBAPProxy::Instance(), scr_id,
                         &VDisplayProxy::Ui23ConfirmNavigation, true)) return;''')
     edit(TASK, timer, timer + '''

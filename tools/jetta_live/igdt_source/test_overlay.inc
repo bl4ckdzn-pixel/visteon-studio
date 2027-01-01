@@ -64,13 +64,25 @@ int main() {
     assert(rail());           // strip without any change of level
     puts("OK: knob showed the UI23 strip at the same level and no factory page");
 
+    // The factory seat heater popup gives way only while both seats are read.
+    assert(!Ui23TakesSeats());
+    static ui23_state seats;
+    seats.sampled_ms=test.now;
+    for (int i=0; i<UI23_AUDIO_VALUES; ++i) seats.audio[i]=-1;
+    seats.hour=seats.station_count=-1;
+    seats.seat_ready[0]=1;
+    assert(ui23_update_state(&seats) && !Ui23TakesSeats());
+    seats.seat_ready[1]=1;
+    assert(ui23_update_state(&seats) && Ui23TakesSeats());
+
     hmi_wrapper_igdt_show_screen(UI23_OPS_SCREEN); draw(); draw();
-    assert(!ui23_native_target() && !Ui23TakesVolume());
+    assert(!ui23_native_target() && !Ui23TakesVolume() && !Ui23TakesSeats());
     expect(ui23_parking_frame(&sample),480);
     const unsigned far = at(615,230);
     sample.dist[5]=5; draw();
     expect(ui23_parking_frame(&sample),480);
-    assert(at(619,230)!=far && (at(619,230)>>16)>0xc0);
+    const unsigned near = at(619,230);   // the factory red, whatever the theme
+    assert(near!=far && (near>>16)>0x80 && (near>>8&255)<0x30 && (near&255)<0x30);
     opsEvents=0;
     hmi_wrapper_igdt_set_touch_callback(opsContact,0);
     event(3); event(5); draw();
