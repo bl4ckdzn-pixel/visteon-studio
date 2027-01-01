@@ -2,11 +2,13 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
-## UI23 5547 · versão 5
+## UI23 5548 · versão 6
 
-Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrigiu. A versão 4 abre e fecha as telas sem transição e prepara o desenho para 60 quadros por segundo. A versão 5 traz o volume e o ParkPilot da própria UI23 e mostra o número de software 5547. O ritmo real ainda não foi medido na central.
+Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrigiu. A versão 4 abre e fecha as telas sem transição e prepara o desenho para 60 quadros por segundo. A versão 5 trouxe o volume e o ParkPilot da própria UI23. A versão 6 corrige a leitura dos sensores do ParkPilot, traz 32 cores e leva uma cópia adaptada do módulo CAN, para receber o clima e os bancos. Ela mostra o número de software 5548. O ritmo real ainda não foi medido na central.
 
-O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
+> **Atenção.** A versão 6 é a primeira que grava o módulo CAN (VIP), que liga e desliga a central. Isso só foi ensaiado no computador. Uma falha nessa gravação pode deixar a central sem ligar e exigir conserto em bancada. Leia [como instalar e como voltar](tools/ui23_pacote/README.md) e [o que foi alterado no módulo](tools/vip_climate/README.md) antes de usar.
+
+O firmware da Volkswagen, a imagem do módulo CAN e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
 
 | | |
 |---|---|
@@ -15,7 +17,7 @@ O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montado
 | ![Perfil de condução](docs/ui23-v2/modo-de-conducao.png)<br>Perfil de condução | ![Climatização](docs/ui23-v2/climatizacao.png)<br>Climatização |
 | ![Balanço e fader](docs/ui23-v2/balanco-fader.png)<br>Balanço e fader | ![Aplicativos](docs/ui23-v2/aplicativos.png)<br>Aplicativos |
 
-As 39 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
+As 43 imagens estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
 
 ### Funções
 
@@ -27,8 +29,8 @@ As 39 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhi
 | Som | Volume, mudo, equalizador, balanço, fader e volumes por função |
 | Veículo | Velocidade, rotação, portas, luzes, bateria, viagem, autonomia e revisão |
 | Condução | Só os perfis que o carro anuncia |
-| Climatização | Temperaturas, ventilador, A/C e aquecimento dos bancos, com animação |
-| Personalização | Cor do tema, HOME, páginas próprias, tela de inicialização e nome do perfil |
+| Climatização | Ventilador, A/C, recirculação, AUTO, desembaçador e aquecimento dos bancos, com animação. Depende do módulo CAN adaptado e de o carro mandar as mensagens |
+| Personalização | 32 cores para a interface inteira, HOME, páginas próprias, tela de inicialização e nome do perfil |
 | App-Connect | O CarPlay abre pela UI23. Android Auto e MirrorLink abrem pela tela original |
 | Spotify | Por Bluetooth, com o aplicativo no telefone |
 | Outros | Cronômetro, imagens, idiomas, unidades, data e hora |
@@ -48,6 +50,7 @@ Quando a central não informa um valor, a tela mostra `--` ou "Sem dados". A lis
 ### Ainda não funciona
 
 - Câmera de ré, navegação, trânsito e Car-Net.
+- Temperatura escolhida no ar: o código chega, mas a escala é desconhecida. A tela mostra `--`.
 - Turbo, potência e torque: dependem da [ponte ESP32-S3](tools/jetta_bridge/README.md), que não foi montada.
 - Waze e espelhamento do iPhone: dependem da ponte e do [receptor de tela](tools/tela23/README.md), sem ensaio com iPhone.
 - Android Auto e MirrorLink dentro da UI23.
