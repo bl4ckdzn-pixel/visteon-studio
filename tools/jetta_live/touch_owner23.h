@@ -31,6 +31,10 @@ static inline void ui23_touch_target(struct ui23_touch_owner *t,uint64_t serial,
     t->state=held || t->state!=UI23_IDLE ? UI23_WAIT_UP : UI23_IDLE;
 }
 
+// Longest contact. A drag through a list takes a while. The page itself still
+// ignores a tap held for more than 1.5 s.
+enum { UI23_CONTACT_MS=15000 };
+
 // Return 1 only for an event to deliver immediately to ui23_touch(). The
 // owner must still check that its combined display/touch grant is current.
 // An UP while VW owns input may release the hold but is never forwarded.
@@ -55,7 +59,7 @@ static inline int ui23_touch_filter(struct ui23_touch_owner *t,uint64_t serial,
     int sequence=pressed ? (phase==UI23_MOVE || phase==UI23_UP)
                          : phase==UI23_DOWN;
     if(!valid_time || !sequence || (unsigned)x>=800 || (unsigned)y>=480 ||
-       (pressed && sampled_ms-t->down_ms>=1500)) {
+       (pressed && sampled_ms-t->down_ms>=UI23_CONTACT_MS)) {
         t->state=lifted ? UI23_IDLE : UI23_WAIT_UP;
         if(!pressed)return 0;
         const struct ui23_touch_event cancel={serial,UI23_CANCEL,0,0};

@@ -94,6 +94,16 @@ static void inspect(const uint8_t *buf,size_t n) {
     // A second possible route, distinct from the BAP proxy. Record presence
     // only. A report length cannot identify a driver action or a seat.
     if(g==52 && ev==1)printf("UI23-OBS VMF52/1 bytes=%u\n",len);
+    if(g==198 && ev==0 && len==11 && buf[26]==0x43) {   // tools/vip_climate
+        printf("UI23-OBS CLIMATE %u %u",buf[27],buf[28]);
+        for(unsigned i=29;i<37;i++)printf(" %02X",buf[i]);
+        puts(".");
+    }
+    if(g==112 && ev==1 && len && buf[26]==0x0c) {
+        printf("UI23-OBS sensors");
+        for(unsigned i=27;i<26u+len;i++)printf(" %u",buf[i]);
+        printf(" layout=%d\n",(int)s->parking_layout);
+    }
     if(g==112 && ev==1) {
         unsigned before=climate_seen;
         climate_seen|=climate_candidates23(s,now_ms(NULL));

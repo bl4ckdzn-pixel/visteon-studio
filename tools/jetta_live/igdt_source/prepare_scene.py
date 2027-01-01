@@ -16,6 +16,7 @@ PROXY = 'control_logic/subsystem/display/vdisplayproxy.cpp'
 PROXY_H = 'control_logic/subsystem/display/vdisplayproxy.h'
 POWER = 'control_logic/subsystem/power/vpowerproxy.cpp'
 CAR = 'display/page/car/vcar_entry_main.cpp'
+OPS = 'display/page/car/vcar_ops.cpp'
 TASK = 'display/vdisplaytask.cpp'
 MAIN = 'main.cpp'
 AMFM = 'control_logic/subsystem/amfm/vamfmproxy.cpp'
@@ -28,6 +29,7 @@ AUDIO = 'control_logic/subsystem/audio/vaudioproxy.cpp'
 VMF = 'service/vmf/VmfThread.cpp'
 CMAKE = 'CMakeLists.txt'
 DIGESTS = {
+    OPS: '1526dd5c382eaf282f2cceaaa992f74ed1594bbcc7dc55cb4a82c9d278d31457',
     POWER: '690af4555e5fb98f0827c9d3cc61f7042a62edecdaf52656e9e62c29367d393b',
     INPUT: '3d02132628c9868a197313e77233f645b4858bcbef088cb86462552b684fa26c',
     READER: '6d3068eb5f0e7e92d5bbdeb4de640b01e2ceede363f5596207baf0d1c65afde6',
@@ -135,7 +137,12 @@ def prepare(src, dst, objects_only=False, passive_ls=False):
     ui23_host_vmf_lost();''')
     for name in (GL, SCENE, WRAPPER):
         files[name] = '#include "ui23_scene.h"\n' + files[name]
-    for name in (CAR, TASK, WRAPPER, PAGES, POWER):
+    # UI23 draws only the sound and close buttons. A touch on the places of
+    # the other two must not switch the camera or the manoeuvre braking.
+    for button in ('OniRvcBtnButton', 'OnBrakeButton'):
+        start = 'void VCarOpsPage::' + button + '() {'
+        edit(OPS, start, start + '\n    if (Ui23DrawsParking()) return;')
+    for name in (CAR, TASK, WRAPPER, PAGES, POWER, OPS):
         files[name] = '#include "ui23_display.h"\n' + files[name]
     # Observe the existing proxy after it has dropped its run flag. No
     # power request, synthetic input, page change or unlock occurs here.
@@ -162,6 +169,12 @@ def prepare(src, dst, objects_only=False, passive_ls=False):
     VTunerMainPage* tuner = dynamic_cast<VTunerMainPage*>(VPageManager::Instance()->FindPage(0xf9));
     if (!tuner || !tuner->IsUpdating()) hmi_wrapper_igdt_show();''',
          '    if (!VPageManager::Instance()->Ui23TunerUpdating()) hmi_wrapper_igdt_show();')
+    # UI23 moves with the finger. Same thread and timer, a shorter interval
+    # only while its frame is on screen.
+    edit(WRAPPER, '    if (m_timer && !m_timer->isActive()) m_timer->start();',
+         '''    const int interval = Ui23FrameInterval(kReflashMs);
+    if (m_timer && m_timer->interval() != interval) m_timer->setInterval(interval);
+    if (m_timer && !m_timer->isActive()) m_timer->start();''')
     if with_popups:
         # Keep the logical main page in sync with the visible IGDT screen.
         # Reusing InsertPage here would queue ForceShow a second time and
@@ -224,7 +237,11 @@ void VDisplayProxy::Ui23ConfirmNavigation(uint8_t from, uint8_t to) {
     Ui23ShowPopup(pop_id, 0);
 }
 
-void VDisplayProxy::Ui23ShowPopup(uint8_t pop_id, unsigned replay) {''')
+void VDisplayProxy::Ui23ShowPopup(uint8_t pop_id, unsigned replay) {
+    // A factory layer would cover UI23 and freeze its page. While UI23 is on
+    // screen it shows the volume itself, in the color of the theme.
+    if (pop_id == UI23_VOLUME_POPUP && Ui23TakesVolume()) return;
+    if (pop_id == UI23_SEATS_POPUP && Ui23TakesSeats()) return;''')
         startup = '''        if (m_main_page == 0) {
             m_pending_popup = pop_id;
             return;
@@ -372,14 +389,14 @@ private:
         show_page = 'void VDisplayTask::OnShowPage(unsigned char scr_id) {'
         edit(TASK, show_page, show_page + '''
     if (Ui23LocalDestination(scr_id) != UI23_RETURN &&
-        Ui23RouteSource(VPageManager::Instance(), VDisplayProxy::Instance(),
+        Ui23Route(VPageManager::Instance(), VDisplayProxy::Instance(),
                         VPowerProxy::Instance(), VBAPProxy::Instance(), scr_id,
                         &VDisplayProxy::Ui23ConfirmNavigation)) return;''')
         # Every hardware key goes through InsertPage and this second slot.
         force_page = 'void VDisplayTask::OnForceShowPage(unsigned char scr_id) {'
         edit(TASK, force_page, force_page + '''
     if (Ui23LocalDestination(scr_id) != UI23_RETURN &&
-        Ui23RouteSource(VPageManager::Instance(), VDisplayProxy::Instance(),
+        Ui23Route(VPageManager::Instance(), VDisplayProxy::Instance(),
                         VPowerProxy::Instance(), VBAPProxy::Instance(), scr_id,
                         &VDisplayProxy::Ui23ConfirmNavigation, true)) return;''')
     edit(TASK, timer, timer + '''
@@ -429,6 +446,11 @@ private:
         end = files[CAR].index('\n}', start)
         original = files[CAR][start:end]
         edit(CAR, original, original + f'\n    Ui23Vehicle{event}(this, IsActive());')
+    files[WRAPPER] = '''#include <string.h>
+#ifndef HMI_HOST_TEST
+#include "control_logic/subsystem/bap/vbapproxy.h"
+#endif
+''' + files[WRAPPER]
     files[WRAPPER] += '''
 bool Ui23LockDisplay() {
     return g_igdtMutexReady && pthread_mutex_lock(&g_igdtMutex) == 0;
@@ -440,6 +462,31 @@ bool Ui23DisplayAllowed() {
            !VDiagProxy::Instance()->GetEolTouchBlock() &&
            display->GetSafeCodeLockState() == 0 && !display->ScreenOffEnabled() &&
            display->GetTopPopPage() == VDisplayProxy::kPopPageCount;
+}
+// The readings come from the proxies the factory page uses itself, with the
+// same rules for its sound button (VCarOpsPage).
+static bool Ui23ReadParking(ui23_parking& p) {
+#ifdef HMI_HOST_TEST
+    return Ui23TestParking(p);
+#else
+    VBAPProxy* bap = VBAPProxy::Instance();
+    const CarStatus st = bap->GetCarStatus();
+    // Side sensors do not exist in this car. If the car ever reports them,
+    // the factory picture shows them.
+    if (bap->GetOpsSensorLayout() > 1) return false;
+    memcpy(p.dist, st.opsDist, sizeof p.dist);
+    memcpy(p.stat, st.opsStat, sizeof p.stat);
+    p.trailer = st.opsTrailer;
+    p.muted = st.opsMute;
+    p.mute = st.fsg[0x22].status == 2 ? UI23_PARK_ON : st.fsg[0x22].status == 1 ? UI23_PARK_OFF : UI23_PARK_HIDDEN;
+    return true;
+#endif
+}
+bool Ui23ReadOverlay(void*, ui23_parking* p) {
+    const VDisplayProxy* display = VDisplayProxy::Instance();
+    if (!g_igdtGlReady || display->GetSafeCodeLockState() != 0 || display->ScreenOffEnabled() ||
+        VDiagProxy::Instance()->GetDiagMode() || VDiagProxy::Instance()->GetEolTouchBlock()) return false;
+    return !p || Ui23ReadParking(*p);
 }
 bool Ui23SingleLayer(uint8_t id) {
     return ui23_igdt_uncovered(IgdtGetRuntime().layers, IGDT_LAYER_COUNT, id) != 0;
@@ -483,6 +530,8 @@ bool Ui23SwapChecked() { return SwapFrame(true); }''')
     files[GL] += '\n#include "ui23_gl.inc"\n'
     walk = '    WalkNodes(sc, (int32_t)screen.root_first, screen.root_count);'
     edit(SCENE, walk, '''    if (screen.id == UI23_VEHICLE_SCREEN && Ui23DrawAssignedPage()) return;
+    if ((screen.id == UI23_OPS_SCREEN || screen.id == UI23_VOLUME_SCREEN) &&
+        Ui23DrawOverlay(screen.id)) return;
 ''' + walk)
     edit(WRAPPER, '        if (g_igdtGlReady && IgdtConsumeDirty(rt)) {',
          '''        const Ui23Owner& owner = Ui23OriginalOwner();

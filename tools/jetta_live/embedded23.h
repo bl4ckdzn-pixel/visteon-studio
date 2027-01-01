@@ -27,7 +27,8 @@ static int load_embedded23(void) {
            expand23(font,sizeof font,font_z23,sizeof font_z23) &&
            expand23(packed,total,assets_z23,sizeof assets_z23) &&
            expand23(mediaArt,sizeof mediaArt,media_z23,sizeof media_z23) &&
-           expand23(volumeArt,sizeof volumeArt,volume_z23,sizeof volume_z23);
+           expand23(volumeArt,sizeof volumeArt,volume_z23,sizeof volume_z23) &&
+           expand23(parkArt,sizeof parkArt,park_z23,sizeof park_z23);
     if(ok) {
         size_t from=0;
         for(size_t i=0;i<SEGMENTS;i++) {

@@ -2,6 +2,7 @@
 // Front camera at the original aspect ratio. All vent origins are in
 // screen pixels relative to the 772 × 386 image centred below the title.
 // The outlets are known but the blower stage was not reported.
+static int dpClimateBack;   // the page shows a back button, the pop-up does not
 static int dpFanUnknown;
 static void dpClimateCabin(void){
  sprite(dpCabinFront,(800-dpCabinFront.w)/2,48,-1);
@@ -26,6 +27,7 @@ static int dpTween(double stamp){
  return u<=0?0:u>=1?255:(int)(255*u*u*(3-2*u));
 }
 static unsigned dpAirTint(int temp){
+ if(temp<33)temp=44;                       // not known: neutral
  if(!jAC&&temp<=44)return 0xb9dcf3;
  return fade(jAirColor(temp),temp<=44?0x005de6:0xe31c0f,132);
 }
@@ -164,7 +166,7 @@ static void dpAirStatus(int fan16,int mix,double stamp){
 }
 static void dpZoneText(int mix){
  for(int i=0;i<2;i++){
-  int cx=i?721:79;
+  int cx=i?(dpClimateBack?651:721):79;
   char temp[24];
   dpTemperatureText(temp,jTemp[i]);
   vc(cx,7,temp,1,jFan?0xffffff:0xabaeb5);

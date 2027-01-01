@@ -1,6 +1,9 @@
 // Source integration for the reconstructed IGDT renderer, never an overlay
 // process. The OEM owner serializes scene and display transitions with us.
+#include <string.h>
 #include "ui23_scene.h"
+#include "ui23_display.h"
+#include "texture23.h"
 #include "command23.h"
 #include "display/igdt/igdt_scene.h"
 #include "display/igdt/igdt_gl.h"
@@ -12,6 +15,7 @@ void glGenTextures(int, unsigned*);
 void glBindTexture(unsigned, unsigned);
 void glTexParameteri(unsigned, unsigned, int);
 void glTexImage2D(unsigned, int, int, int, int, int, unsigned, unsigned, const void*);
+void glTexSubImage2D(unsigned, int, int, int, int, int, unsigned, unsigned, const void*);
 void glDeleteTextures(int, const unsigned*);
 }
 
@@ -42,6 +46,92 @@ void SetTarget(uint64_t target) {
     if (s.target == target) return;
     s.target = target;
     Ui23InputChanged();
+}
+
+// Read by the control thread when the volume knob moves.
+unsigned onScreen;
+// Read by the factory ParkPilot page when one of its buttons is pressed.
+unsigned parkingDrawn;
+struct Overlay {
+    unsigned texture;
+    uint8_t screen;         // 0xff for none
+    int rows;
+    ui23_parking parking;
+    unsigned volume;
+} overlay = {0, UI23_LAYER_EMPTY, 0, ui23_parking(), 0};
+
+// Outside the scene pass, like every other upload.
+bool UploadOverlay(const uint8_t* rgb, int rows) {
+    const unsigned tex2D = 0x0de1, binding = 0x8069, rgbFormat = 0x1907, u8 = 0x1401;
+    int previous = 0;
+    if (!rgb || glGetError()) return false;
+    glGetIntegerv(binding, &previous);
+    const bool fresh = !overlay.texture;
+    if (fresh) glGenTextures(1, &overlay.texture);
+    if (glGetError() || !overlay.texture) return false;
+    glBindTexture(tex2D, overlay.texture);
+    if (fresh) {
+        glTexParameteri(tex2D, 0x2801, 0x2601);
+        glTexParameteri(tex2D, 0x2800, 0x2601);
+        glTexParameteri(tex2D, 0x2802, 0x812f);
+        glTexParameteri(tex2D, 0x2803, 0x812f);
+        glTexImage2D(tex2D, 0, rgbFormat, 800, 480, 0, rgbFormat, u8, 0);
+    }
+    glTexSubImage2D(tex2D, 0, 0, 0, 800, rows, rgbFormat, u8, rgb);
+    const bool ok = !glGetError();
+    glBindTexture(tex2D, unsigned(previous));
+    return !glGetError() && ok;
+}
+
+void DropOverlay() {
+    __atomic_store_n(&parkingDrawn, 0u, __ATOMIC_RELEASE);
+    overlay.screen = UI23_LAYER_EMPTY;
+    overlay.rows = 0;
+}
+
+// Runs on the render thread while no UI23 page is on screen.
+void PrepareOverlay() {
+    const uint8_t* layers = s.rt->layers;
+    const bool parking = layers[UI23_OPS_LAYER] == UI23_OPS_SCREEN;
+    const bool volume = !parking && layers[UI23_VOLUME_LAYER] == UI23_VOLUME_SCREEN;
+    ui23_parking sample = ui23_parking();
+    if ((!parking && !volume) || !s.owner.overlay ||
+        !s.owner.overlay(s.owner.ctx, parking ? &sample : 0)) {
+        if (overlay.screen != UI23_LAYER_EMPTY) s.rt->dirty = true;
+        DropOverlay();
+        return;
+    }
+    if (parking) {
+        if (overlay.screen == UI23_OPS_SCREEN && !memcmp(&overlay.parking, &sample, sizeof sample)) return;
+        DropOverlay();
+        if (UploadOverlay(ui23_parking_frame(&sample), 480)) {
+            overlay.parking = sample;
+            overlay.screen = UI23_OPS_SCREEN;
+            __atomic_store_n(&parkingDrawn, 1u, __ATOMIC_RELEASE);
+            overlay.rows = 480;
+        }
+    } else {
+        const unsigned now = ui23_volume_state();
+        if (overlay.screen == UI23_VOLUME_SCREEN && overlay.volume == now) return;
+        DropOverlay();
+        int rows = 0;
+        const uint8_t* strip = ui23_volume_strip(&rows);
+        if (strip && rows > 0 && rows <= 480 && UploadOverlay(strip, rows)) {
+            overlay.volume = now;
+            overlay.screen = UI23_VOLUME_SCREEN;
+            overlay.rows = rows;
+        }
+    }
+    s.rt->dirty = true;
+}
+
+bool DrawRows(unsigned texture, int rows) {
+    IgdtDrawState& state = IgdtCurrentState();
+    const IgdtDrawState saved = state;
+    if (state.clip_y1 > rows) state.clip_y1 = rows;
+    const bool ok = Ui23DrawPageTexture(texture);
+    IgdtCurrentState() = saved;
+    return ok;
 }
 
 bool Uncovered() {
@@ -88,6 +178,7 @@ unsigned Staging(void*, uint64_t id) {
         return 0;
     }
     s.texture = name;
+    ui23_texture_reset();
     return name;
 }
 
@@ -205,9 +296,20 @@ uint64_t Ui23RoutedTarget() { return s.target; }
 void Ui23SceneClose() {
     if (!s.rt && !s.warming) return;
     ui23_native_stop();
+    __atomic_store_n(&onScreen, 0u, __ATOMIC_RELEASE);
     if (s.texture) glDeleteTextures(1, &s.texture);
+    if (overlay.texture) glDeleteTextures(1, &overlay.texture);
+    overlay.texture = 0;
+    DropOverlay();
+    ui23_texture_reset();
     s = SceneState();
     Ui23InputChanged();
+}
+
+// Milliseconds to the next display tick. The original pages keep theirs.
+int Ui23FrameInterval(int original) {
+    if (!s.rt || !s.active) return original;
+    return ui23_animating() ? 10 : 16;
 }
 
 void Ui23CoverVehiclePage() { coverVehicle = true; }
@@ -236,8 +338,29 @@ bool Ui23DrawAssignedPage() {
     coveredSince = 0;
     // CarPlay plays on the plane below. The cleared frame lets it through.
     // Anything the original draws later (reversing, popups) stays on top.
-    s.submitted = ui23_projecting() ? true : Ui23DrawPageTexture(s.candidate);
+    // The UI23 volume strip is the one thing drawn over the phone.
+    if (ui23_projecting()) {
+        const int rows = ui23_projection_strip();
+        s.submitted = !rows || DrawRows(s.candidate, rows);
+    } else s.submitted = Ui23DrawPageTexture(s.candidate);
     return s.submitted;
+}
+
+bool Ui23DrawOverlay(uint8_t screen) {
+    return coverVehicle && s.rt && overlay.texture && overlay.screen == screen && overlay.rows &&
+           DrawRows(overlay.texture, overlay.rows);
+}
+
+bool Ui23DrawsParking() { return __atomic_load_n(&parkingDrawn, __ATOMIC_ACQUIRE) != 0; }
+
+bool Ui23TakesVolume() {
+    if (!__atomic_load_n(&onScreen, __ATOMIC_ACQUIRE)) return false;
+    ui23_volume_key();
+    return true;
+}
+
+bool Ui23TakesSeats() {
+    return __atomic_load_n(&onScreen, __ATOMIC_ACQUIRE) && !ui23_projecting() && ui23_seats_known();
 }
 
 void Ui23SceneInvalidate() {
@@ -275,7 +398,10 @@ bool Ui23SceneFrame(bool originalContact) {
     s.hostHeld = s.original || originalContact;
     // A drain that straddles reader loss cannot qualify a recovered path.
     s.clearInput = Ui23InputSession();
-    const ui23_page_result result = ui23_igdt_pump();
+    // Bus traffic is drained in small batches. Finish it now, within reason,
+    // instead of losing a whole display tick for each batch.
+    ui23_page_result result = ui23_igdt_pump();
+    for (int i = 0; i < 4 && result == UI23_PENDING; ++i) result = ui23_igdt_pump();
     s.clearAt = !s.hostHeld && (result == UI23_HIDDEN || result == UI23_VISIBLE) &&
                 ui23_vehicle_status() == UI23_CLEAR ? s.owner.milliseconds(s.owner.ctx) : 0;
     SetTarget(ui23_native_target());
@@ -285,9 +411,13 @@ bool Ui23SceneFrame(bool originalContact) {
         // An old front buffer kept while draining VMF is not a new launch.
         if (result == UI23_VISIBLE && s.target && s.owner.presented)
             s.owner.presented(s.owner.ctx, s.active);
+        // Without a known level the factory strip is the only feedback.
+        __atomic_store_n(&onScreen, unsigned(coverVehicle && ui23_volume_state()), __ATOMIC_RELEASE);
         return true;
     }
     if (s.active) ui23_native_pause();
+    __atomic_store_n(&onScreen, 0u, __ATOMIC_RELEASE);
+    if (coverVehicle) PrepareOverlay();
     return false;
 }
 

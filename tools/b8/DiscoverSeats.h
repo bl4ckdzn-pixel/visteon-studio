@@ -55,13 +55,16 @@ static void dpSeats(void){
   dpHeatScale(i,i?510:290,456,46);
   if(!level)continue;
   // Soft-edged heat in the cushion, retaining the original leather seams.
+  // It fades in and then breathes slowly while the page is on screen.
+  double rise=last<0?1:last>.5?1:last/.5;
+  int glow=(int)(256*rise*(.86+.14*cos(last*3.14159265)));
   int cx=i?558:241;
   for(int dy=-93;dy<=93;dy++)for(int dx=-81;dx<=81;dx++){
    int u=dx*dx/30,v=dy*dy/40;
    int weight=255-(u*u+v*v)/168;
    if(weight<=0)continue;
    int b=get(cx+dx,230+dy)&255;
-   int a=weight*(25+24*level)*(45+b)/27000;
+   int a=weight*(25+24*level)*(45+b)/27000*glow/256;
    alpha_px(cx+dx,230+dy,fade(0xfe2f00,0xff8415,b/2),a>190?190:a);
   }
  }

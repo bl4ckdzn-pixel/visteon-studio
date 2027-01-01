@@ -30,3 +30,9 @@ start; sleep 2; ok "sexta abre a original" "$(seen)" "FABRICA "; halt; start; sl
 mkdir -p /card; : > /card/ui23-desligar; echo "/dev/sda1 /card vfat rw 0 0" > /m; start; sleep 11; ok "cartao desliga" "$(seen)" "UI23 FABRICA "; ok "cartao guardado" "$(ls $P/desligada)" "$P/desligada"
 rm /card/ui23-desligar; : > /card/ui23-ligar; sleep 9; ok "cartao liga" "$(seen)" "UI23 FABRICA UI23 "; halt
 rm -rf $P; : > $P; start 2>/dev/null; sleep 2; ok "sem gravacao abre a fabrica" "$(seen)" "FABRICA "; halt
+# The direct path to the graphics chip is given up after a crash right after opening, and after a short start.
+: > /m; rm -rf $P; prog $D/hmi 'UI23-$UI23_GPU' "$stay"; start; sleep 8; ok "envio direto na partida normal" "$(seen)" "UI23- "; halt
+rm -rf $P; GOOD=60 start; sleep 1; halt; start; sleep 2; ok "depois de partida curta, envio comum" "$(seen)" "UI23-0 "; sleep 7; halt
+start; sleep 2; ok "depois de partida longa, envio direto" "$(seen)" "UI23- "; halt
+rm -rf $P; prog $D/hmi 'UI23-$UI23_GPU' 'kill -11 $$'; start; sleep 4; ok "queda ao abrir passa ao envio comum" "$(seen | $b cut -c1-13)" "UI23- UI23-0 "; halt
+rm -f $P/tentativas; prog $D/hmi 'UI23-$UI23_GPU' "$stay"; start; sleep 2; ok "e continua assim" "$(seen)" "UI23-0 "; halt

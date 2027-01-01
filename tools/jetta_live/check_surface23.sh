@@ -2,6 +2,8 @@
 # VST_TEST_ARM=1 adds an isolated ARM runtime test. VST_TEST_NATIVE23=1
 # also loads the resulting modules in a second guest with the LS services.
 set -eu
+# For this soft-float ABI target zig turns vfp2 off and forbids vectors in plain code. NEON is then dropped without a word.
+neon="-Xclang -target-feature -Xclang +vfp2 -Xclang -target-feature -Xclang +neon -mimplicit-float"
 here=$(CDPATH= cd "$(dirname "$0")" && pwd)
 repo=$(CDPATH= cd "$here/../.." && pwd)
 lab=${VST_UI23_LAB:?Set VST_UI23_LAB to the generated UI23.1 asset directory}
@@ -44,6 +46,8 @@ set -- -std=gnu11 -O2 -g0 -fPIC -ffunction-sections -fdata-sections \
 nice -n 17 "${CC:-cc}" "$@" "$here/test_surface23.c" -lm -lexpat -o "$tmp/test"
 nice -n 17 "${CC:-cc}" -std=gnu11 -O2 -w -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
     -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY "$here/test_links23.c" -lm -lexpat -o "$tmp/links"
+nice -n 17 "${CC:-cc}" -std=gnu11 -O2 -w -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
+    -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY "$here/test_motion23.c" -lm -lexpat -o "$tmp/motion"
 nice -n 17 python3 -B "$here/embed23.py" "$lab" "$tmp/ui23_resources.h"
 set -- "$@" -DVST_EMBEDDED23 -I"$tmp"
 nice -n 17 "${CC:-cc}" "$@" "$here/test_surface23.c" -lm -lz -lexpat -o "$tmp/builtin"
@@ -52,7 +56,8 @@ nice -n 17 "${CC:-cc}" "$@" "$here/link23.c" "$here/launcher23.c" "$here/test_la
 mkdir "$tmp/run"
 nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror "$here/test_touch_owner23.c" -o "$tmp/touch_owner"
 nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror "$here/test_texture23.c" "$here/texture23.c" -o "$tmp/texture"
-(cd "$tmp/run" && "$tmp/touch_owner" && "$tmp/texture")
+(cd "$tmp/run" && "$tmp/touch_owner" && "$tmp/texture" &&
+    for i in 0 1 2 3; do "$tmp/texture" $i || exit 1; done)
 if [ -n "${VST_IGDT_SRC:-}" ]; then
     nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
         -c "$here/igdt23.c" -o "$tmp/igdt23.o"
@@ -68,6 +73,7 @@ nice -n 17 "${CC:-cc}" "$@" "$here/link23.c" "$here/launcher23.c" \
 (cd "$tmp/run" && nice -n 17 "$tmp/page")
 (cd "$tmp/run" && nice -n 17 "$tmp/launch" "$stage/etc/pointercal")
 (cd "$tmp/run" && nice -n 17 "$tmp/links" "$lab/font.raw" "$tmp/discover.raw")
+(cd "$tmp/run" && nice -n 17 "$tmp/motion" "$lab/font.raw" "$tmp/discover.raw")
 (cd "$tmp/run" && nice -n 17 "$tmp/test" "$lab/font.raw" "$tmp/discover.raw" "$tmp/raw.rgb")
 (cd "$tmp/run" && nice -n 17 "$tmp/builtin" missing-font missing-atlas "$tmp/builtin.rgb")
 cmp "$tmp/raw.rgb" "$tmp/builtin.rgb"
@@ -76,7 +82,7 @@ test -z "$(ls -A "$tmp/run")"
 guest_tests=0
 if [ "${VST_TEST_VMF23:-0}" = 1 ] || [ "${VST_TEST_PQ23:-0}" = 1 ] ||
    [ "${VST_TEST_CLIMATE23:-0}" = 1 ] || [ "${VST_TEST_LATE23:-0}" = 1 ] ||
-   [ "${VST_TEST_OPS23:-0}" = 1 ]; then
+   [ "${VST_TEST_OPS23:-0}" = 1 ] || [ "${VST_TEST_VIP23:-0}" = 1 ]; then
     guest_tests=1
     set -- "$@" -DVST_VMF23_TEST
 fi
@@ -87,8 +93,8 @@ if [ "${VST_TEST_NATIVE23:-0}" = 1 ]; then
     }
     VST_TEST_ARM=1
 fi
-nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 \
-    -mfloat-abi=soft "$@" -shared -Wl,-z,defs -Wl,-s -Wl,-soname,libui23.so \
+nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon \
+    -mfloat-abi=softfp "$@" -shared -Wl,-z,defs -Wl,-s -Wl,-soname,libui23.so \
     -Wl,-T,"$here/surface23.ld" \
     -o "$tmp/libui23.so" "$here/link23.c" "$here/launcher23.c" -lm "$stage/usr/lib/libz.so.1.2.5" "$stage/usr/lib/libexpat.so.0.5.0" \
     -L"$stage/opt/lib" -lvmf_client -Wl,--no-as-needed "$stage/lib/libpthread.so.0" "$stage/lib/librt.so.1"
@@ -153,12 +159,12 @@ PY
 if [ "${VST_TEST_ARM:-0}" = 1 ]; then
     # This component is for an integrated native page. Link against the
     # actual LS driver, not the similarly named QEMU software renderer.
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -mfloat-abi=soft \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -fPIC -shared -Wl,-z,defs -Wl,-s -Wl,-soname,libui23page.so \
         -Wl,-T,"$here/surface23.ld" "$here/native23.c" "$here/igdt23.c" "$here/texture23.c" \
         -L"$tmp" -lui23 "$stage/usr/lib/libGLESv2-fb.so.2.0.0" -o "$tmp/libui23page.so"
     nice -n 17 python3 -B "$here/verify_native23.py" "$stage" "$tmp"
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -mfloat-abi=soft \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -UNDEBUG -DVST_TEST_INIT -DVST_EMBEDDED23 "$here/test_surface23.c" \
         "$here/native23.c" "$here/igdt23.c" "$here/texture23.c" "$here/test_native23.c" \
         -L"$tmp" -lui23 -Wl,--export-dynamic -Wl,-s -o "$tmp/runner"
@@ -167,7 +173,7 @@ if [ "${VST_TEST_ARM:-0}" = 1 ]; then
 fi
 
 if [ "${VST_TEST_NATIVE23:-0}" = 1 ]; then
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -mfloat-abi=soft \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 "$here/test_native_guest23.c" -L"$tmp" -lui23page -lui23 \
         -Wl,-s -Wl,-T,"$here/surface23.ld" -lrt -o "$tmp/observe"
     # Keep the original ignition-on regression and allow the stock boot
@@ -214,7 +220,7 @@ PY
 fi
 
 if [ "$guest_tests" = 1 ]; then
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9 -mfloat-abi=soft \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -DVST_VMF23_TEST "$here/test_vmf23_guest.c" \
         -L"$tmp" -lui23 -lpthread -lrt \
         -Wl,-T,"$here/surface23.ld" -Wl,-s -o "$tmp/observe"
@@ -240,5 +246,14 @@ if [ "$guest_tests" = 1 ]; then
         mkdir "$tmp/climate"
         cp "$tmp/libui23.so" "$tmp/observe" "$tmp/climate/"
         nice -n 17 python3 -B "$here/verify_vmf23_guest.py" "$stage" "$tmp/climate" --climate
+    fi
+    # Same test with an adapted copy of the CAN processor (tools/vip_climate).
+    if [ "${VST_TEST_VIP23:-0}" = 1 ]; then
+        # Parking sensors, trip computer, wake-up and late start must not notice it.
+        for mode in --climate --ops --trip --late ""; do
+            mkdir "$tmp/vip$mode"
+            cp "$tmp/libui23.so" "$tmp/observe" "$tmp/vip$mode/"
+            nice -n 17 python3 -B "$here/verify_vmf23_guest.py" "$stage" "$tmp/vip$mode" --climate-vip $mode
+        done
     fi
 fi

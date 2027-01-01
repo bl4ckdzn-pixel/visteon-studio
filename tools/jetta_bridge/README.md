@@ -1,6 +1,6 @@
 # Ponte do Jetta para a UI23
 
-Um ESP32-S3 escuta o CAN de tração do Jetta e entrega turbo, torque, potência e avisos à central pela porta USB. Ele não usa a tomada OBD e não transmite nada ao carro. Também pode levar uma rede Wi-Fi à central: um ponto de acesso próprio, para o [Waze e o espelhamento](../tela23/README.md), ou a internet do telefone, para o [Spotify na central](../spotify23/README.md).
+Um ESP32-S3 escuta o CAN de tração do Jetta e entrega turbo, torque, potência, avisos e climatização à central pela porta USB. Ele não usa a tomada OBD e não transmite nada ao carro. Também pode levar uma rede Wi-Fi à central: um ponto de acesso próprio, para o [Waze e o espelhamento](../tela23/README.md), ou a internet do telefone, para o [Spotify na central](../spotify23/README.md).
 
 ## Estado
 
@@ -80,6 +80,19 @@ esptool.py --chip esp32s3 write_flash 0x9000 rede.bin
 ```
 
 4. Apague `rede.csv` e `rede.bin`. A pressão atmosférica guardada também é apagada e será aprendida de novo.
+
+## Climatização
+
+A ponte envia à central o botão do A/C, o desembaçador traseiro, a carga do ventilador e, conforme a rede, a recirculação.
+
+| Compilação | Rede | O que chega |
+|---|---|---|
+| Padrão | Tração, 500 kbit/s | Motor, avisos, A/C, ventilador e desembaçador (0x5E0). **Sem recirculação.** |
+| `JB_RADIO=1` | Infotainment, 100 kbit/s, atrás do rádio | A/C, ventilador, desembaçador (0x3E1) e recirculação (0x5E1). **Sem turbo, torque e avisos.** |
+
+A placa tem um só controlador CAN, por isso cada uma escuta uma rede. Para a rede de infotainment, CAN-H e CAN-L ficam nos pinos 20 e 10 do J533 segundo fontes públicas; confirme no esquema elétrico do chassi. O TX continua preso em 3,3 V. Essa rede não passa pelo motor nem pelo ABS, mas a mesma regra vale: derivação isolada, bateria desligada, sem cortar fios.
+
+Os campos vêm do `vw_pq.dbc` do opendbc e da tabela `pq_ican_signals.tsv` do dmaniaa/rcd330-fw. Não foram confirmados neste carro. Para conferir, aperte um botão do ar por vez e veja se só aquele item muda na tela Climatização. Sem leitura por 2 s, a tela volta a mostrar só o que a própria central recebe.
 
 ## Modo OBD, opcional
 

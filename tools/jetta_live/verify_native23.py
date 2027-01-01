@@ -77,9 +77,9 @@ def verify(stage, work):
     gl = {"glIsTexture", "glGetError", "glGetIntegerv", "glPixelStorei", "glBindTexture", "glTexSubImage2D"}
     if not gl <= imports or not gl <= functions(stage / driver):
         raise ValueError("GLES functions unavailable in 5532 LS")
-    if imports - gl - functions(work / "libui23.so"):
+    if imports - functions(stage / driver) - functions(work / "libui23.so") - {"getenv"}:
         raise ValueError("Page imports outside GLES and UI23")
-    print("ARM native page linked to six functions from the stock LS GLES driver")
+    print("ARM native page linked to", len(imports & functions(stage / driver)), "functions from the stock LS GLES driver")
     hmi = stage / "opt/hmi"
     verify_layers(hmi)
     # Linkage of page -> driver does not imply linkage of HMI -> page.

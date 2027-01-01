@@ -24,6 +24,13 @@ elif [ "$(sum "$D/original/hmi")" = "$HMI_SHA" ]; then now=$D/original/hmi
 else fail "o /opt/hmi desta central nao e o da 5532 LS"; fi
 say "interface de fabrica conferida"
 
+# Software number of the system information screen: the one of this package, or the factory one after the removal.
+number() {
+    f=$R/opt/stdplus.ini
+    "$B" sed "s/^\(CUSTM_[PM]QB*=\)55[0-9][0-9]/\1$1/" "$f" > "$f.ui23" && [ -s "$f.ui23" ] && "$B" mv "$f.ui23" "$f" &&
+        say "numero de software: $1"
+}
+
 # The updater refuses a package with the installed version. Without another mark it would refuse the plain 5532.
 mark() {
     f=$R/opt/stdplus.ini
@@ -41,6 +48,7 @@ if [ "$MODE" = remover ]; then
     fi
     "$B" rm -rf "$D" "$P"
     mark
+    number 5532
     say "UI23 removida"
     finish 0
 fi
@@ -73,5 +81,6 @@ say "espaco livre: $free KiB; necessario: $((NEED_KB + MARGIN)) KiB"
 "$B" sync
 "$B" rm -rf "$D.old"
 mark
+number "$VERSION"
 say "UI23 instalada"
 finish 0

@@ -63,7 +63,11 @@ static void dpDigits(int x,int y,const char *s,int side){
   }
  }
 }
-static void dpPlate(int cx,int cy,int force,int radius){
+// The face of a dial never changes, and its square roots and arcs for every
+// pixel cost more than the rest of the page. Each size is worked out once.
+enum { PLATE_SIDE=2*127+1, PLATES=6 };
+static struct plate { int radius,force; unsigned used; unsigned char lum[PLATE_SIDE][PLATE_SIDE],alpha[PLATE_SIDE][PLATE_SIDE]; } plates[PLATES];
+static void plate_paint(struct plate *p,int force,int radius){
  // Radial profile of the outer chrome, the dark scale and the inset LCD.
  static const int profile[][2]={
   {0,59},{48,53},{58,46},{61,38},{63,31},{65,68},{66,135},{67,110},{69,49},
@@ -76,7 +80,7 @@ static void dpPlate(int cx,int cy,int force,int radius){
   ramp[i]=profile[j][1]+(profile[j+1][1]-profile[j][1])*t/(4*(profile[j+1][0]-profile[j][0]));
  }
  for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++){
-  int d=x*x+y*y;if(d>radius*radius)continue;
+  int d=x*x+y*y;if(d>radius*radius){p->alpha[y+radius][x+radius]=0;continue;}
   double r=sqrt(d)*122./radius;int lum=ramp[(int)(r*4+.5)];
   if(r>115)lum+=(-y*12+abs(x)*8)/120;
   if(r>=116&&r<119)lum=(lum+255)/2;
@@ -105,9 +109,34 @@ static void dpPlate(int cx,int cy,int force,int radius){
    }
   }
   if(lum>255)lum=255;
-  unsigned rgb=lum*0x010101;
-  if(r>121)alpha_px(cx+x,cy+y,rgb,(int)((122-r)*255));
-  else px(cx+x,cy+y,rgb);
+  p->lum[y+radius][x+radius]=lum;
+  p->alpha[y+radius][x+radius]=r>121?(int)((122-r)*255):255;
+ }
+}
+static void dpPlate(int cx,int cy,int force,int radius){
+ static unsigned turn;
+ struct plate *p=plates;
+ if(radius<1||radius>127)return;
+ force=!!force;
+ for(int i=0;i<PLATES;i++){
+  if(plates[i].radius==radius&&plates[i].force==force){p=plates+i;break;}
+  if(plates[i].used<p->used)p=plates+i;
+ }
+ if(p->radius!=radius||p->force!=force){plate_paint(p,force,radius);p->radius=radius;p->force=force;}
+ p->used=++turn;
+ for(int y=0;y<=2*radius;y++)for(int x=0;x<=2*radius;x++){
+  int a=p->alpha[y][x];unsigned rgb=p->lum[y][x]*0x010101;
+  int sx=cx-radius+x,sy=cy-radius+y;
+  if(a==255&&sx>=0&&sx<800&&sy>=0&&sy<480){
+   const unsigned char *l=p->lum[y]+x,*o=p->alpha[y]+x;
+   unsigned char *d=pixels[sy][sx];
+   int n=1,room=2*radius+1-x<800-sx?2*radius+1-x:800-sx;
+   while(n<room&&o[n]==255)n++;
+   for(int k=0;k<n;k++)d[3*k]=d[3*k+1]=d[3*k+2]=l[k];
+   x+=n-1;continue;
+  }
+  if(a==255)px(cx-radius+x,cy-radius+y,rgb);
+  else if(a)alpha_px(cx-radius+x,cy-radius+y,rgb,a);
  }
 }
 static void dpNeedle(int cx,int cy,double angle,int force,int size){
@@ -142,6 +171,19 @@ static void dpPQPlate(int cx,int cy,int radius,int face){
 }
 // Both Sport surfaces must use one sample for the digits and the needle.
 static int dpEstimated; // power and torque computed, not reported by the car
+#ifdef VST_TELEMETRY
+// Readings arrive a few times per second. The hand travels to each one, the
+// number below it is always the last reading. 1 puts the hand there at once.
+static double dpHandStep=1;
+static int dpHandsMoving;
+static double dpHandAt[10];            // NAN: no reading before, nothing to travel from
+static double dpHand(int kind,double target){
+ double left=target-dpHandAt[kind];
+ if(dpHandStep>=1||!(fabs(left)>=.002)){dpHandAt[kind]=target;return target;}
+ dpHandsMoving=1;
+ return dpHandAt[kind]+=left*dpHandStep;
+}
+#endif
 static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc,double elapsed){
  const double limits[]={2.5,160,200,8000,130,1.5,500,280,100,40};
  const char *unit[]={"bar","°C",powerUnit(),"rpm","°C","g",torqueUnit(),speedUnit(),"%","l/h"};
@@ -154,12 +196,13 @@ static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc
  double v;
  // A G-vector cannot be inferred from the scalar vehicle signals.
  if(kind==5||!car_read_dial(kind,&v)||!isfinite(v)){
+  dpHandAt[kind]=NAN;
   dpDigits(cx,y,"--",side);
   return;
  }
  // Gauge pressure can be below ambient. Clamp only the travel of the hand.
  double min=kind==0?-1.:kind==1||kind==4?-60.:0.;
- double fraction=fmax(0.,fmin(1.,(v-min)/(limits[kind]-min)));
+ double fraction=dpHand(kind,fmax(0.,fmin(1.,(v-min)/(limits[kind]-min))));
  dpNeedle(cx,cy,arc*(2.*fraction-1.)*.01745329252,0,radius);
 #else
  double values[10],lat,lon;
@@ -173,14 +216,18 @@ static void dpSportReading(int cx,int cy,int radius,int side,int kind,double arc
  char s[20];dpFormatReading(s,kind,shown);
  dpDigits(cx,y,s,side);
 }
+// 0..256: with the footer folded the dials grow a little and lose their arrows.
+static int dpDialGrow;
 static void dpDial(int slot,int kind){
  int cx=400+(slot-1)*(dpSportCompact?245:229);
- int cy=dpSportCompact?224:244;
- int radius=dpSportCompact?(slot==1?125:98):97;
+ int cy=dpSportCompact?224:244+15*dpDialGrow/256;
+ int radius=dpSportCompact?(slot==1?125:98):97+13*dpDialGrow/256;
  int side=slot!=1||!dpSportCompact;
  int face=facePQ[slot];
  if(sportBackdrop){
-  if(!dpSportCompact)dpInstrumentArrows(cx);
+  if(!dpSportCompact){
+   if(!dpDialGrow)dpInstrumentArrows(cx);
+  }
   else{
    const char *names[]={"Pressão do turbo","Óleo","Potência","Rotação","Arrefecimento",
                         "Força G","Torque","Velocidade","Carga do motor","Consumo"};

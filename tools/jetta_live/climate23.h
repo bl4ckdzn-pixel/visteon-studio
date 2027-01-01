@@ -8,7 +8,7 @@ enum { CLIMATE23_MAX_AGE_MS=500, CLIMATE23_HOLD_MS=4000 };
 struct climate23 {
     struct ui23_climate current, previous;
     double phase, drawn_at;
-    int from_pq,from_exlap;
+    int from_pq,from_exlap,from_state;
 };
 static struct climate23 panel_climate23;
 
@@ -33,14 +33,18 @@ static inline int pq_change_on23(const struct ui23_climate *s) {
     }
 }
 
+static int temps_valid23(const uint8_t t[2]) {
+    return (t[0]>=33 && t[0]<=53 && t[1]>=33 && t[1]<=53) ||
+           ((t[0]==1 || t[0]==2) && (t[1]==1 || t[1]==2));
+}
+
 static int update_climate23(struct climate23 *c,const struct ui23_climate *s,uint64_t now) {
     if(!s || s->sampled_ms>now || now-s->sampled_ms>CLIMATE23_MAX_AGE_MS ||
        (c->current.event && s->sampled_ms<=c->current.sampled_ms) ||
        s->event<UI23_AIR || s->event>UI23_SEAT_R || s->heat[0]>3 || s->heat[1]>3)
         return 0;
     if(!seat_event23(s->event) &&
-       (s->temp2[0]<33 || s->temp2[0]>53 || s->temp2[1]<33 || s->temp2[1]>53 ||
-        s->fan>7 || s->flow>7 || s->ac>1 || s->sync>1 || s->automatic>1 ||
+       (!temps_valid23(s->temp2) || s->fan>7 || s->flow>7 || s->ac>1 || s->sync>1 || s->automatic>1 ||
         s->recirc>1 || s->rear>1))
         return 0;
 
@@ -48,7 +52,7 @@ static int update_climate23(struct climate23 *c,const struct ui23_climate *s,uin
     // A seat-only report carries no temperature or distribution information.
     int animate=!c->from_pq && climate_visible23(c,now) && !seat_event23(c->current.event) &&
                 !seat_event23(s->event);
-    c->from_pq=c->from_exlap=0;
+    c->from_pq=c->from_exlap=c->from_state=0;
     c->previous=animate?c->current:*s;
     c->current=*s;
     if(!animate)c->phase=0;
@@ -64,6 +68,18 @@ static uint8_t cabin_heat23[2];
 static void remember_cabin23(const struct ui23_climate *s) {
     memcpy(cabin_heat23,s->heat,sizeof cabin_heat23);
     if(!seat_event23(s->event))cabin23=*s;
+}
+
+// What only the bridge can read: A/C, blower stage, recirculation and rear
+// window. Returns 1 while the blower is unknown, fan is then a stand-in.
+static int bridge_air23(struct ui23_climate *c,int on,uint64_t now) {
+    const struct car_climate l=link_climate23(now);
+    const int fan=l.has&CAR_AIR_FAN;
+    c->ac=on && l.on&CAR_AIR_AC;
+    c->recirc=!!(l.on&CAR_AIR_RECIRC);
+    c->rear=!!(l.on&CAR_AIR_REAR);
+    c->fan=(uint8_t)(!on?0:fan?link23.stage:3);
+    return !fan;
 }
 
 _Static_assert(DP_FACE==1 && DP_FEET==2 && DP_GLASS==4,"outlet masks must match");
@@ -147,7 +163,9 @@ static void render_climate23(struct climate23 *c,uint64_t now,const struct klima
         // Keep rear glass independent of blower power. No predicted shutoff.
         dpRearUntil=s->rear?last+1.:0.;
         dpChangeAt=0;dpAirAt=c->drawn_at;dpAirPhase=c->phase;
+        dpFanUnknown=c->from_state;   // the service reports on/off, not the blower stage
         dpClimate();
+        dpFanUnknown=0;
         c->phase=dpAirPhase;c->drawn_at=dpAirAt;
     }
     last=page_time;

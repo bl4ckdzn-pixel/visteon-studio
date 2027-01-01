@@ -52,7 +52,7 @@ static void render_status23(const struct live *s, int connected, uint64_t now) {
             any = 1;
         }
         vt(x + 22, y + 4, rows[i].name, 0, 0xc8cacf);
-        vt(x + 378 - measure(text, 0), y + 4, text, 0, color);
+        vt(x + 378 - measure(jText(text), 0), y + 4, text, 0, color);
         if (i % per_column != per_column - 1) box(x + 22, y + 36, 356, 1, 0x454548);
     }
 

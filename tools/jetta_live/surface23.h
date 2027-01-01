@@ -35,6 +35,8 @@ void ui23_use_primary_menu(void);
 // In the VST_EMBEDDED23 build both paths must be NULL. Assets are built in.
 int ui23_start(const struct ui23_host *host,const char *font_path,const char *atlas_path);
 void ui23_stop(void);
+// Something is moving on screen: the host should tick faster than usual.
+int ui23_animating(void);
 void ui23_disconnect(void); // on lost VMF connection or dropped messages
 // Complete type-2 VMF reports. If the host observes an HMI wake request
 // (110/200), forward it in order. It invalidates active and pending grants.
@@ -52,6 +54,21 @@ enum ui23_vehicle_gap {
     UI23_NO_FRONT=16, UI23_NO_REAR=32, UI23_NO_REVERSE=64, UI23_NO_EX_REVERSE=128
 };
 unsigned ui23_vehicle_gaps(void);
+// Pictures for factory pages that stay in charge of touch and commands. Call
+// on the renderer thread while no UI23 page is on screen. NULL keeps the
+// factory picture. The result is 480 rows of RGB, valid until the next call.
+enum { UI23_PARK_HIDDEN, UI23_PARK_OFF, UI23_PARK_ON };
+struct ui23_parking {
+    uint8_t dist[8],stat[8];    // VBAPProxy order: front 0-3, rear 4-7
+    uint8_t trailer,mute,muted;
+};
+const uint8_t *ui23_parking_frame(const struct ui23_parking *p);
+// The volume strip fills the first *rows rows.
+const uint8_t *ui23_volume_strip(int *rows);
+unsigned ui23_volume_state(void);   // changes with the strip, zero when unknown
+// From any thread: the volume knob moved and UI23 shows the strip itself.
+void ui23_volume_key(void);
+int ui23_projection_strip(void);    // rows shown over a phone projection
 // Read-only presence of decoded signals on the renderer thread. See signals23.h.
 uint32_t ui23_signal_mask(void);
 // Presence and parking veto flags only, never an authorization.
@@ -90,6 +107,8 @@ int ui23_copy_bgrx(const uint8_t *rgb,uint8_t *out,size_t capacity,size_t stride
 // These normalized events are NOT raw VMF identifiers or control requests.
 // Only publish complete, confirmed observations using this grant's clock.
 int ui23_indicate(uint64_t serial,const struct ui23_climate *sample);
+// 1 while both seat heaters are being reported, so a change shows the UI23 popup.
+int ui23_seats_known(void);
 // Neither "cycle" nor the seat codes establish a mapping for a given car.
 // The source must confirm these independently. Never reuse BAP code tables.
 struct ui23_exlap_profile {
@@ -127,11 +146,14 @@ enum ui23_destination { UI23_RADIO,UI23_MEDIA,UI23_ONLINE,UI23_CONNECT,
     UI23_PHONE,UI23_NAV,UI23_TRAFFIC,UI23_TV,UI23_SOUND,UI23_SYSTEM,
     UI23_RETURN, // User chose the underlying OEM page, no navigation.
     UI23_BALANCE, // Local destinations only. Preserve existing enum values.
-    UI23_CAR };
+    UI23_CAR, UI23_CABIN };
 typedef void (*ui23_request)(void *ctx,enum ui23_destination destination);
 // Source notifications from a cooperating HMI with a current layer and
 // touch target. No audio switching, focus request or synthetic touch.
 int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination source);
+// Same choice for a dashboard key pressed while no UI23 frame is on screen, for
+// example over a call or during a page change. The next frame already shows it.
+int ui23_prepare_source(enum ui23_destination source);
 void ui23_set_request_handler(ui23_request request);
 #ifdef __cplusplus
 }

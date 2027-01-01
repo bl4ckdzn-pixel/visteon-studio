@@ -2,7 +2,9 @@
 #define JETTA_PAGES_LIVE23_H
 // Pages that show host state and send orders (command23.h). A value without
 // a reading is "--". A tap without a service explains itself on screen.
-static int list_first23;
+static int list_first23;                     // primeira linha à vista
+static int list_shift23;                     // pixels já rolados além dela
+static int list_count23,list_visible23=6;    // da lista desenhada por último
 
 // The b8 animations read "last". Lend them the host clock for one call only.
 static double clock_push23(uint64_t now) {
@@ -21,24 +23,48 @@ struct row23 { const char *title; int kind; const char *value; int on,enabled; }
 static void rail23(int count) {
     if(count<=6)return;
     box(765,69,3,400,0x393939);
-    box(764,69+400*list_first23/count,5,400*6/count,dpAccent());
+    box(764,69+400*(list_first23*68+list_shift23)/(68*count),5,400*6/count,dpAccent());
+}
+// Linhas entre os dois limites, com uma a mais quando a lista está no meio de
+// uma linha. O que passa por baixo do título e do pé da página é devolvido.
+static uint8_t list_head23[69][800][3],list_foot23[480][800][3];
+static int list_open23(int count,int visible) {
+    int last=(count>visible?count-visible:0)*68;
+    if(list_first23*68+list_shift23>last){list_first23=last/68;list_shift23=0;}
+    list_count23=count;
+    list_visible23=visible;
+    rowShift22=list_shift23;
+    if(list_shift23){
+        memcpy(list_head23,pixels,sizeof list_head23);
+        if(visible<6)memcpy(list_foot23,pixels[69+68*visible],(411-68*visible)*2400);
+    }
+    int rows=visible+(list_shift23>0);
+    return rows<count-list_first23?rows:count-list_first23;
+}
+static void list_close23(void) {
+    if(list_shift23){
+        memcpy(pixels,list_head23,sizeof list_head23);
+        if(list_visible23<6)memcpy(pixels[69+68*list_visible23],list_foot23,(411-68*list_visible23)*2400);
+    }
+    rowShift22=0;
 }
 static void rows23(const char *title,const struct row23 *rows,int count) {
     dpBase();
     dpTitle(title);
-    for(int i=0;i<6 && i+list_first23<count;i++){
+    for(int i=0,n=list_open23(count,6);i<n;i++){
         const struct row23 *r=rows+i+list_first23;
         row22(i,r->title,r->kind,r->value,r->on,r->enabled);
     }
+    list_close23();
     rail23(count);
 }
 enum { NO_ROW23=-1 };
+static void list_page23(int first);          // leva a lista até a linha, com animação
 static int row_tap23(int x,int y,int count) {
     if(count>6 && x>=750 && y>=69){
         int end=count-6;
-        list_first23+=y<269?-6:6;
-        if(list_first23<0)list_first23=0;
-        if(list_first23>end)list_first23=end;
+        int first=list_first23+(y<269?-6:6);
+        list_page23(first<0?0:first>end?end:first);
         return NO_ROW23;
     }
     int r=slot22(y);
@@ -60,6 +86,9 @@ static const char *fit23(char *out,size_t size,const char *text,int font,int wid
     return out;
 }
 static void unavailable23(void) {notify23("Indisponível nesta central");}
+
+// Painéis laterais que sobem da barra inferior, no desenho da lista "Seleção".
+enum side_panel23 { NO_PANEL23, VEHICLE_PANEL23, SOURCE_PANEL23, BAND_PANEL23 };
 
 // ---- rádio ----
 static int bank23,bank_seen23=-1,saving23;
@@ -97,7 +126,7 @@ static void show_radio23(uint64_t now) {
         if(khz>=10000)snprintf(s,sizeof s,khz%100?"%u,%02u":"%u,%u",khz/1000,khz%100?khz%1000/10:khz%1000/100);
         else if(khz)snprintf(s,sizeof s,"%u",khz);
         else snprintf(s,sizeof s,"%s",state->presets_known==1?"Livre":"--");
-        vc(cx,265,s,0,khz?0xffffff:0xa8abae);
+        vc(cx,251,s,0,khz?0xffffff:0xa8abae);
     }
     for(int i=0;i<3;i++)dpDot(379+i*21,355,5,i==bank23?0xffffff:0x55565a);
     footer_begin23();
@@ -112,10 +141,19 @@ static void show_radio23(uint64_t now) {
         box(x+64,404,1,65,0x484848);
     }
     box(0,393,800,1,dpAccent());
-    footer_fold23(1);
     dpLight();
+    footer_fold23(1);
 }
 static int handoff23(enum ui23_destination destination);
+// Segurar uma memória grava nela a estação atual, como no rádio original.
+static int radio_hold23(int x,int y) {
+    int n=bank23*6+(x-24)/126;
+    if(y<150 || y>=335 || x<24 || x>=780 || n>=UI23_PRESETS)return 0;
+    if(!ask_if23(state23()->presets_known==1,UI23_DO_PRESET_SAVE,n,0))return 1;
+    saving23=0;
+    notify23("Estação memorizada");
+    return 1;
+}
 static int radio_tap23(int x,int y) {
     const struct ui23_state *state=state23();
     if(y<105 && (x<96 || x>=704)){
@@ -136,7 +174,7 @@ static int radio_tap23(int x,int y) {
         return TUNER23;
     }
     if(y>=393){                        // rodapé (colunas do dpRadio)
-        if(x<130)return BAND23;        // Faixa
+        if(x<130){vehicle_menu23=BAND_PANEL23;return TUNER23;}   // Faixa: FM ou AM
         if(x<260){ ask23(UI23_DO_STATIONS,0,0); return FM_LIST23; }
         if(x<390)return MANUAL_TUNE23; // Manual
         if(x<520){ saving23=!saving23; return TUNER23; }
@@ -193,7 +231,7 @@ static void render_fmlist23(uint64_t now) {
         else row22(0,"Lista de emissoras indisponível",PLAIN22,NULL,0,0);
         return;
     }
-    for(int i=0;i<6 && i+list_first23<state->station_count;i++){
+    for(int i=0,rows=list_open23(state->station_count,6);i<rows;i++){
         unsigned khz=state->stations[i+list_first23].khz;
         const char *name=state->stations[i+list_first23].name;
         char text[48];
@@ -201,6 +239,7 @@ static void render_fmlist23(uint64_t now) {
         snprintf(text,sizeof text,*name?"%s   %s":"%s",s,name);
         check22(i,text,live && khz==reports.radio.khz);
     }
+    list_close23();
     rail23(state->station_count);
 }
 static int fmlist_tap23(int x,int y) {
@@ -286,7 +325,8 @@ static int playback_tap23(int x,int y,uint64_t now) {
     const struct ui23_state *s=state23();
     int running=media_running23(now),bluetooth=s->source==UI23_SRC_BT;
     if(y>=393){
-        if(x<252)return SOURCES23;                     // Fonte | Seleção
+        if(x<131){vehicle_menu23=SOURCE_PANEL23;return PLAYBACK23;}   // Fonte: painel lateral
+        if(x<252)return SOURCES23;                     // Seleção
         if(x>=665)return MEDIASET23;                   // Ajustes
         if(x>=615)return PLAYBACK23;
         if(car_live23() && !running){notify23("Nenhuma mídia em reprodução");return PLAYBACK23;}
@@ -324,18 +364,21 @@ static void render_sources23(void) {
         box(24,y+67,752,1,0x747474);
     }
 }
-static int sources_tap23(int x,int y) {
-    if(header_back_tap23(x,y))return PLAYBACK23;
-    int i=y<65?-1:(y-65)/68;
-    if(i<0 || i>=source_count23())return SOURCES23;
+static int choose_source23(int i,int stay) {
     const struct ui23_state *s=state23();
     int id=source_rows23[i];
     if(car_live23() && !((s->devices>>id)&1)){
         if(id==UI23_SRC_BT)return BTSET23;
         notify23("Fonte não conectada");
-        return SOURCES23;
+        return stay;
     }
-    return ask23(UI23_DO_SOURCE,id,0)?PLAYBACK23:SOURCES23;
+    return ask23(UI23_DO_SOURCE,id,0)?PLAYBACK23:stay;
+}
+static int sources_tap23(int x,int y) {
+    if(header_back_tap23(x,y))return PLAYBACK23;
+    int i=y<65?-1:(y-65)/68;
+    if(i<0 || i>=source_count23())return SOURCES23;
+    return choose_source23(i,SOURCES23);
 }
 static int removable23(void) {
     unsigned have=state23()->devices;
@@ -420,7 +463,7 @@ static void render_dial23(void) {
     for(int i=0;i<12;i++)dpKey(24+i%3*170,142+i/3*66,170,keys[i]);
     dpKey(560,142,216,"Apagar");
     dpKey(560,208,216,"+");
-    dpKey(560,340,216,"Ligar");
+    dpKey(560,340,216,jLang?"Chamar":"Ligar");
 }
 static int dial_tap23(int x,int y) {
     size_t n=strlen(dial23);
@@ -452,10 +495,11 @@ static void render_scan23(void) {
     int count=s->paired_count+s->found_count,found;
     dpBase();
     dpTitle("Aparelhos Bluetooth");
-    for(int i=0;i<5 && i+list_first23<count;i++){
+    for(int i=0,rows=list_open23(count,5);i<rows;i++){
         const struct ui23_name *d=device23(i+list_first23,&found);
         row22(i,*d->text?d->text:"Aparelho sem nome",VALUE22,d->connected==1?"Conectado":found?"Encontrado":"Pareado",0,1);
     }
+    list_close23();
     if(!count)vt(32,99,s->bt_searching==1?"Buscando aparelhos...":"Nenhum aparelho disponível.",1,0xeeeeee);
     dpGray(26,409,748);
     vc(400,421,s->bt_searching==1?"Buscando...":"Buscar aparelhos",1,0x151515);
@@ -529,6 +573,7 @@ static void render_eq23(void) {
         return;
     }
     // Mesma página (15-som/15) sem cursor nem número: não há leitura.
+    bpage=U_AUDIO;
     dpTitle("Graves - Médios - Agudos");
     static const char *const name[]={"Graves","Médios","Agudos"};
     for(int i=0;i<3;i++){

@@ -30,6 +30,11 @@ enum signal_id {
     BAP_TEMP_L100, BAP_TEMP_R100, BAP_FLOW_L, BAP_FLOW_R, BAP_MASTER, BAP_SYNC,
     BAP_SEAT_4F, BAP_SEAT_50, BAP_SEAT_51, BAP_SEAT_52, BAP_DISPLAY_4C,
     DEV_ACC23, DEV_IGN23, PQ_RPM4_23, PQ_TEMP10_23, PQ_DIM23,
+    // Climate unit frames from an adapted CAN processor (tools/vip_climate).
+    AIR_KEYS23, AIR_LOAD23, AIR_FLAPS23, AIR_SEATS23,
+    // The same unit on its BAP channel, one property per frame.
+    BAIR_AC23, BAIR_REAR23, BAIR_RECIRC23, BAIR_DEFROST23, BAIR_SYNC23, BAIR_FAN23, BAIR_OUTLET23,
+    BAIR_TEMP_L23, BAIR_TEMP_R23, BAIR_SEAT_L23, BAIR_SEAT_R23,
     BT_SIGNAL23, BT_BATTERY23, SIGNAL_COUNT
 };
 struct sample { int value; uint64_t expires; };
@@ -245,6 +250,55 @@ static inline unsigned climate_candidates23(const struct live *s,uint64_t now) {
 // Confirmed by varying the PQ virtual inputs independently on 5532 LS.
 // These values are asynchronous. Never combine two different trip memories
 // or guess the units of a field whose unit report is missing.
+// mClima_1..4 as the car sends them: 43, frame number, length, eight bytes.
+// Bit positions from the public PQ infotainment database, not yet checked on
+// this car. The bytes after the length are leftovers of the CAN processor.
+// BAP repeats each property only every half minute, and at once on a change.
+enum { AIR_MESSAGE23=0x43, AIR_HOLD23=3000, BAIR_HOLD23=70000 };
+enum { AIR_KEY_AC=1, AIR_KEY_REAR=2 };
+enum { AIR_FLAP_RECIRC=1, AIR_FLAP_DEFROST=2, AIR_FLAP_AUTO=4, AIR_FLAP_OUTLET=8 }; // outlets: dash, feet, glass
+// Property reports of Climatronic (0x6DB, logical unit 1), single frames only.
+// Names from the public Klima1 DF 3.3 catalogue. A temperature is kept as the
+// code on the bus: its scale is not published. 0 is a code like any other.
+static inline void air_property23(struct live *s,const uint8_t *p,unsigned n,uint64_t now) {
+    if(n<3 || (p[0]!=0x30 && p[0]!=0x40) || (p[1]&0xc0)!=0x40)return;
+    const uint8_t *v=p+2;
+    const int one=n==3;
+#define BAIR(id,ok,value,max) accept(s,id,(ok)?(value):-1,0,max,now,BAIR_HOLD23)
+    switch(p[1]&63) {
+    case 0x10:BAIR(BAIR_RECIRC23,one,v[0],1);break;
+    case 0x15:BAIR(BAIR_SYNC23,n==4,v[0],1);break;
+    case 0x18:BAIR(BAIR_REAR23,one,v[0],1);break;
+    case 0x1b:BAIR(BAIR_TEMP_L23,n==4,v[0],255);break;
+    case 0x21:BAIR(BAIR_TEMP_R23,n==4,v[0],255);break;
+    case 0x1c:BAIR(BAIR_FAN23,one,v[0],7);break;
+    // Windscreen, dash, feet, mode: same order as the factory climate page.
+    case 0x1e:BAIR(BAIR_OUTLET23,n==6,!!v[1]|!!v[2]<<1|!!v[0]<<2|(v[3]==3)<<3,15);break;
+    case 0x1f:BAIR(BAIR_SEAT_L23,one,v[0],3);break;
+    case 0x25:BAIR(BAIR_SEAT_R23,one,v[0],3);break;
+    case 0x2e:BAIR(BAIR_DEFROST23,one,v[0],1);break;
+    case 0x31:BAIR(BAIR_AC23,one,v[0],1);break;
+    }
+#undef BAIR
+}
+static inline int air_frame23(struct live *s,const uint8_t *d,unsigned n,uint64_t now) {
+    if(n!=11 || d[0]!=AIR_MESSAGE23)return 0;
+    const uint8_t *b=d+3;
+    const unsigned size=d[2];
+    if(d[1]==0 && size==8) {
+        accept(s,AIR_KEYS23,(b[6]>>1&1?AIR_KEY_AC:0)|(b[0]>>2&1?AIR_KEY_REAR:0),0,3,now,AIR_HOLD23);
+        accept(s,AIR_LOAD23,b[4]>250?-1:b[4]*2/5,0,100,now,AIR_HOLD23);   // 0.4 % each
+    } else if(d[1]==1 && size==8) {
+        const int left=b[3]&7,right=b[3]>>3&7;                            // off and three levels
+        accept(s,AIR_SEATS23,left>3 || right>3?-1:left|right<<2,0,15,now,AIR_HOLD23);
+    } else if(d[1]==2 && size>=7) {
+        const int head=b[3]&1,body=b[3]>>1&1,feet=b[3]>>2&1;              // driver's outlets
+        const int defrost=b[0]>>4&1;
+        accept(s,AIR_FLAPS23,(b[0]&1?AIR_FLAP_RECIRC:0)|(defrost?AIR_FLAP_DEFROST:0)|
+               (b[3]>>3&1?AIR_FLAP_AUTO:0)|(body|feet<<1|(head|defrost)<<2)*AIR_FLAP_OUTLET,0,63,now,AIR_HOLD23);
+    } else if(d[1]==4 && size<=8)air_property23(s,b,size,now);
+    return 1;
+}
 static inline int pq_measure23(struct live *s,const uint8_t *d,unsigned n,uint64_t now) {
     if(n<3 || d[1]!=2 || (d[0]!=1 && d[0]!=2))return 0;
     int id;
@@ -340,7 +394,8 @@ static int consume_vmf(struct live *s, const uint8_t *packet, size_t size, uint6
         if(n && d[0]==0x0c) {
             // VBAP sensor counts: front, rear, right, left. An explicit
             // unsupported or incomplete layout always yields to the OEM.
-            int match=n==5 && d[1]==4 && d[2]==4 && !d[3] && !d[4];
+            // The CAN processor pads a real reply to 14 bytes.
+            int match=n>=5 && d[1]==4 && d[2]==4 && !d[3] && !d[4];
             if(hold && match)return 0;
             enum ops_layout23 layout=match ? OPS_LAYOUT_8K23 : OPS_LAYOUT_OTHER23;
             if(layout!=s->parking_layout) {
@@ -363,7 +418,7 @@ static int consume_vmf(struct live *s, const uint8_t *packet, size_t size, uint6
             return 1;
         }
         hold |= s->parking_layout==OPS_LAYOUT_OTHER23;
-        if(n==5 && (d[0]==5 || d[0]==7)) {
+        if(n>=5 && (d[0]==5 || d[0]==7)) {
             unsigned bank=d[0]==5 ? OPS_FRONT23 : OPS_REAR23;
             if(d[1] || d[2] || d[3] || d[4])s->parking_faults |= bank;
             else if(!hold)s->parking_faults &= ~bank;
@@ -404,6 +459,8 @@ static int consume_vmf(struct live *s, const uint8_t *packet, size_t size, uint6
         if(!result)return 0;
         s->radio=result>0?r:(struct radio23){0};
         s->radio_until=result>0?now+10000:0;
+    } else if (group==198 && event==0 && air_frame23(s,d,n,now)) {
+        return 1;
     } else if (group==198 && event==0 && pq_measure23(s,d,n,now)) {
         return 1;
     } else if (group==198 && event==0 && n>=7 && d[0]==1) {

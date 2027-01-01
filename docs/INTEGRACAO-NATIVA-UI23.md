@@ -244,6 +244,27 @@ O proprietário informou que a central já usa a 5532, pediu um pacote e instalo
 | Toques perdidos | A tolerância de movimento era de 12 px, e cada quadro consumia um só evento | A tolerância é de 30 px, e o gesto inteiro é processado de uma vez |
 | Tela do antifurto alterada | A UI23 redesenhava a página de código | A página de fábrica voltou, sem alteração |
 
+## Versão 6, software 5548 (2027-01-01)
+
+O HMI foi recompilado com as correções do ParkPilot, as telas novas e a leitura das mensagens do módulo CAN adaptado.
+
+- `ui23.arm`: sha256 `a251734555e7922dc5de7bb236217a98b44faa44992ee604006b06ca2136b1aa`, 26.837.808 bytes.
+- `assembly.json`: sha256 `9ffb496c9be145784b8d50e4766c4e2c214f55eedd19c139baefd8cf242e8940`.
+- Os 319 símbolos externos e as 14 bibliotecas exigidas são os mesmos da versão 5.
+
+### Como recompilar
+
+`tools/jetta_live/igdt_source/build_hmi23.sh` reúne a receita, antes espalhada em comandos avulsos.
+
+1. `build_hmi23.sh pack PASTA` prepara as fontes e um pacote com código público e deste repositório. Nenhum arquivo do firmware entra nele.
+2. Uma máquina Linux, como o Google Colab, compila os objetos com o Zig 0.17.1. Os comandos estão no início do script.
+3. `build_hmi23.sh link PASTA` roda no Mac. Gera as tabelas a partir da cópia local da 5532, depois de conferir o SHA-256, compila as seis partes da UI23 e liga o programa.
+4. `assemble_ui23.py` reúne o conjunto. Os hashes novos entram em `tools/bundle-native23.sh` e `tools/ui23_pacote/montar.py`, que recusam outro arquivo.
+
+### Pacote
+
+`montar.py` gera UI23 e UI23_REMOVER. `ensaiar.py conferir` compara os dois com a 5532 original: 3740 itens idênticos, cinco alterados (`config.txt`, `opt/stdplus.ini`, os dois scripts e `vipImage.bin`) e três deixados de fora (kernel, bootloader e firmware do Bluetooth). Os detalhes do módulo CAN estão em [tools/vip_climate](../tools/vip_climate/README.md).
+
 ## Ensaios anteriores
 
 Na versão 0.28, `igdt_source/test_direct_host.cpp` passou eventos sintéticos pelo `VmfRouter` da [reconstrução pública da 5624](https://github.com/dmaniaa/rcd330-fw/blob/b9f86a6651409a6b3a34aeaa5f08cf507ed4a043/src/hmi/README.md), pelo ouvinte, pela fila VMF e pelo núcleo gráfico da UI23. O teste proíbe uma segunda conexão. Verificou a ausência de apresentação sem permissão e a devolução do visor com ré, pedido de estacionamento, proximidade após 32 mensagens pendentes, configuração divergente e perda de comunicação. As cinco permissões vieram do teste. A comparação dos dois TARs continuou sem identificar um aplicativo da 5532 que registrasse a página.

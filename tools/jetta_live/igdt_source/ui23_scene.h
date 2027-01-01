@@ -28,6 +28,9 @@ struct Ui23Owner {
     // Optional acknowledgement after a successful swap and touch routing
     // for the same live grant. It must never create or renew a grant.
     void (*presented)(void*,uint64_t);
+    // Optional. False keeps the factory picture, for example while the unit
+    // is locked. Fills the ParkPilot readings when asked for them.
+    bool (*overlay)(void*,ui23_parking*);
 };
 const Ui23Owner& Ui23OriginalOwner();
 // Select the main menu once, before the control and display tasks start.
@@ -49,6 +52,7 @@ bool Ui23SceneOpen(const Ui23Owner&,const IgdtSkinTables&,IgdtRuntime&);
 bool Ui23ScenePrepared();
 // Snapshot under the display lock, for observation only. Never a grant.
 uint64_t Ui23RoutedTarget();
+int Ui23FrameInterval(int original);
 void Ui23SceneClose();
 bool Ui23SceneFrame(bool originalContact);
 bool Ui23RecentVehicle(uint64_t now);
@@ -59,6 +63,9 @@ void Ui23SceneInvalidate();
 
 // Called only inside the corresponding layer pass.
 bool Ui23DrawAssignedPage();
+// Factory ParkPilot and volume pages with a UI23 picture. Their touch areas,
+// commands and lifetime do not change. False draws the factory nodes.
+bool Ui23DrawOverlay(uint8_t screen);
 bool Ui23DrawPageTexture(unsigned texture);
 bool Ui23SwapChecked();
 #endif

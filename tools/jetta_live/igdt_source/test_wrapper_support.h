@@ -31,6 +31,8 @@ public:
     explicit QTimer(QObject* p) : QObject(p) {}
     void start(int = 0) { std::abort(); }
     bool isActive() const { return false; }
+    int interval() const { return 32; }
+    void setInterval(int) { std::abort(); }
 };
 class QString {
 public:
@@ -38,6 +40,10 @@ public:
     QString left(int) const { return *this; }
     int toWCharArray(wchar_t*) const { std::abort(); }
 };
+
+#include "../surface23.h"
+// The probe has no vehicle bus: the factory picture stays.
+inline bool Ui23TestParking(ui23_parking&) { return false; }
 
 template<class T> struct Ui23TestService {
     static T* Instance() { static T service; return &service; }

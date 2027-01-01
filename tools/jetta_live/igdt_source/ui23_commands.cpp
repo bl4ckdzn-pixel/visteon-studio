@@ -34,6 +34,7 @@
 #endif
 
 namespace {
+const unsigned kSeatPopupMs = 4000;
 const unsigned kSampleMs = 200, kIdleMs = 1000, kOrdersPerTick = 4;
 
 class Guard {
@@ -358,9 +359,12 @@ void ReadCar(ui23_state* s) {
     if (s->climate_ready) {
         s->climate_power = car.climMaster == 0;
         s->climate_sync = car.climSync != 0;
-        s->automatic = car.climZoneLeft[0] == 3;
-        s->flow = (car.climZoneLeft[1] ? 4 : 0) | (car.climZoneLeft[2] ? 1 : 0) |
-                  (car.climZoneLeft[3] ? 2 : 0);
+        // Windscreen, dash, feet and mode, in the order that the factory page
+        // reads them (0x00273420..0x0027452c). It never reads the fifth byte.
+        s->automatic = car.climZoneLeft[3] == 3;
+        s->flow = (car.climZoneLeft[0] ? 4 : 0) | (car.climZoneLeft[1] ? 1 : 0) |
+                  (car.climZoneLeft[2] ? 2 : 0);
+        for (int i = 0; i < 5; ++i) s->climate_raw[i] = car.climZoneLeft[i];
     }
     // The heater halves of the factory popup: left 0x52, right 0x4f.
     const uint8_t level[2] = {car.climSeatRR, car.climSeatFL};
@@ -626,6 +630,34 @@ void CarLinkTick() {
     }
 }
 
+// The factory popup tells the climate unit when it closes. In its place UI23
+// shows the change for the same four seconds, so it has to answer as well
+// (0x002b8f88). Otherwise the unit would count the popup as open for good.
+void SeatPopupTick(uint64_t now) {
+    static uint64_t since;
+    VBAPProxy* bap = VBAPProxy::Instance();
+    const CarStatus car = bap->GetCarStatus();
+    const bool left = car.climSeatPopup[0] != 0, right = car.climSeatPopup[2] != 0;
+    if ((!left && !right) ||
+        VDisplayProxy::Instance()->GetPopPageState(UI23_SEATS_POPUP) == VDisplayProxy::kPopShown) {
+        since = 0;
+        return;
+    }
+    if (!since) since = now;
+    if (now - since < kSeatPopupMs) return;
+    since = 0;
+    uint32_t word = 0x0f0f0f04u;
+    if (left) {
+        word = car.climSeatPopup[1] ? 0x030f0204u : 0x0f0f0204u;
+        bap->OnSetBAPClimateCMD(word, 0x0f);
+    }
+    if (right) {
+        word = (word & 0xff00ffffu) | 0x00020000u;
+        bap->OnSetBAPClimateCMD(word, car.climSeatPopup[3] ? 3 : 0x0f);
+    }
+    bap->ClearSeatPopupFlags();
+}
+
 void SelectProfile(int mode) {
     VBAPProxy* bap = VBAPProxy::Instance();
     const CarStatus car = bap->GetCarStatus();
@@ -865,6 +897,7 @@ void Ui23CommandTick() {
     CarPlayTick(now);
     if (g_mirrorShown && PlaneTaken()) OrderMirror(false);
     if (present) CarLinkTick();
+    SeatPopupTick(now);
     bool acted = false;
     for (unsigned i = 0; present && i < kOrdersPerTick; ++i) {
         ui23_order order;

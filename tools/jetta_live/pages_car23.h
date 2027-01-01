@@ -127,8 +127,9 @@ static int mode_tap23(int x,int y) {
 static int individual_tap23(int x,int y) {
     if(header_back_tap23(x,y))return MODE23;
     int r=slot22(y);
-    if(r>=0 && r<3)individual[r]=(individual[r]+1)%4;
-    else if(r==3){
+    // Motor, direção e clima: a central não tem leitura nem ordem para eles.
+    if(r>=0 && r<3){notify23("A central não envia estes ajustes ao carro.");return INDIVIDUAL23;}
+    if(r==3){
         individual[0]=individual[1]=individual[2]=2;
         if(state23()->profile_ready>0)ask23(UI23_DO_PROFILE_RESET,0,0);
     }else return INDIVIDUAL23;
@@ -199,12 +200,44 @@ static int half_degrees23(int temp10) {
     int half=(temp10+2)/5;
     return half<34?34:half>52?52:half;
 }
+// What the car reports when the CAN processor of the radio passes the frames
+// on, but the original service stays silent. The setpoints are not in them,
+// so both temperatures stay unknown and the page shows dashes.
+static void vip_state23(struct ui23_state *s,const struct live *r,uint64_t now) {
+    link_vip23(r,now);
+    vip_cabin23=vip_seats23=0;vip_temp23[0]=vip_temp23[1]=-1;
+    const int flaps=air_value23(r,AIR_FLAPS23,now),outlet=air_value23(r,BAIR_OUTLET23,now);
+    const struct car_climate air=link_climate23(now);
+    if(s->climate_ready<=0 && (flaps>=0 || outlet>=0) && air.has&CAR_AIR_FAN) {
+        vip_cabin23=1;
+        s->climate_ready=1;s->climate_power=air.fan>0;
+        s->climate_sync=air_value23(r,BAIR_SYNC23,now);
+        s->temp10[0]=s->temp10[1]=-1;
+        for(int i=0;i<2;i++)vip_temp23[i]=air_value23(r,BAIR_TEMP_L23+i,now);
+        s->automatic=flaps>=0?!!(flaps&AIR_FLAP_AUTO):outlet>>3;
+        s->flow=flaps>=0?flaps/AIR_FLAP_OUTLET:outlet&7;
+    }
+    if(s->seat_ready[0]<=0 && s->seat_ready[1]<=0) {
+        const int pair=air_value23(r,AIR_SEATS23,now);
+        int seat[2];
+        for(int i=0;i<2;i++)seat[i]=pair>=0?pair>>2*i&3:air_value23(r,BAIR_SEAT_L23+i,now);
+        if(seat[0]>=0 && seat[1]>=0) {
+            vip_seats23=1;
+            for(int i=0;i<2;i++){s->seat_ready[i]=1;s->seat[i]=seat[i];}
+        }
+    }
+}
+// Setpoints in half degrees, 0 while only the frames above are known.
+static int cabin_known23(const struct ui23_state *s,int temp[2]) {
+    for(int i=0;i<2;i++)temp[i]=vip_cabin23?0:half_degrees23(s->temp10[i]);
+    return s->climate_ready>0 && (vip_cabin23 || (temp[0]>0 && temp[1]>0));
+}
 static void render_climate_page23(uint64_t now) {
     static double air_at,air_phase;
     const struct ui23_climate *c=&cabin23;
     const struct ui23_state *s=state23();
-    int left=half_degrees23(s->temp10[0]),right=half_degrees23(s->temp10[1]);
-    int service=s->climate_ready>0 && left>0 && right>0;
+    int temp[2];
+    const int service=cabin_known23(s,temp),left=temp[0],right=temp[1];
     double kept=clock_push23(now);        // os jatos seguem em movimento
     for(int i=0;i<2;i++)
         dpHeat[i]=s->seat_ready[i]>0 && s->seat[i]>=0?s->seat[i]:cabin_heat23[i];
@@ -214,13 +247,14 @@ static void render_climate_page23(uint64_t now) {
         if(service){
             int on=s->climate_power!=0;
             dpOldTemp[0]=jTemp[0]=left;dpOldTemp[1]=jTemp[1]=right;
-            dpOldFan=jFan=on?3:0;         // o serviço não informa o estágio do ventilador
-            dpFanUnknown=1;
-            dpOldAC=jAC=0;
+            struct ui23_climate air={0};
+            dpFanUnknown=bridge_air23(&air,on,now);   // sem a ponte, o estágio do ventilador não é conhecido
+            dpOldFan=jFan=air.fan;
+            dpOldAC=jAC=air.ac;
             dpOldSync=jSync=s->climate_sync==1;
             jAuto=s->automatic==1;
             dpFlow=on && s->flow>0?s->flow:0;
-            dpRecirc=0;dpRearUntil=0;
+            dpRecirc=air.recirc;dpRearUntil=air.rear?last+1.:0.;
         }else{
             for(int i=0;i<2;i++){dpOldTemp[i]=c->temp2[i];jTemp[i]=c->temp2[i];}
             dpOldFan=jFan=c->fan;dpOldAC=jAC=c->ac;dpOldSync=jSync=c->sync;jAuto=c->automatic;
@@ -228,7 +262,9 @@ static void render_climate_page23(uint64_t now) {
             dpRearUntil=c->rear?last+1.:0.;
         }
         dpChangeAt=0;dpAirAt=air_at;dpAirPhase=air_phase;
+        dpClimateBack=1;
         dpClimate();                      // título, cabine, jatos e barra inferior
+        dpClimateBack=0;
         air_phase=dpAirPhase;air_at=dpAirAt;
     }else{
         box(0,0,800,480,0);
@@ -240,8 +276,9 @@ static void render_climate_page23(uint64_t now) {
             dpIndicator(i?dpArtClimateHeatRight:dpArtClimateHeatLeft,i?772:28,457,i?36:35,23,0xffc342);
             dpHeatScale(i,i?729:71,457,10);
         }
-        vc(79,7,"-- °C",1,0xabaeb5);vc(721,7,"-- °C",1,0xabaeb5);
+        vc(79,7,"-- °C",1,0xabaeb5);vc(651,7,"-- °C",1,0xabaeb5);
     }
+    bBorder(742,3,52,41,0xc2c3c5);mediaIcon(OEM_BACK,749,4,39,39,-1);
     dpFanUnknown=0;
     last=kept;
 }
@@ -250,7 +287,7 @@ static int climate_tap23(int x,int y) {
     if(y>=425 && (x<125 || x>=675)){             // bancos: desligado, 3, 2, 1
         int side=x>=400;
         const struct ui23_state *s=state23();
-        ask_if23(s->seat_ready[side]>0,UI23_DO_SEAT,side,s->seat[side]>0?s->seat[side]-1:3);
+        ask_if23(s->seat_ready[side]>0 && !vip_seats23,UI23_DO_SEAT,side,s->seat[side]>0?s->seat[side]-1:3);
     }
     return CLIMATE23;
 }
@@ -258,7 +295,7 @@ static int climate_tap23(int x,int y) {
 // ---- cronômetro ----
 static int laptimer_tap23(int x,int y,uint64_t now) {
     if(y>=42 && y<105 && x<96)return SPORT23;
-    if(y>=42 && y<105 && x>=704)return TRIP_START23;
+    if(y>=42 && y<105 && x>=704)return SPORT23;
     if(x>=385 && x<733 && y>=128 && y<245){
         double kept=clock_push23(now);
         if(y<186){ if(x<501)lapTap(400,129); }               // iniciar | pausar
@@ -363,7 +400,7 @@ static void render_mypage23(uint64_t now) {
     snprintf(text,sizeof text,"%s   %d / %d",jText("Minha página"),nPages?current+1:0,nPages);
     vc(400,51,text,2,0xffffff);
     bArrow(52,75,-1);bArrow(748,75,1);
-    if(!nPages)vc(400,220,"Nenhuma página criada",1,0xb4b6bd);
+    if(!nPages){vc(400,170,"Nenhuma página criada",1,0xffffff);bButton(270,236,260,62,"Criar página",0);box(270,297,260,2,dpAccent());}
     int n=nPages?counts[current]:0;
     for(int i=0;i<n;i++){
         int w=n==1?770:380,h=n<=2?274:134,x=15+i%2*390,y=110+i/2*140,k=pages[current][i];
@@ -377,8 +414,9 @@ static void render_mypage23(uint64_t now) {
             vc(x+w/2,y+h/2-8,text,2,0xffffff);
         }
     }
-    item(0,4,"Menu",b8_mini_pick,0);item(1,4,"Editar",b8_mini_gear,0);
-    item(2,4,"Adicionar página",b8_mini_flag,0);item(3,4,"Ajustes",b8_mini_gear,0);
+    box(0,393,800,87,0);box(0,393,800,2,dpAccent());
+    dpBarItem(0,4,"Menu",6);dpBarItem(1,4,"Editar",2);dpBarItem(2,4,"Adicionar página",1);dpBarItem(3,4,"Ajustes",-1);
+    dpLight();
 }
 static int edit_page23(int add) {
     if(add && nPages==30){notify23("Limite de 30 páginas");return MYPAGE23;}
@@ -391,7 +429,7 @@ static int edit_page23(int add) {
 static int mypage_tap23(int x,int y) {
     static const int target[]={VEHICLE23,TUNER23,CLIMATE23,MODE23,SPORT23,SPORT23,SPORT23,SPORT23,SPORT23,TRIP_START23,SPORT23,SPORT23};
     if(y>=393)return x<200?MENU23:x<400?edit_page23(0):x<600?edit_page23(1):SETTINGS23;
-    if(!nPages)return MYPAGE23;
+    if(!nPages)return x>=270 && x<530 && y>=236 && y<298?edit_page23(1):MYPAGE23;
     if(y<105){
         if(x<96 || x>=704)current=(current+(x<96?nPages-1:1))%nPages;
         return MYPAGE23;
@@ -571,13 +609,15 @@ static void render_reset23(void) {
     static const struct row23 rows[]={{"Cancelar",PLAIN22,NULL,0,1},{"Restaurar a interface UI23",PLAIN22,NULL,0,1}};
     rows23("Configurações de fábrica",rows,2);
 }
+// The colors of the unit as delivered, with no hidden choice left behind.
+static void original_colors23(void){menuTone=-1;manualHue=0;automatic=0;}
 static int reset_tap23(int x,int y) {
     if(header_back_tap23(x,y))return SETTINGS23;
     int r=row_tap23(x,y,2);
     if(r==1){                                  // só escolhas da interface, nada da central
         dpInit();
         reset_home23();
-        menuTone=-2;manualHue=0;automatic=0;brightness=8;jLang=0;unitMask=0;splash=0;
+        original_colors23();brightness=8;jLang=0;unitMask=0;splash=0;
         memset(sys_kb23,0,sizeof sys_kb23);
         dpDriver[0]=0;nPages=current=0;show_start23=0;dpLoop=1;dpSeconds=5;
         individual[0]=individual[1]=individual[2]=2;
@@ -612,7 +652,7 @@ static void render_settings23(void) {
     static const char *const cells[4]={"Tela","Personalizar HOME","Data e hora","Tela de inicialização"};
     dpBase();
     header23("Configurações do sistema");
-    for(int i=0;i<6 && i+list_first23<SYSTEM_ROWS23;i++){
+    for(int i=0,rows=list_open23(SYSTEM_ROWS23,6);i<rows;i++){
         int n=i+list_first23;
         if(n<2)for(int side=0;side<2;side++){
             int x=26+side*363;
@@ -623,10 +663,12 @@ static void render_settings23(void) {
         else if(n==5)row22(i,system_rows23[n].title,CHECK22,NULL,0,0);
         else row22(i,system_rows23[n].title,PLAIN22,NULL,0,system_rows23[n].target>=0);
     }
+    list_close23();
     rail23(SYSTEM_ROWS23);
 }
+static int settings_from23=MORE23;    // where the gears were touched
 static int settings_tap23(int x,int y) {
-    if(header_back_tap23(x,y))return MORE23;                   // ↩ volta ao menu (pág. 2)
+    if(header_back_tap23(x,y))return settings_from23;
     int r=row_tap23(x,y,SYSTEM_ROWS23);
     if(r<0)return SETTINGS23;
     if(r==0)return x<404?COLORS23:PERSONALIZE_HOME23;

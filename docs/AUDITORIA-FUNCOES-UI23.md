@@ -4,7 +4,7 @@ Auditoria de 31/12/2026, refeita depois da correção dos defeitos e da criaçã
 
 **Como foi feita.** Os botões das telas foram tocados um a um pela rota de toque, em dois modos: sem central e com uma central simulada. A imagem foi comparada antes e depois, e cada ordem emitida foi registrada. Não houve travamento nem falha de desenho. O adaptador foi testado à parte, com dublês dos serviços do HMI.
 
-**Limite.** Os comandos foram escritos e testados sobre a reconstrução pública do HMI, para a 5532, que é a versão da central. A primeira versão da UI23 abriu na central, com defeitos. A versão 2, com as correções, ainda não foi testada nela. Os comandos não foram conferidos um a um no carro.
+**Limite.** Os comandos foram escritos e testados sobre a reconstrução pública do HMI, para a 5532, que é a versão da central. A versão 2 da UI23 abriu e funciona na central. A versão 3 trouxe correções de uso, e a versão 4 tira as transições ao abrir telas e reduz o custo de cada quadro. A versão 5 desenha o volume e o ParkPilot na própria UI23, mas ignorava as leituras dos sensores 4+4 deste carro. A versão 6 corrige isso e leva o módulo CAN adaptado para o clima. As versões 4, 5 e 6 não foram confirmadas na central. Os comandos não foram conferidos um a um no carro.
 
 **Regra geral.** A tela só mostra o que a central informou. Um toque gera um pedido, e o valor muda quando a central responde. Sem resposta há 3 s, a tela mostra "Sem resposta da central" e nada é pedido. Pedidos com mais de 1,5 s são descartados.
 
@@ -36,7 +36,7 @@ O adaptador não usa funções de antifurto, código de segurança, alarme, ESC 
 ## Lê da central
 
 - Velocidade, rotação, temperatura externa, tensão da bateria, portas, ré, luzes, ignição e ParkPilot.
-- Climatização: temperaturas, ventilador, direção do ar, A/C e bancos.
+- Climatização, a partir da versão 6 e só com o [módulo CAN adaptado](../tools/vip_climate/README.md): ventilador, direção do ar, A/C, recirculação, AUTO, desembaçador e bancos. Depende de o gateway do carro mandar essas mensagens ao rádio, o que não foi confirmado. A temperatura escolhida fica em `-- °C`, porque a escala do código não tem fonte.
 - Viagem: partida, abastecimento e longo prazo, com distância, tempo, velocidade e consumo.
 - Autonomia, inspeção e troca de óleo.
 - Aparelho no USB: tipo, nome e compatibilidade com CarPlay, Android Auto e MirrorLink.

@@ -118,6 +118,11 @@ extern "C" int nw_vmf_disconnect(int h) {
 #elif defined(UI23_TEST_SOURCE_OWNER)
 #include "test_owner.inc"
 #else
+#ifdef UI23_TEST_OVERLAY
+static bool TestOverlay(void*, ui23_parking*);
+#else
+#define TestOverlay 0
+#endif
 static uint64_t Millis(void*) { return test.now; }
 static uint64_t Grant(void*) { return test.grant; }
 static void Retire(void*, uint64_t id) {
@@ -137,7 +142,7 @@ static bool Commit(void*, uint64_t id, uint64_t until, bool (*swap)()) {
 }
 static bool testHostReady() { return test.grant != 0; }
 const Ui23Owner& Ui23OriginalOwner() {
-    static const Ui23Owner testOwner = {&test, Millis, Grant, Commit, Retire, 0, testHostReady, 0, 0};
+    static const Ui23Owner testOwner = {&test, Millis, Grant, Commit, Retire, 0, testHostReady, 0, 0, TestOverlay};
     return testOwner;
 }
 
@@ -167,6 +172,10 @@ static void original(unsigned expected) {
     assert((p[240*800+400]&0xffffffu) == expected);
 }
 
+#ifdef UI23_TEST_OVERLAY
+#include "command23.h"
+#include "test_overlay.inc"
+#else
 int main() {
     const unsigned gray=0x404040, green=0x00ff00;
     gl_fb_shim_test_reset();
@@ -246,4 +255,5 @@ int main() {
     puts("OK: no swap on rejected, covered or expired frame, original scene after VMF loss");
     return 0;
 }
+#endif
 #endif

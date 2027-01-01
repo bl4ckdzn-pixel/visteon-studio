@@ -34,6 +34,17 @@ int main(void){
     assert(jl_module(&l,now,CAR_BRAKES,&m) && m.faults==3);
     frame(0x1A0,0,2,0,0,0,0,0);assert(jl_module(&l,now,CAR_BRAKES,&m) && !m.faults);      // ESP lamp is no fault
     now+=JL_FRESH;assert(!jl_module(&l,now,CAR_BRAKES,&m) && !jl_module(&l,now,CAR_GATEWAY,&m));
+    struct car_climate c,d;
+    assert(!jl_climate(&l,now,&c));
+    frame(0x5E0,0,0,0,0,125,0,2);                                                        // A/C button, half blower
+    assert(jl_climate(&l,now,&c) && c.has==(CAR_AIR_AC|CAR_AIR_REAR|CAR_AIR_FAN) && c.on==(CAR_AIR_AC|CAR_AIR_FAN) && c.fan==50);
+    car_pack_climate(p,&c,6);assert(car_unpack_climate(p,&d) && !memcmp(&c,&d,sizeof c) && !car_unpack_engine(p,&u));
+    p[8]=101;car_seal(p,CAR_CLIMATE,7);assert(!car_unpack_climate(p,&d));
+    frame(0x3E1,4,0,0,0,255,0,0);                                                        // rear window, no blower value
+    assert(jl_climate(&l,now,&c) && c.has==(CAR_AIR_AC|CAR_AIR_REAR) && c.on==CAR_AIR_REAR);
+    const uint8_t flap[7]={1};jl_frame(&l,now,0x5E1,flap,7);
+    assert(jl_climate(&l,now,&c) && c.has==15 && c.on==(CAR_AIR_REAR|CAR_AIR_RECIRC));
+    now+=JL_AIR;assert(!jl_climate(&l,now,&c));
     uint8_t s[7]={0};struct jl_listener before=l;jl_frame(&l,now,0x280,s,7);assert(!memcmp(&before,&l,sizeof l));
     puts("OK: passive torque, boost, gearbox and brake warnings (synthetic frames)");
 }

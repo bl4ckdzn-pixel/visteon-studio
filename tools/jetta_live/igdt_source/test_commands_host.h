@@ -150,12 +150,18 @@ struct VBAPProxy {
     void OnsetBapSelectProfile(uint8_t p) { Log("profile", p); }
     void OnSetBAPResetIndividualProfile() { Log("profilereset"); }
     void OnSetBAPResetDriveData(uint8_t w) { Log("tripreset", w); }
+    void OnSetBAPClimateCMD(uint32_t word, uint8_t last) {
+        char text[40]; snprintf(text, sizeof text, "climate %08x %x;", unsigned(word), unsigned(last)); calls += text;
+    }
+    void ClearSeatPopupFlags() { memset(car.climSeatPopup, 0, sizeof car.climSeatPopup); }
     void OnSetBAPClimateSeatHeaterLevel(uint8_t s, uint8_t l) { Log("seat", s, l); }
 };
 struct VDisplayProxy {
     SINGLE(VDisplayProxy)
-    VDisplayProxy() : language(0), page(0) {}
-    int language, page;
+    enum { kPopNone, kPopShown };
+    VDisplayProxy() : language(0), page(0), popup(kPopNone) {}
+    int language, page, popup;
+    int GetPopPageState(uint8_t) const { return popup; }
     int GetCurDisplayPage() const { return page; }
     int GetLanguage() const { return language; }
     bool GetTouchTone() const { return true; }

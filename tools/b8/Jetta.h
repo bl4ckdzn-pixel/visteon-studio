@@ -320,6 +320,7 @@ static void newPage(int add){
  for(int i=0;i<nEditing;i++)editing[i]=pages[current][i];
  bShow(21);
 }
+static unsigned dpAccent(void);static void dpLight(void);static void dpBarItem(int n,int count,const char *name,int icon);
 static void jPages(void){
  bBase();char str[48];
  if(bpage==21){
@@ -329,7 +330,8 @@ static void jPages(void){
      if(k)snprintf(str,sizeof str,"%d  %s",k,jText(widgets[i]));else snprintf(str,sizeof str,"%s",widgets[i]);
      bButton(14+i%4*195,112+i/4*90,185,78,str,k>0);
    }
-   item(0,3,"Cancelar",b8_mini_pick,0);item(1,3,"Limpar",b8_mini_gear,0);item(2,3,"Salvar página",b8_mini_flag,nEditing!=0);return;
+   box(0,393,800,87,0);box(0,393,800,2,dpAccent());
+   dpBarItem(0,3,"Cancelar",3);dpBarItem(1,3,"Limpar",4);dpBarItem(2,3,"Salvar página",5);dpLight();return;
  }
  snprintf(str,sizeof str,"%s   %d / %d",jText("Minha página"),current+1,nPages);vc(400,51,str,2,0xffffff);bArrow(52,75,-1);bArrow(748,75,1);
  int n=counts[current];

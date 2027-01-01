@@ -12,6 +12,8 @@
 #include "priority23.h"
 #include "signals23.h"
 #include "panel.h"
+#include "parking23.h"
+#include <stdatomic.h>
 #include "touch23.h"
 #include "climate23.h"
 #include "klima33.h"
@@ -43,6 +45,7 @@ static unsigned session23(uint64_t now) {
     if(!primary_menu)return lifetime23(&reports,1,now);
     return in_standby(&reports,now)?0:SESSION23_MS;
 }
+static int started23;        // the main menu already ran in this process
 static uint64_t painted23;   // last frame handed to the host
 static int calibration23[7], indicator_shown;
 static struct Touch23 input23;
@@ -53,6 +56,14 @@ static uint64_t last_input_ms;
 static uint64_t contact_ms;
 enum { TAP_TIMEOUT_MS=1500, TAP_SLOP=30 };   // dedo treme com o carro andando
 #include "pages23.h"
+static int slide_side23;             // sentido do arraste que troca a página, 0 sem movimento
+static int footer_page_now23(void) { return footer_page23(page); }
+static int fold_eased23(void) { return primary_menu; }
+#include "motion23.h"
+static void list_page23(int first) {
+    if(primary_menu)list_glide23(first*68,frame_now23);
+    else list_first23=first;
+}
 
 // Only the 42 px status strip of the private menu is dynamic. Keep the
 // static tiles in the existing RGB buffer. Every swap still needs a new
@@ -88,6 +99,8 @@ void ui23_background(void) {
     visible=indicator_shown=0;
     cancel_contact23();
     calibration23[6]=0;
+    motion_stop23();
+    shown23=NULL;
     observed=(struct observations23){0};
     ex23=(struct ex_data23){0};
     if(aux23>=AUX_FIRST)aux23=AUX_VOLTS;
@@ -111,23 +124,35 @@ static void interrupt23(void) {
     }
 }
 
+static void home_page23(void) {
+    page=MENU23;
+    vehicle_menu23=0;
+    depth=0;
+}
+
 void ui23_disconnect(void) {
     interrupt23();
     // A disconnected listener did not observe an end to parking. Hold
     // each bank and the popup separately until its own explicit clear.
     invalidate_readings23(&reports);
     drop_orders23();
-    page=MENU23;
-    vehicle_menu23=0;
-    depth=0;
+    // As the main menu, a dropped link is repaired in the background. Going
+    // back to the tiles in the middle of a drive would look like a crash.
+    if(!primary_menu)home_page23();
     car_clear();
 }
 
 void ui23_stop(void) {
     ui23_disconnect();
     menu_tiles=-1;
-    if(art)munmap(art,B8_BYTES);
-    art=NULL;
+#ifdef VST_EMBEDDED23
+    // Unpacking the artwork again takes long enough to be seen.
+    if(!primary_menu)
+#endif
+    {
+        if(art)munmap(art,B8_BYTES);
+        art=NULL;
+    }
     host=(struct ui23_host){0};
     request23=NULL;
     aux23=AUX_VOLTS;
@@ -157,6 +182,7 @@ int ui23_start(const struct ui23_host *provided,const char *font_path,const char
     if(!font_path || !atlas_path || !load_font_file23(font_path) ||
        !load_discover_file23(atlas_path,0))return 0;
     load_side_file23(atlas_path,"volume5532.raw",volumeArt,sizeof volumeArt);
+    load_side_file23(atlas_path,"park5532.raw",parkArt,sizeof parkArt);
     load_media_file23(atlas_path);   // ícones OEM (opcional; vazio sem o arquivo)
 #ifdef VST_IN_PROCESS23
     load_diag_file23(atlas_path);    // raio-x do Diagnóstico (opcional; diag.raw)
@@ -164,8 +190,9 @@ int ui23_start(const struct ui23_host *provided,const char *font_path,const char
 #endif
     dpInit();   // estado inicial b8 igual ao da referência (mostradores, listas, opções)
     host=*provided;
-    page=MENU23;
-    prepare_menu_tiles(page);
+    if(!primary_menu || !started23)home_page23();
+    started23=1;
+    if(page==MENU23 || page==MORE23)prepare_menu_tiles(page);
     return 1;
 }
 
@@ -235,6 +262,7 @@ void ui23_receive_at(const uint8_t *packet,size_t length,uint64_t received_ms) {
     if(packet[20]==VMF23_HMI_POWER && packet[21]==VMF23_WAKE) {
         consume_vmf(&reports,packet,length,received_ms);
         ui23_disconnect();
+        home_page23();
         return;
     }
     // Do not let a fresh report silently revive an expired interval.
@@ -313,47 +341,255 @@ int ui23_foreground(uint64_t serial) {
     return 1;
 }
 
-int ui23_draw(void) {
-    uint64_t now;
-    if(!read_clock23(&now) || !allowed23(now))return 0;
-    // Painting 800x480 for every bus report left no time for the buttons.
-    // Repaint at once after a touch or page change, otherwise a few times
-    // per second, enough for the clock, the needles and the volume popup.
-    if(primary_menu && visible && painted23 && now>=painted23 &&
-       now-painted23<(page==MIRROR23 || now-last_touch23<1500?40u:100u)) {
-        deadline=now+session23(now);
-        return 1;
+// Repaint at once after a touch or page change and on every tick while
+// something moves. Otherwise a few times per second is enough for the clock,
+// the needles and the volume popup, and leaves the processor to the car.
+static unsigned interval23(uint64_t now) {
+    if(slide23.on && slide23.finger && slide23.ready && slide23.dx==slide23.drawn)return 100;
+    if(scroll23.on && scroll23.finger && list_px23()==scroll23.drawn)return 100;
+    if(motion_on23())return 0;
+    if(fold_to23!=(footer_page23(page) && !footer_visible23(now)?256:0))return 0;
+    if(dpHandsMoving)return 0;
+    if(climate_visible23(&panel_climate23,now))return 30;       // air jets and seat heat move
+    if(page==MIRROR23 || now-last_touch23<1500)return 30;
+    switch(page){
+    case SPORT23:case LAPTIMER23:case OFFROAD23:case CLIMATE23:case MODE23:return 30;
+    case PHOTOS23:return 60;
     }
-    update_audio23(&panel_audio23,&reports,1,now);
-    frame_now23=now;
-    status_live23=&reports;
-    int indicator=climate_visible23(&panel_climate23,now);
-    projecting23=0;
-    if(indicator || (page!=MENU23 && page!=MORE23))menu_tiles=-1;
-    if(start_until23==START_PENDING23)start_until23=now+2500;
-    if(now>=start_until23)start_until23=0;
-    if(indicator) {
-        render_climate23(&panel_climate23,now,&klima_rx);
-    } else if(start_until23) {
-        startArt(0);
-        menu_tiles=-1;
-        save_surface();
-    } else if(page==MENU23 || page==MORE23) {
+    return 100;
+}
+
+// The current page, complete, into pixels.
+static int paint_page23(uint64_t now) {
+    list_count23=0;
+    footer_ready23=0;
+    if(page==MENU23 || page==MORE23) {
         car_use_vmf(&reports,1,now);
         link_dials23(now);
         prepare_menu_tiles(page);
         dpStatusLine();
         save_surface();
         if(notice23 && now<notice_until23)menu_tiles=-1; // the notice covered some tiles
-    } else if(!draw_page23(now)) {
-        ui23_background();
-        return 0;
-    } else if(vehicle_menu23) {
-        render_vehicle_menu23();
-        save_surface();
+    }else {
+        menu_tiles=-1;
+        if(!draw_page23(now))return 0;
     }
-    if(projecting23)memset(pixels,0,sizeof pixels);   // no notice or footer over the phone
-    else stop_contact23();
+    return 1;
+}
+
+// The page uncovered by the finger, painted once. The routes, the history
+// and the touch target stay on the page the driver is still holding.
+static int uncover_page23(uint64_t now) {
+    struct neighbor23 n;
+    int kept=page,slot=slot_now23();
+    if(!clean23 && !paint_page23(now))return 0;
+    memcpy(from23,pixels,sizeof from23);
+    if(!neighbor23(slide23.side,&n))return 0;
+    page=n.page;
+    take_slot23(n.slot);
+    int ok=paint_page23(now);
+    page=kept;
+    take_slot23(slot);
+    clean23=0;
+    slide23.ready=1;
+    return ok;
+}
+
+// Side panel: the dimmed page stays still and only the panel rises.
+static const uint8_t *raise_panel23(uint64_t now) {
+    int h=panel_height23(),top=PANEL_END23-h;
+    int p=progress23(now,panel_move23.begin,PANEL_MS23),off=h-h*ease23(p)/1024;
+    if(p==1024){panel_move23.on=0;return &pixels[0][0][0];}
+    memcpy(out23,from23,sizeof out23);
+    for(int y=top+off;y<FOOTER_TOP23;y++)
+        memcpy(out23[y][PANEL_X23],pixels[y-off][PANEL_X23],PANEL_W23*3);
+    return &out23[0][0][0];
+}
+
+// The dials grow with the folding bar. Painting them at every size does not fit
+// in a 60 Hz frame, so both ends are painted once and mixed.
+static const uint8_t *grow_dials23(uint64_t now) {
+    fold_step23(now);
+    if(!fold_moving23()){grow_on23=0;return NULL;}
+    if(!grow_on23 || grow_to23!=fold_to23) {
+        int kept=fold23;
+        if(shown23!=&from23[0][0][0])memcpy(from23,shown23,sizeof from23);
+        grow_from23=kept;
+        fold23=grow_to23=fold_to23;
+        int ok=paint_page23(now);
+        fold23=kept;
+        if(!ok || !read_clock23(&now))return NULL;
+        fold_at23=now>16?now-16:now;
+        fold_step23(now);
+        grow_on23=1;
+    }
+    footer_compose23();
+    int a=(fold23-grow_from23)*256/(grow_to23-grow_from23);
+    memcpy(out23,pixels,42*2400);
+    const uint8_t *s=from23[42][0],*e=pixels[42][0];
+    uint8_t *o=out23[42][0];
+    for(int i=0;i<(FOOTER_TOP23-42)*2400;i++)o[i]=(s[i]*(256-a)+e[i]*a)>>8;
+    memcpy(out23[FOOTER_TOP23],pixels[FOOTER_TOP23],(480-FOOTER_TOP23)*2400);
+    return &out23[0][0][0];
+}
+
+// A step made only of rows that are already painted, or NULL.
+static const uint8_t *move_frame23(uint64_t now) {
+    if(slide23.on) {
+        if(slide23.finger){
+            if(!slide23.ready && !uncover_page23(now)){motion_stop23();return NULL;}
+            return compose_slide23(now);
+        }
+        if(!slide23.begin)return NULL;       // the new page is still to be painted
+        int p=progress23(now,slide23.begin,slide23.ms);
+        if(p==1024){
+            int back=!slide23.commit;
+            slide23.on=0;
+            if(back)clean23=0;
+            return NULL;
+        }
+        slide23.dx=slide23.start+(slide23.target-slide23.start)*ease23(p)/1024;
+        return compose_slide23(now);
+    }
+    if(panel_move23.on && panel_move23.ready)return raise_panel23(now);
+    if(page==COLORS23 && scroll23.on && clean23 && painted23 && now-full_at23<100) {
+        scroll_step23(now);                  // only the strip moves
+        draw_colors23();
+        scroll23.drawn=list_px23();
+        return &pixels[0][0][0];
+    }
+    int grows=page==SPORT23 || page==OFFROAD23;
+    if(grows && clean23 && shown23 && painted23 && footer_ready23 && !scroll23.on && !vehicle_menu23 &&
+       (grow_on23 || fold_to23!=(footer_visible23(now)?0:256)))return grow_dials23(now);
+    grow_on23=0;
+    if(clean23 && painted23 && footer_ready23 && !grows && !scroll23.on && !vehicle_menu23 &&
+       now-full_at23<100) {
+        fold_step23(now);
+        footer_compose23();
+        return &pixels[0][0][0];
+    }
+    return NULL;
+}
+
+static int hands_page23;             // página cujos ponteiros já estão na tela
+int ui23_animating(void) {
+    return primary_menu && visible && (pressed || dpHandsMoving || motion_on23());
+}
+
+// The factory strip also appears when the level cannot change, at either end.
+static atomic_uint volume_keys23;
+static unsigned volume_seen23;
+static uint64_t volume_key_at23;
+static int strip_rows23;
+void ui23_volume_key(void) { atomic_fetch_add_explicit(&volume_keys23,1,memory_order_relaxed); }
+int ui23_projection_strip(void) { return projecting23?strip_rows23:0; }
+
+static void volume_notice23(uint64_t now) {
+    if(volume_key_at23 && now-volume_key_at23>=AUDIO23_HOLD_MS)volume_key_at23=0;
+    if(!volume_key_at23 || !reports.level_known)return;
+    if(!panel_audio23.visible)panel_audio23.from=audio_level23(&panel_audio23);
+    panel_audio23.visible|=AUDIO23_VOLUME;
+}
+
+unsigned ui23_volume_state(void) {
+    if(!art || !reports.level_known)return 0;
+    return 1u<<31|dpAccent()<<7|(reports.mute_known && reports.mute_on)<<6|(unsigned)(reports.level&63);
+}
+// The page is not on screen here. Its next frame has to start from nothing.
+static void borrow_pixels23(void) {
+    visible=0;
+    painted23=0;
+    clean23=0;
+    shown23=NULL;
+    menu_tiles=-1;
+    motion_stop23();
+}
+const uint8_t *ui23_volume_strip(int *rows) {
+    if(!ui23_volume_state())return NULL;
+    struct audio23 a={.visible=AUDIO23_VOLUME,.level=reports.level,
+                      .muted=reports.mute_known?reports.mute_on:-1};
+    borrow_pixels23();
+    draw_audio_notice23(&a,62,AUDIO23_MOVE_MS);
+    *rows=62;
+    return &pixels[0][0][0];
+}
+const uint8_t *ui23_parking_frame(const struct ui23_parking *p) {
+    if(!art || !p || !parkArt[(PARK_CAR_W*(PARK_CAR_H/2)+PARK_CAR_W/2)*4+3])return NULL;
+    borrow_pixels23();
+    draw_parking23(p);
+    return &pixels[0][0][0];
+}
+
+int ui23_draw(void) {
+    uint64_t now;
+    if(!read_clock23(&now) || !allowed23(now))return 0;
+    unsigned keys=atomic_load_explicit(&volume_keys23,memory_order_relaxed);
+    int knob=keys!=volume_seen23;
+    if(knob)volume_key_at23=now;
+    volume_seen23=keys;
+    if(!knob && primary_menu && visible && painted23 && now>=painted23 && now-painted23<interval23(now)) {
+        deadline=now+session23(now);
+        return 1;
+    }
+    update_audio23(&panel_audio23,&reports,1,now);
+    volume_notice23(now);
+    frame_now23=now;
+    status_live23=&reports;
+    int indicator=climate_visible23(&panel_climate23,now);
+    if(start_until23==START_PENDING23)start_until23=now+2500;
+    if(now>=start_until23)start_until23=0;
+    if(indicator || start_until23 || !primary_menu)motion_stop23();
+    const uint8_t *frame=primary_menu && !indicator && !start_until23?move_frame23(now):NULL;
+    if(!frame) {
+        projecting23=0;
+        clean23=0;
+        full_at23=now;
+        fold_step23(now);
+        scroll_step23(now);
+        dpHandStep=painted23 && hands_page23==page && now-painted23<300?1-exp(-(double)(now-painted23)/80):1;
+        dpHandsMoving=0;
+        hands_page23=page;
+        frame=&pixels[0][0][0];
+        if(indicator) {
+            menu_tiles=-1;
+            render_climate23(&panel_climate23,now,&klima_rx);
+        } else if(start_until23) {
+            startArt(0);
+            menu_tiles=-1;
+            save_surface();
+        } else if(!paint_page23(now)) {
+            ui23_background();
+            return 0;
+        } else {
+            scroll23.drawn=list_px23();
+            clean23=!vehicle_menu23;
+        }
+        if(vehicle_menu23 && !indicator && !start_until23) {
+            menu_tiles=-1;
+            dim_page23();
+            if(panel_move23.on)memcpy(from23,pixels,sizeof from23);
+            draw_panel23();
+            if(panel_move23.on && read_clock23(&now)) {
+                panel_move23.ready=1;
+                panel_move23.begin=now>16?now-16:now;
+                frame=raise_panel23(now);
+            }else draw_panel_tip23();
+            save_surface();
+        }
+        if(projecting23) {
+            // No footer over the phone. The volume strip is the only exception.
+            memset(pixels,0,sizeof pixels);
+            strip_rows23=panel_audio23.visible?62:0;
+            draw_audio_notice23(&panel_audio23,62,now);
+        }
+        else stop_contact23();
+        if(slide23.on && slide23.commit && !slide23.begin && read_clock23(&now)) {
+            // Count from here: painting a rich page must not eat the movement.
+            slide23.begin=now>16?now-16:now;
+            slide23.dx=slide23.start+(slide23.target-slide23.start)*ease23(progress23(now,slide23.begin,slide23.ms))/1024;
+            frame=compose_slide23(now);
+        }
+    }
     // Foreground can disappear while drawing. Never submit that frame.
     if(!read_clock23(&now) || !allowed23(now))return 0;
     if(indicator && !climate_visible23(&panel_climate23,now)) {
@@ -361,11 +597,12 @@ int ui23_draw(void) {
         return 0;
     }
     uint64_t until=now+session23(now);
-    if(!host.present(host.ctx,active_grant,&pixels[0][0][0],until)) {
+    if(!host.present(host.ctx,active_grant,frame,until)) {
         ui23_background();
         return 0;
     }
     if(!read_clock23(&now) || !allowed23(now))return 0;
+    shown23=frame;
     deadline=until;
     // A host can queue touches during rendering or presentation. The new
     // target becomes interactive only after presentation has completed.
@@ -400,6 +637,8 @@ int ui23_draw_granted(void) {
 }
 
 static void select_page23(int target) {
+    int from=page,side=slide_side23;
+    slide_side23=0;
     if(primary_menu) {
         if(target==RETURN_OEM23) {
             if(page==PERSONALIZE_HOME23 && editing_home23>=0) {   // grade -> visão geral
@@ -422,7 +661,8 @@ static void select_page23(int target) {
     if(target>=0) {
         if(target!=page){
             vehicle_menu23=0;
-            list_first23=0;
+            list_first23=target==COLORS23?first_color23():0;
+            list_shift23=0;
             saving23=0;
             trip_armed23=-1;
             if(page==PHOTOS23)dpPlay=0;
@@ -432,6 +672,12 @@ static void select_page23(int target) {
         // calibrated stream's last axes while the same grant is active:
         // the Atmel driver omits unchanged coordinates on the next tap.
         contact_ms=0;
+        if(primary_menu && target!=from) {
+            // Opening, closing and the arrows cut straight to the page. Only
+            // a page already following the finger finishes its movement.
+            if(side)slide_page23(from,target,side);
+            else motion_stop23();
+        }
         page=target;
         visible=0; // Ignore further input until this page has been presented.
     }
@@ -439,13 +685,19 @@ static void select_page23(int target) {
 
 static void complete_tap23(int x,int y,uint64_t now) {
     int from=page,target=route_private23(x,y,now);
+    if(target==SETTINGS23 && from!=SETTINGS23 && (status_bar_page23(from) || from==MODE23))settings_from23=from;
     // With a compatible iPhone the App-Connect tile goes straight to CarPlay.
     if(target==APPCONN23 && (from==MENU23 || from==MORE23) && carplay_offered23())
         target=open_carplay23(from);
+    if(vehicle_menu23 && primary_menu && !panel_move23.on) {
+        memset(&panel_move23,0,sizeof panel_move23);
+        panel_move23.on=1;
+        fold23=fold_to23=0;          // the panel rises from the full bar
+    }
     select_page23(target);
 }
 
-int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination source) {
+static int source_page23(enum ui23_destination source) {
     int dest;
     switch(source) {
     case UI23_RADIO:dest=TUNER23;break;
@@ -456,10 +708,37 @@ int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination sou
     case UI23_PHONE:dest=PHONE23;break;
     case UI23_CONNECT:dest=CONNECT23;break;
     case UI23_CAR:dest=VEHICLE23;break;
-    default:return 0;
+    case UI23_CABIN:dest=CLIMATE23;break;
+    default:return -1;
     }
-    if(!primary_menu || !target || pressed || ui23_touch_generation(serial)!=target)return 0;
-    if(page!=dest)select_page23(dest);
+    return dest;
+}
+// A key on the dashboard opens its page at once, without the passage of the
+// page before it. The bar comes back so that the new page shows its functions.
+static void open_source23(int dest) {
+    if(page!=dest) {
+        select_page23(dest);
+        motion_stop23();
+    }
+    vehicle_menu23=NO_PANEL23;
+    last_touch23=last_ms;
+    painted23=0;
+}
+
+int ui23_select_source(uint64_t serial,uint64_t target,enum ui23_destination source) {
+    int dest=source_page23(source);
+    if(dest<0 || !primary_menu || !target || pressed || ui23_touch_generation(serial)!=target)return 0;
+    open_source23(dest);
+    return 1;
+}
+
+int ui23_prepare_source(enum ui23_destination source) {
+    int dest=source_page23(source);
+    if(dest<0 || !primary_menu || !host.present)return 0;
+    stop_contact23();
+    cancel_contact23();
+    start_until23=0;
+    open_source23(dest);
     return 1;
 }
 
@@ -474,6 +753,9 @@ void ui23_touch(uint64_t serial,enum ui23_contact phase,int x,int y) {
     uint64_t now;
     if(!serial || serial!=active_grant || !read_clock23(&now) || !allowed23(now) ||
        !visible || indicator_shown || calibration23[6])return;
+    // Between two frames the host state can be newer than the last frame. The
+    // orders of this touch must not take it for a sample from the future.
+    frame_now23=now;
     if(projecting23 && page!=MIRROR23) {
         pressed=0;
         project_contact23(phase,x,y);
@@ -481,6 +763,7 @@ void ui23_touch(uint64_t serial,enum ui23_contact phase,int x,int y) {
     }
     if((unsigned)x>=800 || (unsigned)y>=480 || phase==UI23_CANCEL) {
         pressed=0;
+        drag_settle23(now,0);        // a finger that leaves the glass lets go of the page
         return;
     }
     if(phase!=UI23_MOVE)painted23=0;
@@ -489,15 +772,35 @@ void ui23_touch(uint64_t serial,enum ui23_contact phase,int x,int y) {
         contact_ms=now;
         start_x=x;
         start_y=y;
+        if(primary_menu)gesture_begin23(x,y,now);
         // Barra diminuída: os ícones continuam valendo no primeiro toque. Só a
-        // faixa dos rótulos, que não está à vista, apenas reabre a barra.
-        footer_reveal23=y>=FOOTER_TOP23 && y<FOOTER_FOLD23 && footer_page23(page) && !footer_visible23(now);
+        // faixa dos rótulos e as setas dos mostradores, que não estão à vista,
+        // apenas reabrem a barra.
+        int hidden=(y>=FOOTER_TOP23 && y<FOOTER_FOLD23) || (y>=350 && y<FOOTER_TOP23 && (page==SPORT23 || page==OFFROAD23)) ||
+                   (y>=61 && y<106 && x>=96 && x<704 && (page==SPORT23 || page==OFFROAD23));
+        footer_reveal23=hidden && footer_page23(page) && !footer_visible23(now);
         last_touch23=now;                       // reexibe a barra
         return;
     }
     if(!pressed)return;
+    if(primary_menu && phase!=UI23_DOWN) {
+        // The lift repeats the last position. A drag that never left the
+        // tolerance of a tap, on a shaking road, is still that tap.
+        int dragging=gesture_move23(x,y,now);
+        if(dragging && phase==UI23_MOVE)return;
+        if(dragging || (phase==UI23_UP && gesture23.far>=1000)) {
+            int tap=dragging && gesture23.far<=TAP_SLOP && now-contact_ms<TAP_TIMEOUT_MS;
+            pressed=0;
+            drag_settle23(now,tap);
+            if(tap && !footer_reveal23)complete_tap23(start_x,start_y,now);
+            footer_reveal23=0;
+            return;
+        }
+    }
     if(now-contact_ms>=TAP_TIMEOUT_MS || abs(x-start_x)>TAP_SLOP || abs(y-start_y)>TAP_SLOP ||
        (phase!=UI23_UP && phase!=UI23_MOVE)) {
+        if(primary_menu && page==TUNER23 && !vehicle_menu23 && !footer_reveal23 && now-contact_ms>=TAP_TIMEOUT_MS &&
+           abs(x-start_x)<=TAP_SLOP && abs(y-start_y)<=TAP_SLOP)radio_hold23(start_x,start_y);
         pressed=0;
         return;
     }
@@ -688,6 +991,7 @@ static void bap_popup23(uint64_t serial,uint64_t now) {
     int tl=rl/50, tr=rr/50;                     // PROVISIONAL half-degC; confirm on car
     if(tl<34 || tl>52 || tr<34 || tr>52)return; // outside setpoint window -> no popup
     static int seen, pl, pr;
+    if(car_known23 && now-car23.sampled_ms<STATE_MS23 && car23.climate_ready>0)return; // state_popup23 knows more
     int ev=0;
     if(seen && tl!=pl)ev=UI23_TEMP_L;
     else if(seen && tr!=pr)ev=UI23_TEMP_R;
@@ -696,6 +1000,80 @@ static void bap_popup23(uint64_t serial,uint64_t now) {
     struct ui23_climate c={.sampled_ms=now,.temp2={(uint8_t)tl,(uint8_t)tr},
                            .event=(uint8_t)ev};
     ui23_indicate(serial,&c);
+}
+// The unit's own climate and seat heater readings, as sent by the car. One
+// popup per change. The first reading is only a baseline, a page that already
+// shows the climate needs none, and nothing unknown is ever filled in.
+static struct { int seats,air,vip,code[2],seat[2],temp[2],power,sync,automatic,flow,bridge,on,stage; } seen_state23;
+int ui23_seats_known(void) {
+    uint64_t now;
+    return read_clock23(&now) && car_known23 && now>=car23.sampled_ms &&
+           now-car23.sampled_ms<STATE_MS23 && car23.seat_ready[0]>0 && car23.seat_ready[1]>0;
+}
+static int code_moved23(int side) {
+    return vip_temp23[side]>=0 && seen_state23.code[side]>=0 && vip_temp23[side]!=seen_state23.code[side];
+}
+static void state_popup23(uint64_t now) {
+    const struct ui23_state *s=&car23;
+    int temp[2];
+    const int air=cabin_known23(s,temp),left=temp[0],right=temp[1];
+    const int seats=s->seat_ready[0]>0 && s->seat_ready[1]>0 && s->seat[0]>=0 && s->seat[0]<=3 &&
+                    s->seat[1]>=0 && s->seat[1]<=3;
+    const struct car_climate link=link_climate23(now);
+    int event=0;
+    if(seats && seen_state23.seats) {
+        if(s->seat[0]!=seen_state23.seat[0])event=UI23_SEAT_L;
+        else if(s->seat[1]!=seen_state23.seat[1])event=UI23_SEAT_R;
+    }
+    const int flow=s->flow>0?s->flow&7:0;
+    if(!event && air && seen_state23.air && seen_state23.vip==vip_cabin23) {
+        const int moved=flow^seen_state23.flow;
+        if((s->climate_power!=0)!=seen_state23.power)event=UI23_POWER;
+        else if(left!=seen_state23.temp[0] || code_moved23(0))event=UI23_TEMP_L;
+        else if(right!=seen_state23.temp[1] || code_moved23(1))event=UI23_TEMP_R;
+        else if((s->climate_sync==1)!=seen_state23.sync)event=UI23_SYNC;
+        else if((s->automatic==1)!=seen_state23.automatic)event=UI23_AUTO;
+        else if(moved)event=moved&DP_GLASS?UI23_GLASS:moved&DP_FACE?UI23_FACE:UI23_FEET;
+        else {
+            const int known=link.has&seen_state23.bridge,changed=(link.on^seen_state23.on)&known;
+            if(changed&CAR_AIR_AC)event=UI23_AC;
+            else if(changed&CAR_AIR_RECIRC)event=UI23_RECIRC;
+            else if(changed&CAR_AIR_REAR)event=UI23_REAR;
+            // The automatic mode moves the blower all the time. Nobody asked for that.
+            else if(known&CAR_AIR_FAN && link23.stage!=seen_state23.stage && s->climate_power && s->automatic!=1)
+                event=UI23_FAN;
+        }
+    }
+    seen_state23.bridge=link.has;seen_state23.on=link.on;seen_state23.stage=link23.stage;
+    const int side=event==UI23_TEMP_R,rise=vip_temp23[side]>seen_state23.code[side];
+    for(int i=0;i<2;i++)seen_state23.code[i]=vip_temp23[i];
+    seen_state23.seats=seats;seen_state23.air=air;seen_state23.vip=vip_cabin23;
+    if(seats)for(int i=0;i<2;i++)seen_state23.seat[i]=s->seat[i];
+    if(air) {
+        seen_state23.temp[0]=left;seen_state23.temp[1]=right;
+        seen_state23.power=s->climate_power!=0;seen_state23.sync=s->climate_sync==1;
+        seen_state23.automatic=s->automatic==1;seen_state23.flow=flow;
+    }
+    if(!event || !active_grant || page==CLIMATE23 || ui23_projecting())return;
+    struct ui23_climate c={.sampled_ms=now,.event=(uint8_t)event};
+    int unknown=1;
+    if(seats)for(int i=0;i<2;i++)c.heat[i]=(uint8_t)s->seat[i];
+    if(!seat_event23(event)) {
+        const int on=s->climate_power!=0;
+        c.temp2[0]=(uint8_t)(vip_cabin23?1:left);c.temp2[1]=(uint8_t)(vip_cabin23?1:right);
+        if(vip_cabin23 && event==(side?UI23_TEMP_R:UI23_TEMP_L))c.temp2[side]=rise?2:1;
+        unknown=bridge_air23(&c,on,now);
+        c.flow=on?(uint8_t)flow:0;
+        c.sync=s->climate_sync==1;c.automatic=s->automatic==1;
+    }
+    // The climate page reads the service itself. Keep the stand-in stage out of it.
+    const struct ui23_climate cabin=cabin23;
+    if(ui23_indicate(active_grant,&c)) {
+        panel_climate23.from_state=unknown;
+        // Only the direction of the change is known, not the two values.
+        if(vip_cabin23 && event==(side?UI23_TEMP_R:UI23_TEMP_L))panel_climate23.previous.temp2[side]=rise?1:2;
+    }
+    cabin23=cabin;
 }
 int ui23_journey_report(uint64_t serial,const struct ui23_trip *t) {
     if(!t || !current_sample23(serial,t->sampled_ms) || t->period>UI23_LONG ||

@@ -93,29 +93,29 @@ static B8Sprite dpProfileIcon(void){
  static const B8Sprite icons[]={dpMode0,dpMode1,dpMode2,dpMode3,dpMode4};
  return icons[profile];
 }
-static void dpMenu(void){
+static void dpTile(int n,int x,int y){
  const char *labels[]={"Rádio","Mídia","Car-Net","App-Connect","Telefone","Veículo","Navegação","Trânsito",
   "Aplicativos","Imagens","Ajustes","Modo de condução","Som","Climatização",0,0};
  const B8Sprite icon[]={dpArtRadio,dpArtMedia,dpArtOnline,dpArtConnect,dpArtPhone,dpArtCar,dpArtNav,dpArtTraffic,
   dpArtTV,dpArtPhoto,dpArtSetup,{0},dpArtSound,dpArtClimate,{0},{0}};
- box(0,0,800,480,0);
- for(int i=0;i<8;i++){
-  int n=i+(bpage==9?8:0),x=55+180*(i%4),y=51+194*(i/4),cx=x+75;
-  if(!labels[n])continue;
-  grad(x,y,150,108,0x262729,0x080809);
-  // Preserve the top edge used by the host's first-frame check.
-  box(x,y,150,1,0x78797e);
-  for(int j=0;j<108;j++){int c=fade(0x555557,0x141415,j*2);px(x,y+j,c);px(x+149,y+j,c);}
-  if(n==11){
-   // The profile artwork has extra transparent space below the road.
-   smallIcon(dpProfileIcon(),cx,y+68,70,0,0);
-   smallIcon(dpProfileIcon(),cx,y+66,70,0,0xddddde);
-  }
-  else sprite(icon[n],x,y,-1);
-  unsigned hue=dpAccent();
-  box(x,y+107,150,1,hue);shineColor(x,y+108,150,184,hue);
-  vc(cx,y+119,labels[n],0,0xffffff);
+ int cx=x+75;
+ if(!labels[n])return;
+ grad(x,y,150,108,0x262729,0x080809);
+ // Preserve the top edge used by the host's first-frame check.
+ box(x,y,150,1,0x78797e);
+ for(int j=0;j<108;j++){int c=fade(0x555557,0x141415,j*2);px(x,y+j,c);px(x+149,y+j,c);}
+ if(n==11){
+  // At its own size. Any scaling would soften the thin lines.
+  sprite(dpProfileIcon(),cx-47,y+24,0xffffff);
  }
+ else sprite(icon[n],x,y,-1);
+ unsigned hue=dpAccent();
+ box(x,y+107,150,1,hue);shineColor(x,y+108,150,184,hue);
+ vc(cx,y+119,labels[n],0,0xffffff);
+}
+static void dpMenu(void){
+ box(0,0,800,480,0);
+ for(int i=0;i<8;i++)dpTile(i+(bpage==9?8:0),55+180*(i%4),51+194*(i/4));
  for(int i=0;i<2;i++)dpDot(390+i*20,450,5,i==(bpage==9)?0xffffff:0x575757);
  dpLight();
 }

@@ -4,7 +4,7 @@ Two asset layouts are accepted:
 
 * the old UI23.1 lab (arm.raw, 107446686 bytes): the tail from ui_clima on;
 * the UI23-Completo reference pack from pack_ref23.py (ui_assets.h defines
-  PREVIEW_LEN): ui23ref.raw, media5532.raw and volume5532.raw, in the lab directory or in its
+  PREVIEW_LEN): ui23ref.raw, media5532.raw, volume5532.raw and park5532.raw, in the lab directory or in its
   parent. The concatenated segments are embedded as they are; embedded23.h
   expands each one to the same absolute offset that views23.h uses.
 """
@@ -15,6 +15,8 @@ from pathlib import Path
 
 FONT_BYTES = 3670912
 VOLUME_BYTES = 14520  # rails, note and mute symbol (b8/Volume21.h)
+
+PARK_BYTES = 518472   # Jetta from above and the sound symbol (tools/park_5532.py)
 
 
 def resource(out, name, raw):
@@ -67,7 +69,10 @@ def reference_assets(lab, header):
     volume = beside(lab, "volume5532.raw").read_bytes()
     if len(volume) != VOLUME_BYTES:
         raise ValueError(f"volume5532.raw has {len(volume)} bytes, expected {VOLUME_BYTES}")
-    return [("assets_z23", atlas), ("media_z23", media), ("volume_z23", volume)]
+    park = beside(lab, "park5532.raw").read_bytes()
+    if len(park) != PARK_BYTES:
+        raise ValueError(f"park5532.raw has {len(park)} bytes, expected {PARK_BYTES}")
+    return [("assets_z23", atlas), ("media_z23", media), ("volume_z23", volume), ("park_z23", park)]
 
 
 def legacy_assets(lab, header):

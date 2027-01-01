@@ -22,7 +22,8 @@ struct ui23_heat_codes {
 // Air events require a complete observation, including both heat levels.
 struct ui23_climate {
     uint64_t sampled_ms;         // monotonic host clock, strictly increasing
-    uint8_t temp2[2];            // driver, passenger. 33 LO, 34..52 half °C, 53 HI
+    uint8_t temp2[2];            // driver, passenger. 33 LO, 34..52 half °C, 53 HI.
+                                 // 1 or 2 in both: not known, 2 only tells a rise from 1
     uint8_t fan, flow;           // 0..7. Outlet mask 1 dash, 2 feet, 4 glass
     uint8_t ac, sync, automatic, recirc, rear; // boolean states
     uint8_t heat[2];             // driver, passenger. 0 off, 1..3 heat

@@ -6,7 +6,7 @@ atlas anterior (emulator/b8-lab/ui23/arm.raw), de onde vêm o ícone extra da Cl
 referência não tem, as seis telas de inicialização (a referência traz só os nomes) e os fundos e ícones dos cinco modos de condução: o
 proprietário preferiu os antigos, com a paisagem refletida na lateral do carro.
 As duas engrenagens vazadas do OEM (media5532.raw anterior) são o único ícone
-de Ajustes: rodapés, Modo de condução e bloco do menu.
+de Ajustes nos rodapés e no Modo de condução. Os ícones do menu vêm de menu_icons23.py.
 Saída, numa pasta nova:
 
   ui23ref.raw     segmentos concatenados, na ordem de SEGMENTS
@@ -22,9 +22,9 @@ as rotinas b8 desenham pixel a pixel como as telas Tela.png.
 Só lê arquivos locais. Não grava nada na central.
 """
 import hashlib
-import math
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -52,38 +52,6 @@ def sprite(header: str, name: str):
     if not found:
         raise SystemExit(f"sprite ausente: {name}")
     return tuple(map(int, found[-1]))
-
-
-def gears_tile(gears: bytes, width: int, height: int) -> bytes:
-    """Amplia as engrenagens para o bloco do menu, mantendo o contorno nítido.
-
-    Interpola a máscara, refaz a borda em 0,5 e usa o mesmo degradê vertical
-    (255 a 220) e a mesma altura (23 a 83) dos outros ícones do menu.
-    """
-    left, top, right, bottom = 7, 3, 50, 34          # área ocupada na arte OEM
-    scale = 60 / (bottom - top)
-    x0 = 75 - (right - left) * scale / 2
-
-    def mask(x: float, y: float) -> float:
-        i, j = math.floor(x), math.floor(y)
-        total = 0.0
-        for b in (j, j + 1):
-            for a in (i, i + 1):
-                if 0 <= a < GEARS_W and 0 <= b < GEARS_H:
-                    alpha = gears[(b * GEARS_W + a) * 4 + 3]
-                    total += alpha * (1 - abs(x - a)) * (1 - abs(y - b))
-        return total / 255
-
-    out = bytearray()
-    for y in range(height):
-        shade = round(255 - 35 * min(max((y - 23) / 60, 0), 1))
-        for x in range(width):
-            hits = sum(mask((x + (a + .5) / 4 - x0) / scale + left - .5,
-                            (y + (b + .5) / 4 - 23) / scale + top - .5) >= .5
-                       for b in range(4) for a in range(4))
-            alpha = round(hits * 255 / 16)
-            out += bytes((shade, shade, shade, alpha) if alpha else (0, 0, 0, 0))
-    return bytes(out)
 
 
 def main() -> None:
@@ -150,8 +118,6 @@ def main() -> None:
     if (width, height) != (GEARS_W, GEARS_H):
         raise SystemExit("dpArtGears precisa ter o tamanho de OEM_GEARS")
     replaced = driving + [(offset, gears)]
-    offset, width, height = sprite(ref_header, "dpArtSetup")
-    replaced.append((offset, gears_tile(gears, width, height)))
 
     with open(out / "ui23ref.raw", "wb") as pack:
         for name, base, size in SEGMENTS:
@@ -184,6 +150,9 @@ def main() -> None:
     shutil.copyfile(old_lab / "media22_assets.h", out / "lab" / "media22_assets.h")
     # Sprites b8 (inspeção, ícones mini...) com os deslocamentos da referência.
     (out / "lab" / "b8_assets.h").write_text(b8_header)
+    # Ícones do menu em vetor. Precisa do pacote e do header já gravados.
+    subprocess.run([sys.executable, "-B", str(Path(__file__).with_name("menu_icons23.py")),
+                    str(out / "ui23ref.raw"), str(out / "lab" / "ui_assets.h")], check=True)
     # Mostradores PQ da referência, embutidos como no pq_dials.h antigo.
     with open(out / "lab" / "pq_dials.h", "w") as h:
         h.write("/* Gerado por pack_ref23.py a partir de medidas/pq*.bin da referência. */\n")

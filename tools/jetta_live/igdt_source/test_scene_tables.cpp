@@ -19,16 +19,19 @@ const IgdtGrpFlags flags = {0x0c, 0, 0};
 const IgdtTouchPath path = {0, 2};
 const uint8_t steps[] = {0, 255};
 const IgdtGrpRecord group = {255, 0, 0, 0, {1,0,0, 0,1,0, 0,0,1}, 0, 0};
-const IgdtGrpRecord groups[] = {group, group, group};
+const IgdtGrpRecord groups[] = {group, group, group, group};
 const IgdtRectRecord rects[] = {
     {255, 0, 0, 800, 480, 0xff404040u},
-    {255, 0, 0, 800, 480, 0xff00ff00u}
+    {255, 0, 0, 800, 480, 0xff00ff00u},
+    {255, 0, 0, 800, 480, 0xffff00ffu}
 };
 const IgdtNode nodes[] = {
     {0, 1, 1, 2}, // Vehicle touch tag 1
     {0, 1, 2, 3}, // OPS touch tag 2
     {0, 0, (IGDT_KIND_RECT << 24) | 0u, -1},
-    {1, 0, (IGDT_KIND_RECT << 24) | 1u, -1}
+    {1, 0, (IGDT_KIND_RECT << 24) | 1u, -1},
+    {0, 1, 3, 5}, // volume
+    {2, 0, (IGDT_KIND_RECT << 24) | 2u, -1}
 };
 
 IgdtSkinTables makeTables() {
@@ -40,6 +43,8 @@ IgdtSkinTables makeTables() {
     screens[26] = ops;
     const IgdtScreen radio = {0xf9, "Radio", 0, 0, 1, 0, 1, 0};
     screens[0xf9] = radio;
+    const IgdtScreen volume = {0xde, "Volume", 24, 4, 1, 0, 1, 0};
+    screens[0xde] = volume;
     IgdtSkinTables t = {};
     t.screens = screens;
     t.screen_count = 250;
@@ -48,14 +53,14 @@ IgdtSkinTables makeTables() {
     t.text_layouts = &textLayout;
     t.text_layout_count = 1;
     t.nodes = nodes;
-    t.node_count = 4;
+    t.node_count = 6;
     t.static_grps = groups;
-    t.static_grp_count = 3;
+    t.static_grp_count = 4;
     t.dyn_grps = dynGroups;
     t.dyn_imgs = dynImages;
     t.dyn_txts = dynTexts;
     t.rects = rects;
-    t.rect_count = 2;
+    t.rect_count = 3;
     t.grp_flags = &flags;
     t.grp_flag_count = 1;
     t.branch_init = branches;

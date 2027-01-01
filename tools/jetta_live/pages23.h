@@ -34,48 +34,103 @@ static int sys_kb23[3]={0,0,0};   // igual additional22 da ref (nenhum extra)
 #include "pages_live23.h"
 #include "pages_car23.h"
 
-// Brilho e cores da tela: the b8 color page (JettaUI.h colors17, bpage 13),
-// exposed as a companion view. Read-only visual preference; no vehicle effect.
-static void render_colors23(void) {
-    bpage=13;
-    colors17();
+// Brilho e cores da tela: a strip of colors that the finger drags sideways, and
+// below it a preview made of real components. Each color changes the whole
+// interface. Visual preference only; no vehicle effect.
+static const char *const color_names23[]={
+    "Vermelho","Vinho","Coral","Pêssego","Laranja","Cobre","Âmbar","Dourado",
+    "Amarelo","Creme","Limão","Oliva","Pistache","Verde","Esmeralda","Menta",
+    "Turquesa","Petróleo","Ciano","Gelo","Azul","Cobalto","Aço","Lavanda",
+    "Violeta","Roxo","Uva","Magenta","Rosa","Pink","Branco","Prata"};
+enum { COLORS_TOTAL23=sizeof color_names23/sizeof *color_names23, FIRST_TONE23=24, ORIGINAL_COLOR23=20,
+       COLOR_TOP23=72, COLOR_H23=68, COLOR_W23=61, COLORS_SHOWN23=11, LIGHT_TOP23=164 };
+_Static_assert(sizeof tones/sizeof *tones==FIRST_TONE23+COLORS_TOTAL23,"palette size");
+static int list_px23(void);          // how far the strip was dragged, in pixels
+static int color_now23(void){return menuTone==-1?ORIGINAL_COLOR23:menuTone-FIRST_TONE23;}
+static int first_color23(void){                // the color in use starts in view
+    int n=color_now23()-COLORS_SHOWN23/2,end=COLORS_TOTAL23-COLORS_SHOWN23;
+    return n<0?0:n>end?end:n;
 }
-// Tap handling mirrors JettaUI.h's bpage==13 block, but navigation maps to the
-// companion views: the back arrow returns to Ajustes instead of bShow(22).
-static int colors_tap23(int x,int y) {
-    int hit=1;
-    // Geometria de 16-tela/04-brilho-e-cores (dpColors): ↩ no topo direito,
-    // "Tema do menu" em botão largo no fim da página.
-    if(y<104){
-        if(x>=705){ if(choosingTone)choosingTone=0; else return SETTINGS23; }
-        else hit=0;
-    }else if(!choosingTone && y>=394 && x>=26 && x<774){
-        choosingTone=1;
-    }else if(y>=128 && y<186){
-        if(choosingTone){ if(x<400)menuTone=-1; else if(menuTone==-1)menuTone=7; }
-        else{ automatic=x<400; menuTone=automatic?-1:-2; }
-    }else if(choosingTone){
-        if(menuTone!=-1 && x>=32 && x<774 && y>=214 && y<332)
-            menuTone=(x-32)/63+12*((y-214)/66);
-        else hit=0;
-    }else if(y>=214 && y<266 && x>=32 && x<768){
-        manualHue=swatch[(x-32)/75]; automatic=0; menuTone=-2;
-    }else if(y>=294 && y<=342 && x>=161 && x<=707)brightness=(x-160)/55;
-    else hit=0;
-    if(hit){                 // only persist on a real control hit, never a dead tap
-        visualSave();
-        save_choices23();
-        if(state23()->backlight>=0 && !choosingTone && y>=294 && y<=342)ask23(UI23_DO_BACKLIGHT,brightness/2,0);
+static void draw_colors23(void){
+    box(0,COLOR_TOP23,800,COLOR_H23,0);
+    for(int i=0;i<COLORS_TOTAL23;i++){
+        int x=26+68*i-list_px23();
+        if(x<=-COLOR_W23 || x>=800)continue;
+        box(x,COLOR_TOP23,COLOR_W23,COLOR_H23,tones[FIRST_TONE23+i]);
+        if(i!=color_now23())continue;
+        // Inside the cell, readable on every color.
+        for(int k=0;k<5;k++)bBorder(x+k,COLOR_TOP23+k,COLOR_W23-2*k,COLOR_H23-2*k,k<3?0xffffff:0);
     }
+    box(26,151,719,5,0);
+    box(26,152,719,3,0x393939);
+    box(26+719*list_px23()/(68*COLORS_TOTAL23),151,719*COLORS_SHOWN23/COLORS_TOTAL23,5,dpAccent());
+}
+static void render_colors23(void){
+    dpBase();
+    dpTitle("Brilho e cores da tela");
+    list_count23=COLORS_TOTAL23;
+    list_visible23=COLORS_SHOWN23;
+    draw_colors23();
+    int y=LIGHT_TOP23;
+    vt(26,y+11,"Brilho",1,0xffffff);
+    int step=brightness/2;                // the unit has five levels
+    box(160,y+26,488,7,0x525252);box(160,y+26,122*step,7,dpAccent());
+    for(int i=0;i<5;i++)box(159+122*i,y+21,2,17,i<=step?dpAccent():0x7a7a7a);
+    grad(149+122*step,y+14,22,30,0xffffff,0x777777);
+    char level[12];snprintf(level,sizeof level,"%d%%",20*(step+1));
+    dpRight(745,y+11,level,1,0xffffff);
+    vt(26,219,"Prévia",1,0xffffff);
+    if(color_now23()>=0)dpRight(745,219,color_names23[color_now23()],1,dpAccent());
+    static const uint8_t tiles[4]={0,1,4,5};
+    for(int i=0;i<4;i++)dpTile(tiles[i],26+569*i/3,262);
+    // The real volume strip, drawn on the title rows and moved to the bottom.
+    static uint8_t title[62][800][3];
+    const struct audio23 sample={.visible=AUDIO23_VOLUME,.level=18,.muted=0};
+    memcpy(title,pixels,sizeof title);
+    draw_audio_notice23(&sample,62,AUDIO23_MOVE_MS);
+    memcpy(pixels[418],pixels,sizeof title);
+    memcpy(pixels,title,sizeof title);
+}
+static int colors_tap23(int x,int y){
+    if(header_back_tap23(x,y))return SETTINGS23;
+    int light=y>=LIGHT_TOP23;
+    if(light){
+        if(x<133 || x>=683 || y>=LIGHT_TOP23+54)return COLORS23;
+        int level=(x-160+61)/122;
+        brightness=2*(level<0?0:level>4?4:level)+1;
+    }else{
+        int i=(x-26+list_px23())/68;
+        if(y<COLOR_TOP23 || y>=COLOR_TOP23+COLOR_H23 || x-26+list_px23()<0 || i>=COLORS_TOTAL23)return COLORS23;
+        original_colors23();
+        if(i!=ORIGINAL_COLOR23)menuTone=FIRST_TONE23+i;
+    }
+    updateHue();
+    visualSave();
+    save_choices23();
+    if(light && state23()->backlight>=0)ask23(UI23_DO_BACKLIGHT,brightness/2,0);
     return COLORS23;
+}
+static void render_nomap23(int traffic){
+    dpBase();
+    dpLineIcon(traffic?8:7,400,118,1.,0x8d9096);
+    vc(400,180,traffic?"Trânsito indisponível":"Navegação indisponível",2,0xffffff);
+    vc(400,232,"Esta central não tem GPS.",1,0xcccccc);
+    vc(400,264,"Use o mapa do celular pelo App-Connect.",1,0xcccccc);
+    bButton(250,310,300,58,"Abrir App-Connect",0);box(250,367,300,2,dpAccent());
+    footer_begin23();
+    box(0,393,800,87,0);box(0,393,800,2,dpAccent());
+    vc(68,402,"Mídia",0,0xf4f4f4);sprite(dpArtNote,52,433,0xf4f4f4);box(135,403,1,64,0x4a4a4a);
+    setupIcon22();dpLight();
+    footer_fold23(1);
 }
 static void render_sysinfo23(void){
     dpTitle("Informações do sistema");  // dados reais HW (HARDWARE.md), nada fabricado
-    row22(0,"Modelo   Visteon MIB2 STD+ PQ",PLAIN22,NULL,0,0);   // estilo informativo da ref (linha esmaecida)
-    row22(1,"Part number   6RF035187C",PLAIN22,NULL,0,0);   // estilo informativo da ref (linha esmaecida)
-    row22(2,"Hardware 557   Software 5532",PLAIN22,NULL,0,0);   // estilo informativo da ref (linha esmaecida)
-    row22(3,"Firmware disponível   5532",PLAIN22,NULL,0,0);   // estilo informativo da ref (linha esmaecida)
-    row22(4,"Resolução   800 x 480",PLAIN22,NULL,0,0);   // estilo informativo da ref (linha esmaecida)
+    row22(0,"Modelo",VALUE22,"Visteon MIB2 STD+ PQ",0,1);
+    row22(1,"Número da peça",VALUE22,"6RF035187C",0,1);
+    row22(2,"Hardware",VALUE22,"557",0,1);
+    row22(3,"Software",VALUE22,"5548 · UI23",0,1);
+    row22(4,"Base do sistema",VALUE22,"5532",0,1);
+    row22(5,"Resolução",VALUE22,"800 x 480",0,1);
 }
 static void render_credits23(void){
     dpTitle("Direitos autorais");
@@ -123,7 +178,7 @@ static int draw_page23(uint64_t now) {
     case PERSONALIZE_HOME23:render_personalize_home23();break;
     case SOUND_CFG23:render_soundcfg23();break;
     case EQ23:render_eq23();break;
-    case COLORS23:refpage23(13);break;
+    case COLORS23:render_colors23();break;
     case PHOTOS23:clock_page23(DP_IMAGES,now);break;
     case PHOTOLIST23:render_photolist23();break;
     case PHOTOSRC23:render_photosrc23();break;
@@ -143,7 +198,7 @@ static int draw_page23(uint64_t now) {
     case MOREOPT23:render_moreopt23();break;
     case START23:render_start23();break;
     case NAME23:render_name23();break;
-    case TIREPRESS23:dpTyres=1;alerts12=0;refpage23(1);dpTyres=0;break;
+    case TIREPRESS23:if(bpage!=1){enter22(1);dpEnter(1);bpage=1;}dpTyres=1;alerts12=0;refpage23(1);dpTyres=0;break;
     case INDIVIDUAL23:refpage23(5);break;
     case LAPTIMER23:clock_page23(15,now);break;
     case OFFROAD23:refpage23(U_OFFROAD);break;
@@ -158,8 +213,8 @@ static int draw_page23(uint64_t now) {
     case PHONESET23:render_phoneset23();break;
     case DIAL23:render_dial23();break;
     case ONLINE23:refpage23(10);break;        // 06-conexoes/01-car-net
-    case NAV23:refpage23(11);break;           // 07-navegacao/01-mapa (demonstração rotulada)
-    case TRAFFIC23:refpage23(12);break;       // 07-navegacao/08-transito
+    case NAV23:render_nomap23(0);break;           // 07-navegacao/01-mapa (demonstração rotulada)
+    case TRAFFIC23:render_nomap23(1);break;       // 07-navegacao/08-transito
     case TV23:render_streaming23();break;
     case SPOTIFY23:render_spotify23();break;
     case MIRROR23:render_mirror23();break;
@@ -219,42 +274,82 @@ static int vehicle_family23(int p) {
     return p==VEHICLE23 || p==TIREPRESS23 || p==VEHDIAG23 || p==SPORT23 || p==LAPTIMER23 ||
            p==OFFROAD23 || p==ECO23 || (p>=TRIP_START23 && p<=TRIP_LONG23);
 }
-static int vehicle_menu_tap23(int x,int y) {
-    vehicle_menu23=0;
-    if(x>=16 && x<326 && y>=45 && y<393)return vehicle_targets23[((y-45+1)*5-1)/348];
-    return page;
+// Mesma moldura para Seleção, Fonte e Faixa: linhas de 70 px sobre a barra.
+enum { PANEL_X23=16, PANEL_W23=310, PANEL_END23=394 };
+static int panel_rows23(void) {
+    return vehicle_menu23==SOURCE_PANEL23?source_count23():vehicle_menu23==BAND_PANEL23?2:5;
 }
-static void render_vehicle_menu23(void) {
+static int panel_height23(void) {
+    int n=panel_rows23();
+    return n>=5?349:n*70;
+}
+static int side_panel_tap23(int x,int y) {
+    int kind=vehicle_menu23,n=panel_rows23(),top=PANEL_END23-panel_height23();
+    int row=((y-top+1)*n-1)/(PANEL_END23-top-1);
+    vehicle_menu23=NO_PANEL23;
+    if(x<PANEL_X23 || x>=PANEL_X23+PANEL_W23 || y<top || y>=FOOTER_TOP23)return page;
+    if(kind==SOURCE_PANEL23)return choose_source23(row,page);
+    if(kind==BAND_PANEL23){
+        ask23(UI23_DO_SOURCE,row?UI23_SRC_AM:UI23_SRC_FM,0);
+        return TUNER23;
+    }
+    return vehicle_targets23[row];
+}
+static void dim_page23(void) {
+    uint8_t *p=pixels[0][0];
+    for(int i=0;i<FOOTER_TOP23*2400;i++)p[i]=p[i]*178>>8;
+}
+static void draw_panel23(void) {
+    static const char *const bands[]={"FM","AM"};
+    const uint8_t *icons[]={OEM_SD_LIST,OEM_USB_LIST,OEM_BT_LIST,OEM_AUX_LIST,OEM_USB_LIST,OEM_SD_LIST};
+    const struct ui23_state *s=state23();
     int now_at=page==SPORT23 || page==LAPTIMER23?0:page==OFFROAD23?1:
                page>=TRIP_START23 && page<=TRIP_LONG23?2:page==ECO23?3:4;
-    for(int y=0;y<393;y++)for(int x=0;x<800;x++)alpha_px(x,y,0,78);
-    box(16,45,310,349,0x050608);
-    for(int i=0;i<5;i++) {
-        int y=45+i*348/5;
-        if(i==now_at)grad(17,y+1,308,69,0x303a48,0x0a101a);
-        text22(30,y+5,284,dpVehicleNames[i],0xffffff);
+    int n=panel_rows23(),h=panel_height23(),top=PANEL_END23-h;
+    box(PANEL_X23,top,PANEL_W23,h,0x050608);
+    for(int i=0;i<n;i++) {
+        int y=top+i*(h-1)/n,next=top+(i+1)*(h-1)/n,mid=(y+next)/2-29;
+        int on=i==now_at;
+        const char *name=vehicle_menu23==VEHICLE_PANEL23?dpVehicleNames[i]:"";
+        unsigned color=0xffffff;
+        if(vehicle_menu23==SOURCE_PANEL23){
+            int id=source_rows23[i];
+            on=s->source==id;
+            name=source_name23(id);
+            if(!(s->devices>>id&1))color=0x707070;
+        }else if(vehicle_menu23==BAND_PANEL23){
+            on=s->source==(i?UI23_SRC_AM:UI23_SRC_FM);
+            name=bands[i];
+        }
+        if(on)grad(17,y+1,308,next-y-1,0x303a48,0x0a101a);
+        if(vehicle_menu23==SOURCE_PANEL23){
+            mediaIcon(icons[i],30,mid+10,39,39,color);
+            text22(84,mid,230,name,color);
+        }else text22(30,mid,284,name,color);
         box(17,y,308,1,0x97999e);
     }
-    bBorder(16,45,310,349,0xc3c4c7);
+    bBorder(PANEL_X23,top,PANEL_W23,h,0xc3c4c7);
+}
+static void draw_panel_tip23(void) {     // aponta para a tecla que abriu o painel
     for(int i=0;i<10;i++){box(57+i,393+i,21-2*i,1,0x08090a);px(57+i,393+i,0xbdbec0);px(77-i,393+i,0xbdbec0);}
 }
 // Páginas do 10-estado/09-veiculo: Seleção 0–137, Rádio 138–271, Ajustes 600+.
 static int vehicle_footer_tap23(int x) {
     int trip=page>=TRIP_START23 && page<=TRIP_LONG23;
-    if(x<138){vehicle_menu23=1;return page;}   // lista Sport, Offroad, Dados de condução...
+    if(x<138){vehicle_menu23=VEHICLE_PANEL23;return page;}   // lista Sport, Offroad, Dados de condução...
     if(x<272)return TUNER23;
     if(x<600)return page;
     return trip?TRIPRESET23:page==SPORT23 || page==LAPTIMER23?MOREOPT23:SETTINGS23;
 }
 static int map_tap23(int x,int y) {
     // Sem GPS nem serviço de trânsito: só a coluna Mídia tem destino.
-    if(y>=393 && x>=462 && x<574)return PLAYBACK23;
-    notify23("Navegação indisponível nesta central");
+    if(y>=393)return x<135?PLAYBACK23:x>=695?SETTINGS23:page;
+    if(x>=250 && x<550 && y>=306 && y<368)return APPCONN23;
     return page;
 }
 static int route_private23(int x,int y,uint64_t now) {
     if(start_until23){start_until23=0;return page;}               // tela de inicialização: um toque fecha
-    if(vehicle_menu23)return vehicle_menu_tap23(x,y);
+    if(vehicle_menu23)return side_panel_tap23(x,y);
     if(page==AUDIO23 && header_back_tap23(x,y))return primary_menu?RETURN_OEM23:SOUND_CFG23;
     // Páginas com título b8: o ↩ fica no canto superior direito. O título,
     // à esquerda, volta ao menu (x<180) ou à HOME, como nas demais.
@@ -354,6 +449,7 @@ static int route_private23(int x,int y,uint64_t now) {
     if(page==VEHICLE23 && x<330 && y>=106 && y<393)return VEHDIAG23; // chip de registros -> Manutenção
     if((page==VEHICLE23 || page==TIREPRESS23) && y<105 && (x<96 || x>=704))   // setas ‹ › Estado ⇄ Pressão
         return page==VEHICLE23?TIREPRESS23:VEHICLE23;
+    if(page==SPORT23 && y>=42 && y<105 && (x<96 || x>=704))return LAPTIMER23;  // ‹ › Sport e cronômetro
     if(page==SPORT23 && y>=61 && y<393) {        // toque nativo b8 (Dashboard.h bpage 3)
         int n=x/267;
         if(n>2)n=2;

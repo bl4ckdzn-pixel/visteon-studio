@@ -61,7 +61,8 @@ static void render_streaming23(void) {
     refpage23(DP_TV);
 }
 static int streaming_tap23(int x,int y) {
-    if(y>=393)return x<124?SOURCES23:x>=665?MEDIASET23:TV23;
+    if(y>=393 && x<124){vehicle_menu23=SOURCE_PANEL23;return TV23;}
+    if(y>=393)return x>=665?MEDIASET23:TV23;
     if(y<112 || y>=370 || x<26 || (x-26)%254>=240)return TV23;
     switch((x-26)/254){
     case 0:return SPOTIFY23;

@@ -5,7 +5,7 @@ D=$R/opt/ui23
 B=$S/busybox
 . "$S/pacote.conf"
 sum() { x=$("$B" sha256sum "$1" 2>/dev/null) && echo "${x%% *}"; }
-"$B" grep -q '^CUSTM_PQ=5532' "$R/opt/stdplus.ini" && : > "$S/mesma-versao"
+"$B" grep -q '^CUSTM_PQ=55\(32\|47\|48\)' "$R/opt/stdplus.ini" && : > "$S/mesma-versao"
 if [ "$(sum "$D/original/hmi")" = "$HMI_SHA" ]; then
     # A rename needs no space and cannot stop halfway.
     "$B" mv "$D/original/hmi" "$R/opt/hmi" && "$B" sync

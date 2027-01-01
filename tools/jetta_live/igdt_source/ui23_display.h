@@ -33,6 +33,14 @@ void Ui23ProtectedRemoved(uint8_t screen, const void* instance);
 bool Ui23LockDisplay();
 void Ui23UnlockDisplay();
 bool Ui23DisplayAllowed(); // called only with the IGDT lock held
+// Any thread. True when UI23 is on screen and shows the volume itself.
+bool Ui23TakesVolume();
+// The same for the seat heater, while the car reports both seats.
+bool Ui23TakesSeats();
+// Any thread. True while the ParkPilot page shows the UI23 picture.
+bool Ui23DrawsParking();
+// Same lock. False while locked, switched off or in diagnosis.
+bool Ui23ReadOverlay(void*, ui23_parking* parking);
 bool Ui23InputIdle(); // first assignment only, under the same lock
 bool Ui23SingleLayer(uint8_t screen);
 int Ui23DisplayPoll(const void* page, int screen, bool permitted);
@@ -109,6 +117,7 @@ inline ui23_destination Ui23LocalDestination(uint8_t screen) {
     case 0xf6: return UI23_BALANCE;
     case 0x0a: return UI23_CAR;
     case 0x63: return UI23_PHONE;
+    case UI23_CLIMATE_SCREEN: return UI23_CABIN;
     case 0x02: // App-Connect menu
     case 0x04: // App-Connect without a device
         return UI23_CONNECT;
@@ -149,6 +158,20 @@ bool Ui23RouteSource(Manager* pages, Display* display, Power* power, Bap* bap,
         else pages->ShowPage(sid);
     }
     (display->*confirm)(requested,sid);
+    return true;
+}
+
+// Ui23RouteSource for every request. The climate page also carries a request of
+// the climate unit: with the radio asleep or the screen off the factory page
+// wakes the light and closes by itself, so there it keeps the job. Once UI23
+// has it the request is over, or the next one would be taken for a repeat.
+template<class Manager, class Display, class Power, class Bap>
+bool Ui23Route(Manager* pages, Display* display, Power* power, Bap* bap,
+               uint8_t requested, void (Display::*confirm)(uint8_t,uint8_t), bool force=false) {
+    const bool climate = requested == UI23_CLIMATE_SCREEN;
+    if (climate && (power->GetPowerState() == 7 || display->ScreenOffEnabled())) return false;
+    if (!Ui23RouteSource(pages, display, power, bap, requested, confirm, force)) return false;
+    if (climate) bap->SetClimatePopupShown(false);
     return true;
 }
 

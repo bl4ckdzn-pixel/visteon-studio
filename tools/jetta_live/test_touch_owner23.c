@@ -1,3 +1,4 @@
+#include <string.h>
 #include "touch_owner23.h"
 #include <assert.h>
 #include <limits.h>
@@ -86,7 +87,7 @@ int main(void) {
     check(3,120,1621,UI23_DOWN,0,0,-1);
     EVENT(3,1622,UI23_UP,-1);
     check(3,1623,3123,UI23_DOWN,0,0,UI23_DOWN);
-    EVENT(3,3123,UI23_UP,UI23_CANCEL);
+    EVENT(3,3123,UI23_UP,UI23_UP);          // held for 1.5 s: the page decides
     EVENT(3,3124,UI23_DOWN,UI23_DOWN);
     EVENT(3,3125,UI23_UP,UI23_UP);
 
@@ -109,5 +110,11 @@ int main(void) {
     EVENT(3,3214,UI23_UP,-1);
     EVENT(3,3215,UI23_DOWN,UI23_DOWN);
     EVENT(3,3216,UI23_UP,UI23_UP);
+    // A long drag through a list is one contact, up to a limit.
+    memset(&t,0,sizeof t);
+    ui23_touch_target(&t,1,10,0);
+    EVENT(1,20,UI23_DOWN,UI23_DOWN);
+    EVENT(1,19+UI23_CONTACT_MS,UI23_MOVE,UI23_MOVE);
+    EVENT(1,20+UI23_CONTACT_MS,UI23_UP,UI23_CANCEL);
     puts("PASS cooperative touch: owner changes, ParkPilot, held contacts, stale events, bounds");
 }

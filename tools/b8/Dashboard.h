@@ -25,9 +25,16 @@ static const uint32_t vivid[]={0x00a6ff,0xff1837,0x00ff68,0xff6700,0xffffff,0x00
 static uint32_t accents[10];
 // -1 keeps the per-function palette. The choice is independent of the drive mode.
 static int menuTone=-1, choosingTone;
-static const uint32_t tones[24]={
+static const uint32_t tones[]={
  0xff3032,0xff6725,0xffac23,0xffd544,0x82d647,0x21c67e,0x12c4cb,0x249bed,0x4762ee,0x9654ff,0xe53796,0xf2f4ff,
  0xb90e23,0xc53b13,0xc37a14,0xc39728,0x4e9e23,0x048e58,0x018388,0x0069ba,0x3546bb,0x6937b8,0xb51c66,0x9da6b5
+#ifdef VST_UI23
+ // The palette of the color page, named in pages23.h. Each is a different color.
+ ,0xff1414,0xb02c4c,0xff7d6e,0xffc2a0,0xff6a00,0xb5623a,0xffa200,0xc2a050,
+ 0xffe600,0xfff2c8,0xc0f000,0x86903a,0xc2e0a0,0x1fd83a,0x009a5a,0x8cf8c8,
+ 0x00c8b0,0x2a7f8c,0x00e1ff,0xc8eeff,0x489bff,0x2450ff,0x8ba4b2,0xc0b0ff,
+ 0x865cff,0xc02aff,0x84489c,0xff3cf0,0xffb4d4,0xff2d8c,0xffffff,0xa8a8a8
+#endif
 };
 #ifdef STUDIO_HD
 #include "StudioHD.h"
@@ -46,7 +53,20 @@ static void sprite(B8Sprite s,int x,int y,int mask){
  if(inkSprite(s,x,y,mask))return;
 #endif
  const uint8_t *p=art+s.offset;
+#ifdef VST_UI23
+ // Most of a background is opaque: copy whole runs instead of blending.
+ int recolor=s.offset==b8_ring.offset;
+#endif
  for(int j=0;j<s.h;j++)for(int i=0;i<s.w;i++,p+=4){
+#ifdef VST_UI23
+  if(p[3]==255&&mask<0&&!recolor&&x+i>=0&&y+j>=0&&x+i<800&&y+j<480){
+   int n=1,room=s.w-i<800-x-i?s.w-i:800-x-i;
+   while(n<room&&p[4*n+3]==255)n++;
+   uint8_t *d=pixels[y+j][x+i];
+   for(int k=0;k<n;k++){d[3*k]=p[4*k];d[3*k+1]=p[4*k+1];d[3*k+2]=p[4*k+2];}
+   i+=n-1;p+=4*(n-1);continue;
+  }
+#endif
   if(!p[3]||x+i<0||y+j<0||x+i>=800||y+j>=480)continue;
   if(mask>=0){alpha_px(x+i,y+j,mask,p[3]);continue;}
   int a=255-p[3];unsigned c=a?get(x+i,y+j):0;

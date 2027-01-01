@@ -1,20 +1,30 @@
 #!/usr/bin/env python3
 """Builds the UI23 system and the removal package for the owner's 6RF035187C on the 5532 LS.
 
-UI23 is a whole system: every file of the owner's own 5532 update, member for member, plus the UI23 folder. The four
-image flags are 0 and the images are left out, so the updater never writes the kernel, boot loader, car controller or
-Bluetooth firmware. The radio already runs the 5532 ones. The removal package holds only scripts.
+UI23 is a whole system: every file of the owner's own 5532 update, member for member, plus the UI23 folder. The kernel,
+boot loader and Bluetooth flags are 0 and those images are left out, so the updater never writes them. The radio already
+runs the 5532 ones. The CAN processor gets the copy adapted by tools/vip_climate, as version 7.5.0.4. The removal package
+holds the scripts and the factory image of that processor. The updater writes the program of the processor only when the
+version differs, so the removal package or the factory 5532 puts 7.5.0.3 back, and nothing is written twice. The loader
+of the processor (VIPBL_VER) keeps its version in both packages and is never written.
 """
-import argparse, hashlib, io, tarfile
+import argparse, hashlib, io, sys, tarfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'tools/vip_climate'))
+import patch_vip
+
 STOCK_SHA = '44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2'
 TAR_SHA = '7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f'
-UI_SHA = 'a4b651569ae6c1280c5671b136bc07adc11e4648031902e61181ec304c2220fb'
-IMAGES = ('kernelImage', 'u-boot.bin', 'vipImage.bin', 'bt_ac_firm')
-FLAGS = ''.join(f'{k}_update:{v}\n' for k, v in dict(kernel=0, bootloader=0, vip=0, bt=0, middleware=1).items())
+UI_SHA = 'a251734555e7922dc5de7bb236217a98b44faa44992ee604006b06ca2136b1aa'
+# Number shown as Software in the system information. The updater never reads it.
+VERSION = '5548'
+IMAGES = ('kernelImage', 'u-boot.bin', 'bt_ac_firm')
+VIP_OLD = b'\nVIPAP_VER=7.5.0.3'
+VIP_NEW = b'\nVIPAP_VER=' + '.'.join(map(str, patch_vip.OWN)).encode()
+FLAGS = ''.join(f'{k}_update:{v}\n' for k, v in dict(kernel=0, bootloader=0, vip=1, bt=0, middleware=1).items())
 
 
 def sha(data):
@@ -65,6 +75,7 @@ def main():
     with tarfile.open(a.stock) as tar:
         label = tar.extractfile('opt/stdplus.ini').read()
         after = tar.extractfile('script/after_app_update.sh').read()
+        vip = tar.extractfile('vipImage.bin').read()
         items = [s for s in tar.extractfile('config.txt').read().decode().splitlines() if s.startswith('[file]')]
         if sha(tar.extractfile('opt/hmi').read()) != STOCK_SHA:
             raise SystemExit('Not the 5532 LS update.')
@@ -72,6 +83,13 @@ def main():
     if label.count(b'AP_VER=7.5.0.3') != 2:
         raise SystemExit('Unexpected version label.')
     label = label.replace(b'\nAP_VER=7.5.0.3', b'\nAP_VER=0.5.0.3', 1)
+    for key in (b'CUSTM_PQ=', b'CUSTM_MQB='):
+        if label.count(b'\n' + key + b'5532') != 1:
+            raise SystemExit('Unexpected software number.')
+        label = label.replace(b'\n' + key + b'5532', b'\n' + key + VERSION.encode())
+    if label.count(VIP_OLD) != 1 or label.count(b'\nVIPBL_VER=2.0.5') != 1:
+        raise SystemExit('Unexpected CAN processor version.')
+    adapted = patch_vip.patch(vip)[0]   # refuses anything but the 5532 LS image
     box = (ROOT / 'emulator/rcd330-fw/tools/prebuilt/busybox-armv5l').read_bytes()
     ui = (ROOT / '.build/Native23/ui23.arm').read_bytes()
     if sha(ui) != UI_SHA:
@@ -84,14 +102,15 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     sums = []
     for mode, tail in (('instalar', 'UI23'), ('remover', 'UI23_REMOVER')):
-        name = f'std_plus_pss-6.5inch_5532_VW_PQ_ROW_{tail}.tar'
-        conf = f'MODE={mode}\nPACKAGE={name}\nHMI_SHA={STOCK_SHA}\nLIST_SHA={sha(listing)}\nNEED_KB={need}\n'
+        name = f'std_plus_pss-6.5inch_{VERSION}_VW_PQ_ROW_{tail}.tar'
+        conf = f'MODE={mode}\nPACKAGE={name}\nVERSION={VERSION}\nHMI_SHA={STOCK_SHA}\nLIST_SHA={sha(listing)}\nNEED_KB={need}\n'
         full = mode == 'instalar'
         config = FLAGS + '\n'.join(items if full else ['[file]:[usr]']) + '\n'
-        files = {'config.txt': config.encode(), 'opt/stdplus.ini': label,
+        files = {'config.txt': config.encode(), 'opt/stdplus.ini': label.replace(VIP_OLD, VIP_NEW) if full else label,
                  'script/before_app_update.sh': (HERE / 'before_app_update.sh').read_bytes() if full else b'#!/bin/sh\necho before_app_update\n',
                  'script/after_app_update.sh': (HERE / 'after_app_update.sh').read_bytes(),
-                 'script/instalar.sh': (HERE / 'instalar.sh').read_bytes(), 'script/pacote.conf': conf.encode(), 'script/busybox': box}
+                 'script/instalar.sh': (HERE / 'instalar.sh').read_bytes(), 'script/pacote.conf': conf.encode(), 'script/busybox': box,
+                 'vipImage.bin': adapted if full else vip}
         if full:
             files['script/preparar.sh'] = (HERE / 'preparar.sh').read_bytes()
             files['script/after_app_update.fabrica.sh'] = after

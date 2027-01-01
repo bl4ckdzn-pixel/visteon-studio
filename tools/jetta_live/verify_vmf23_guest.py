@@ -259,14 +259,17 @@ def ops_replies():
             require(m, "Invalid OPS sensor report")
             stamp = float(m[1])
             require((not rows or rows[-1][0] < stamp) and stamp < 31, "Bad OPS timeline")
-            rows.append((stamp, m[2]))
+            # The recorded Passat also declares side sensors, a layout that UI23
+            # leaves to the factory page. Declare the 4+4 sensors of the Jetta.
+            data = m[2].replace(b"8E 04 04 04 04", b"8E 04 04 00 00")
+            rows.append((stamp, data))
         require(len(rows) == count, "Incomplete OPS reference")
         yield tag, rows
 
 
 def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=False,
            native=False, sync_vip=False, observe_at=None, smp=1, spi_start=False, buffered=False,
-           pace_arm=False, panel_power=False):
+           pace_arm=False, panel_power=False, climate_vip=False):
     require(smp in (1, 2), "Expected one or two virtual ARM cores")
     require(not (sync_vip or spi_start) or native, "Synchronized startup requires the native page test")
     require(not (sync_vip and spi_start), "Choose one RH850 startup trigger")
@@ -277,7 +280,7 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
     require(digest(BACKUP) == LS_SHA, "Expected the original 5532 LS archive")
     with tarfile.open(BACKUP, "r:") as stock:
         checked = check_stage(stock, stage)
-        if climate or ops or native:
+        if climate or ops or native or climate_vip:
             image = read(stock, "vipImage.bin", 1 << 24)
         if climate:
             print("Static PQ RX candidates:", pq_rx_comparison(image), flush=True)
@@ -305,6 +308,13 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
         vip_path = Path(vip[vip.index("-kernel") + 1])
         require(vip_path == stage.parent / "vipImage.bin" and vip_path.read_bytes() == image,
                 "Virtual CAN processor differs from the 5532 LS archive")
+    if climate_vip:
+        # An adapted copy in the work folder. The cached stock image stays intact.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "vip_climate"))
+        import patch_vip
+        adapted = work / "vip-climate.bin"
+        adapted.write_bytes(patch_vip.patch(image)[0])
+        vip[vip.index("-kernel") + 1] = str(adapted)
     # --dry-run exits before starting either guest. Use an isolated socket
     # and match the ARM-server-first order of run_rcd330.sh.
     bridge = sockets / "vip"
@@ -337,7 +347,8 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
     children = []
 
     def wait_for(marker, since=0, timeout=8):
-        deadline = time.monotonic()+timeout
+        # VST_TEST_PATIENCE=4 gives a busy computer more time. What must happen stays the same.
+        deadline = time.monotonic()+timeout*float(os.environ.get("VST_TEST_PATIENCE", "1"))
         while time.monotonic() < deadline:
             data = log.read_bytes()
             if native:
@@ -468,6 +479,29 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
             events = log.read_bytes()[start:]
             print(f"Virtual PQ {phase}: {events.count(b'UI23-OBS BAP candidates=')} "
                   "changes in cumulative candidate mask", flush=True)
+        if climate_vip:
+            # Every frame must arrive once, in order, with its exact bytes.
+            burst = [(0, "14 90 00 00 7D 00 02 00"), (1, "00 00 8E 13 00 00 00 01"),
+                     (2, "91 00 00 42 00 00 5A"), (3, "8D 94 00 00 05 00 00 08"),
+                     (4, "80 0A 38 01 02 03")] * 8
+            names = ("3E1", "3E3", "5E1", "5E3", "6DB")
+            time.sleep(1)
+            start = log.stat().st_size
+            sent = []
+            for count, (kind, data) in enumerate(burst):
+                data = f"{count:02X}" + data[2:]
+                simulate(f"CAN {names[kind]} {data}".encode())
+                sent.append((kind, data))
+                time.sleep(.05)
+            time.sleep(1)
+            seen = []
+            for line in log.read_bytes()[start:].splitlines():
+                m = re.search(rb"UI23-OBS CLIMATE (\d) (\d)((?: [0-9A-F]{2}){8})\.", line)
+                if m:
+                    seen.append((int(m[1]), " ".join(m[3].decode().split()[:int(m[2])])))
+            print(f"Adapted VIP: {len(seen)}/{len(sent)} climate frames reached Linux", flush=True)
+            require(seen == sent, f"Lost, repeated or changed climate frames: {seen[:6]}")
+            control(b"CAN 62D 56 20 56 40 73 00 28 40", b"MFA3 OK")
         rows = klima_replies()
         start = log.stat().st_size
         origin = time.monotonic()
@@ -748,11 +782,10 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
             raise RuntimeError("Front panel failed the +4s startup comparison") from startup_error
         print("ARM page loaded with stock LS libraries. No focus provided, no frame or input accepted.")
         return
-    signals = [int(line.split(b"UI23-OBS audio=")[1].split()[0]) for line in data.splitlines()
-               if b"UI23-OBS audio=" in line]
+    # A kernel message can land inside a line. Only whole records count.
+    signals = [int(value) for value in re.findall(rb"UI23-OBS audio=(\d+)\r?\n", data)]
     heard = signals[-1] if signals else 0
-    seen = [int(line.split(b"UI23-OBS BAP candidates=")[1].split()[0])
-            for line in data.splitlines() if b"UI23-OBS BAP candidates=" in line]
+    seen = [int(value) for value in re.findall(rb"UI23-OBS BAP candidates=(\d+)\b", data)]
     print(f"Candidate BAP climate / seat fields observed: {(seen[-1] if seen else 0).bit_count()}/10")
     for i, name in enumerate(("tuner", "media", "balance", "fader")):
         print(f"Passive {name} status in stock guest: {'observed' if heard & (1 << i) else 'not observed'}")
@@ -768,6 +801,7 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--trip", action="store_true")
     mode.add_argument("--climate", action="store_true")
+    parser.add_argument("--climate-vip", action="store_true", help="Run an adapted copy of the CAN processor")
     mode.add_argument("--late", action="store_true")
     mode.add_argument("--ops", action="store_true")
     mode.add_argument("--native", action="store_true")
@@ -791,4 +825,5 @@ if __name__ == "__main__":
                trip=args.trip, climate=args.climate, late=args.late, ops=args.ops,
                native=args.native, sync_vip=args.sync_vip, observe_at=args.observe_at, smp=args.smp,
                spi_start=args.spi_start, buffered=args.buffered,
-               pace_arm=args.pace_arm, panel_power=args.panel_power)
+               pace_arm=args.pace_arm, panel_power=args.panel_power,
+               climate_vip=args.climate_vip)

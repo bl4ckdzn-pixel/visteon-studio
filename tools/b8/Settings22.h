@@ -64,7 +64,8 @@ static void title22(const char *title){
  mediaIcon(bpage==U_SOURCES?OEM_CLOSE:OEM_BACK,730,12,39,39,-1);
 }
 static int slot22(int y){return y>=69&&y<469&&(y-69)%68<60?(y-69)/68:-1;}
-static int rowY22(int row){return 69+68*row;}
+static int rowShift22;   // rolagem da lista em pixels
+static int rowY22(int row){return 69+68*row-rowShift22;}
 static void gray22(int x,int y,int w){
 #ifdef VST_UI23
  dpGray(x,y,w);return;

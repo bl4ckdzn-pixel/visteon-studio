@@ -19,35 +19,72 @@ static unsigned dpPaint(unsigned c){
  unsigned v=c-40;
  return 40+(v*(512-v)+256)/512;
 }
-static inline void dpSampleSprite(B8Sprite a,int u,int v,int sx,int sy,int exterior){
+// One scaled pixel, premultiplied: r, g, b, alpha.
+static inline void dpSamplePixel(B8Sprite a,int u,int v,int exterior,uint8_t *out){
   int fx=u&255,fy=v&255;
   const uint8_t *src=art+a.offset+4*((v>>8)*a.w+(u>>8));
+  const uint8_t *below=src+4*a.w;
+  out[0]=out[1]=out[2]=out[3]=0;
+  if(!(src[3]|src[7]|below[3]|below[7]))return;
   unsigned sum[4]={0};
   for(int t=0;t<4;t++){
    unsigned weight=(t&1?fx:256-fx)*(t&2?fy:256-fy);
    const uint8_t *p=src+4*((t&1)+a.w*(t>>1));
    for(int k=0;k<4;k++)sum[k]+=weight*p[k];
   }
-  unsigned alpha=(sum[3]+32768)>>16;
-  if(!alpha)return;
-  unsigned bg=get(sx,sy),color=0;
+  out[3]=(sum[3]+32768)>>16;
+  if(!out[3])return;
   int metal=exterior&&sum[0]<=sum[1]+(16u<<16);
   for(int k=0;k<3;k++){
    unsigned val=(sum[k]+32768)>>16;
-   if(metal)val=dpPaint(val);
-   val+=((bg>>(16-8*k))&255)*(255-alpha)/255;
-   color=(color<<8)|(val>255?255:val);
+   out[k]=metal?dpPaint(val):val;
   }
-  px(sx,sy,color);
+}
+static inline void dpBlendPixel(const uint8_t *s,int sx,int sy){
+  if(!s[3]||(unsigned)sx>=800||(unsigned)sy>=480)return;
+  uint8_t *d=pixels[sy][sx];
+  if(s[3]==255){d[0]=s[0];d[1]=s[1];d[2]=s[2];return;}
+  for(int k=0;k<3;k++){unsigned v=s[k]+d[k]*(255-s[3])/255;d[k]=v>255?255:v;}
+}
+// Pictures keep their size from one frame to the next. Scaling them again
+// costs more than the rest of the page, so the last ones are kept ready.
+enum { SCALED_BYTES=4<<20, SCALED=48 };
+static uint8_t scaled_bytes[SCALED_BYTES];
+static struct { unsigned offset;int w,h;size_t at,size; } scaled[SCALED];
+static size_t scaled_next;
+static int scaled_turn;
+static const uint8_t *dpScaled(B8Sprite a,int w,int h,int exterior){
+ static const uint8_t *from;
+ if(from!=art){from=art;memset(scaled,0,sizeof scaled);}
+ size_t size=(size_t)w*h*4;
+ if(w<1||h<1||w>1024||size>SCALED_BYTES/2)return 0;
+ for(int i=0;i<SCALED;i++)
+  if(scaled[i].size&&scaled[i].offset==a.offset&&scaled[i].w==w&&scaled[i].h==h)return scaled_bytes+scaled[i].at;
+ if(scaled_next+size>SCALED_BYTES)scaled_next=0;
+ size_t at=scaled_next;
+ for(int i=0;i<SCALED;i++)
+  if(scaled[i].at<at+size&&at<scaled[i].at+scaled[i].size)scaled[i].size=0;
+ // The processor of the unit has no division instruction: one per column.
+ static int column[1024];
+ for(int x=0;x<w;x++)column[x]=x*(a.w-1)*256/w;
+ uint8_t *o=scaled_bytes+at;
+ for(int y=0;y<h;y++)for(int x=0,v=y*(a.h-1)*256/h;x<w;x++,o+=4)dpSamplePixel(a,column[x],v,exterior,o);
+ int i=scaled_turn++%SCALED;
+ scaled[i].offset=a.offset;scaled[i].w=w;scaled[i].h=h;scaled[i].at=at;scaled[i].size=size;
+ scaled_next=at+size;
+ return scaled_bytes+at;
 }
 static void dpSpriteAt(B8Sprite a,int left,int top,int w,int h,int turn){
  int exterior=a.offset==dpFront.offset||a.offset==dpRear.offset||a.offset==dpProfile.offset;
+ const uint8_t *ready=dpScaled(a,w,h,exterior);
  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-  int u=x*(a.w-1)*256/w,v=y*(a.h-1)*256/h;
+  uint8_t one[4];const uint8_t *s=one;
+  if(ready){s=ready;ready+=4;if(!s[3])continue;}
+  else dpSamplePixel(a,x*(a.w-1)*256/w,y*(a.h-1)*256/h,exterior,one);
   int dx=x-w/2,dy=y-h/2;
   int sx=left+w/2+(turn==1?-dy:turn==2?-dx:turn==3?dy:dx);
   int sy=top+h/2+(turn==1?dx:turn==2?-dy:turn==3?-dx:dy);
-  dpSampleSprite(a,u,v,sx,sy,exterior);
+  dpBlendPixel(s,sx,sy);
  }
 }
 static void dpVehicleSprite(B8Sprite a,int left,int top,int w,int h){
