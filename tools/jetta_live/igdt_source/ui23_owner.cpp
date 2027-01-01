@@ -178,7 +178,8 @@ bool Ui23RequestSource(uint8_t screen) {
 
 const Ui23Owner& Ui23OriginalOwner() {
     static const Ui23Owner owner = {&state, Clock, Current, Commit, Retire, Navigate,
-                                    Ui23DisplayAllowed, HostLockedUnderGuard, Presented};
+                                    Ui23DisplayAllowed, HostLockedUnderGuard, Presented,
+                                    Ui23ReadOverlay};
     return owner;
 }
 

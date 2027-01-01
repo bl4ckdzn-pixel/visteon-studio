@@ -54,6 +54,21 @@ enum ui23_vehicle_gap {
     UI23_NO_FRONT=16, UI23_NO_REAR=32, UI23_NO_REVERSE=64, UI23_NO_EX_REVERSE=128
 };
 unsigned ui23_vehicle_gaps(void);
+// Pictures for factory pages that stay in charge of touch and commands. Call
+// on the renderer thread while no UI23 page is on screen. NULL keeps the
+// factory picture. The result is 480 rows of RGB, valid until the next call.
+enum { UI23_PARK_HIDDEN, UI23_PARK_OFF, UI23_PARK_ON };
+struct ui23_parking {
+    uint8_t dist[8],stat[8];    // VBAPProxy order: front 0-3, rear 4-7
+    uint8_t trailer,mute,muted;
+};
+const uint8_t *ui23_parking_frame(const struct ui23_parking *p);
+// The volume strip fills the first *rows rows.
+const uint8_t *ui23_volume_strip(int *rows);
+unsigned ui23_volume_state(void);   // changes with the strip, zero when unknown
+// From any thread: the volume knob moved and UI23 shows the strip itself.
+void ui23_volume_key(void);
+int ui23_projection_strip(void);    // rows shown over a phone projection
 // Read-only presence of decoded signals on the renderer thread. See signals23.h.
 uint32_t ui23_signal_mask(void);
 // Presence and parking veto flags only, never an authorization.

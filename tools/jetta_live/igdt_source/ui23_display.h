@@ -33,6 +33,12 @@ void Ui23ProtectedRemoved(uint8_t screen, const void* instance);
 bool Ui23LockDisplay();
 void Ui23UnlockDisplay();
 bool Ui23DisplayAllowed(); // called only with the IGDT lock held
+// Any thread. True when UI23 is on screen and shows the volume itself.
+bool Ui23TakesVolume();
+// Any thread. True while the ParkPilot page shows the UI23 picture.
+bool Ui23DrawsParking();
+// Same lock. False while locked, switched off or in diagnosis.
+bool Ui23ReadOverlay(void*, ui23_parking* parking);
 bool Ui23InputIdle(); // first assignment only, under the same lock
 bool Ui23SingleLayer(uint8_t screen);
 int Ui23DisplayPoll(const void* page, int screen, bool permitted);

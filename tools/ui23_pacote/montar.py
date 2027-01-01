@@ -12,7 +12,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STOCK_SHA = '44ccad4211fc8f2fb21f2db46a04271155b8d894735427802baee7467630a6f2'
 TAR_SHA = '7789c68eba844d10aab929fb7919bd3db0d2a48509e824e9f2d080044c9a6b6f'
-UI_SHA = 'ff22bf2686610981e7a09d6bc3dadbdb47dcdde22232965781c0623d0ee418c9'
+UI_SHA = '918f35694afcd988ea09a75034901fe45469d530efed16859a83915ac4eaefb8'
+# Number shown as Software in the system information. The updater never reads it.
+VERSION = '5547'
 IMAGES = ('kernelImage', 'u-boot.bin', 'vipImage.bin', 'bt_ac_firm')
 FLAGS = ''.join(f'{k}_update:{v}\n' for k, v in dict(kernel=0, bootloader=0, vip=0, bt=0, middleware=1).items())
 
@@ -72,6 +74,10 @@ def main():
     if label.count(b'AP_VER=7.5.0.3') != 2:
         raise SystemExit('Unexpected version label.')
     label = label.replace(b'\nAP_VER=7.5.0.3', b'\nAP_VER=0.5.0.3', 1)
+    for key in (b'CUSTM_PQ=', b'CUSTM_MQB='):
+        if label.count(b'\n' + key + b'5532') != 1:
+            raise SystemExit('Unexpected software number.')
+        label = label.replace(b'\n' + key + b'5532', b'\n' + key + VERSION.encode())
     box = (ROOT / 'emulator/rcd330-fw/tools/prebuilt/busybox-armv5l').read_bytes()
     ui = (ROOT / '.build/Native23/ui23.arm').read_bytes()
     if sha(ui) != UI_SHA:
@@ -84,8 +90,8 @@ def main():
     a.out.mkdir(parents=True, exist_ok=True)
     sums = []
     for mode, tail in (('instalar', 'UI23'), ('remover', 'UI23_REMOVER')):
-        name = f'std_plus_pss-6.5inch_5532_VW_PQ_ROW_{tail}.tar'
-        conf = f'MODE={mode}\nPACKAGE={name}\nHMI_SHA={STOCK_SHA}\nLIST_SHA={sha(listing)}\nNEED_KB={need}\n'
+        name = f'std_plus_pss-6.5inch_{VERSION}_VW_PQ_ROW_{tail}.tar'
+        conf = f'MODE={mode}\nPACKAGE={name}\nVERSION={VERSION}\nHMI_SHA={STOCK_SHA}\nLIST_SHA={sha(listing)}\nNEED_KB={need}\n'
         full = mode == 'instalar'
         config = FLAGS + '\n'.join(items if full else ['[file]:[usr]']) + '\n'
         files = {'config.txt': config.encode(), 'opt/stdplus.ini': label,

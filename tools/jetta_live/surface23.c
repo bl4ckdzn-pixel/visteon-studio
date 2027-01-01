@@ -12,6 +12,8 @@
 #include "priority23.h"
 #include "signals23.h"
 #include "panel.h"
+#include "parking23.h"
+#include <stdatomic.h>
 #include "touch23.h"
 #include "climate23.h"
 #include "klima33.h"
@@ -180,6 +182,7 @@ int ui23_start(const struct ui23_host *provided,const char *font_path,const char
     if(!font_path || !atlas_path || !load_font_file23(font_path) ||
        !load_discover_file23(atlas_path,0))return 0;
     load_side_file23(atlas_path,"volume5532.raw",volumeArt,sizeof volumeArt);
+    load_side_file23(atlas_path,"park5532.raw",parkArt,sizeof parkArt);
     load_media_file23(atlas_path);   // ícones OEM (opcional; vazio sem o arquivo)
 #ifdef VST_IN_PROCESS23
     load_diag_file23(atlas_path);    // raio-x do Diagnóstico (opcional; diag.raw)
@@ -466,14 +469,63 @@ int ui23_animating(void) {
     return primary_menu && visible && (pressed || dpHandsMoving || motion_on23());
 }
 
+// The factory strip also appears when the level cannot change, at either end.
+static atomic_uint volume_keys23;
+static unsigned volume_seen23;
+static uint64_t volume_key_at23;
+static int strip_rows23;
+void ui23_volume_key(void) { atomic_fetch_add_explicit(&volume_keys23,1,memory_order_relaxed); }
+int ui23_projection_strip(void) { return projecting23?strip_rows23:0; }
+
+static void volume_notice23(uint64_t now) {
+    if(volume_key_at23 && now-volume_key_at23>=AUDIO23_HOLD_MS)volume_key_at23=0;
+    if(!volume_key_at23 || !reports.level_known)return;
+    if(!panel_audio23.visible)panel_audio23.from=audio_level23(&panel_audio23);
+    panel_audio23.visible|=AUDIO23_VOLUME;
+}
+
+unsigned ui23_volume_state(void) {
+    if(!art || !reports.level_known)return 0;
+    return 1u<<31|dpAccent()<<7|(reports.mute_known && reports.mute_on)<<6|(unsigned)(reports.level&63);
+}
+// The page is not on screen here. Its next frame has to start from nothing.
+static void borrow_pixels23(void) {
+    visible=0;
+    painted23=0;
+    clean23=0;
+    shown23=NULL;
+    menu_tiles=-1;
+    motion_stop23();
+}
+const uint8_t *ui23_volume_strip(int *rows) {
+    if(!ui23_volume_state())return NULL;
+    struct audio23 a={.visible=AUDIO23_VOLUME,.level=reports.level,
+                      .muted=reports.mute_known?reports.mute_on:-1};
+    borrow_pixels23();
+    draw_audio_notice23(&a,62,AUDIO23_MOVE_MS);
+    *rows=62;
+    return &pixels[0][0][0];
+}
+const uint8_t *ui23_parking_frame(const struct ui23_parking *p) {
+    if(!art || !p || !parkArt[(PARK_CAR_W*(PARK_CAR_H/2)+PARK_CAR_W/2)*4+3])return NULL;
+    borrow_pixels23();
+    draw_parking23(p);
+    return &pixels[0][0][0];
+}
+
 int ui23_draw(void) {
     uint64_t now;
     if(!read_clock23(&now) || !allowed23(now))return 0;
-    if(primary_menu && visible && painted23 && now>=painted23 && now-painted23<interval23(now)) {
+    unsigned keys=atomic_load_explicit(&volume_keys23,memory_order_relaxed);
+    int knob=keys!=volume_seen23;
+    if(knob)volume_key_at23=now;
+    volume_seen23=keys;
+    if(!knob && primary_menu && visible && painted23 && now>=painted23 && now-painted23<interval23(now)) {
         deadline=now+session23(now);
         return 1;
     }
     update_audio23(&panel_audio23,&reports,1,now);
+    volume_notice23(now);
     frame_now23=now;
     status_live23=&reports;
     int indicator=climate_visible23(&panel_climate23,now);
@@ -517,7 +569,12 @@ int ui23_draw(void) {
             }else draw_panel_tip23();
             save_surface();
         }
-        if(projecting23)memset(pixels,0,sizeof pixels);   // no notice or footer over the phone
+        if(projecting23) {
+            // No footer over the phone. The volume strip is the only exception.
+            memset(pixels,0,sizeof pixels);
+            strip_rows23=panel_audio23.visible?62:0;
+            draw_audio_notice23(&panel_audio23,62,now);
+        }
         else stop_contact23();
         if(slide23.on && slide23.commit && !slide23.begin && read_clock23(&now)) {
             // Count from here: painting a rich page must not eat the movement.

@@ -105,6 +105,12 @@ set +e
         *) echo "Unexpected adapter object format: $kind" >&2; exit 1 ;;
       esac
     done
+    nice -n 17 "${CXX:-c++}" -std=c++98 -O2 -UNDEBUG -DUI23_SCENE_PROBE -DUI23_TEST_OVERLAY \
+        -I"$tmp/wrapper_include" -I"$home" -I"$here" -I"$tmp/hmi" \
+        "$home/ui23_scene.cpp" "$home/test_scene.cpp" "$home/test_scene_tables.cpp" \
+        surface23.o link23.o launcher23.o native23.o igdt23.o texture23.o \
+        libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o -lm -lz -lexpat $direct -o overlay
+    nice -n 17 ./overlay
     nice -n 17 "${CXX:-c++}" -std=c++98 -O2 -UNDEBUG -DUI23_SCENE_PROBE \
         -DUI23_TEST_SOURCE_OWNER -DUI23_TEST_SOURCE_VMF -I"$tmp/wrapper_include" \
         -I"$home" -I"$here" -I"$tmp/hmi" "$home/ui23_owner.cpp" "$home/ui23_scene.cpp" \

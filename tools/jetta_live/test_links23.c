@@ -120,6 +120,13 @@ int main(int argc,char **argv){
     st.carplay=UI23_CP_OPENING;f.now+=100;draw(1);assert(page==PROJECTION23);save(dir,"carplay-abrindo");
     st.carplay=UI23_CP_SHOWN;f.now+=100;draw(1);assert(ui23_projecting());
     for(size_t i=0;i<sizeof picture;i++)assert(!picture[i]);
+    // The knob shows the strip over the phone, also at the end of the scale.
+    st.audio[0]=30;f.now+=100;draw(1);pass(3000);assert(blank() && !ui23_projection_strip());
+    ui23_volume_key();f.now+=100;draw(1);
+    assert(ui23_projecting() && ui23_projection_strip()==62);
+    {size_t lit=0;for(size_t i=0;i<62*2400;i++)lit+=picture[i]!=0;assert(lit);}
+    for(size_t i=62*2400;i<sizeof picture;i++)assert(!picture[i]);
+    pass(3000);assert(blank() && !ui23_projection_strip());
     // Every contact belongs to the phone, including the corner of our own back key.
     ui23_touch(1,UI23_DOWN,780,20);ui23_touch(1,UI23_MOVE,700,30);ui23_touch(1,UI23_MOVE,600,40);ui23_touch(1,UI23_UP,600,40);
     assert(ui23_take_contact(&kind,&x,&y) && kind==1 && x==780 && y==20);

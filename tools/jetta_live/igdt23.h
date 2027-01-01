@@ -11,7 +11,8 @@ extern "C" {
 // stable, read-only view for the whole session, with access serialized
 // against layer transitions. This is an additional veto, never a grant.
 enum { UI23_LAYER_COUNT=29, UI23_LAYER_EMPTY=0xff,
-       UI23_VEHICLE_SCREEN=0x0a, UI23_OPS_SCREEN=0x1a, UI23_OPS_LAYER=25 };
+       UI23_VEHICLE_SCREEN=0x0a, UI23_OPS_SCREEN=0x1a, UI23_OPS_LAYER=25,
+       UI23_VOLUME_SCREEN=0xde, UI23_VOLUME_LAYER=24, UI23_VOLUME_POPUP=0x88 };
 int ui23_igdt_uncovered(const uint8_t *layers,size_t count,uint8_t page);
 int ui23_igdt_start(const struct ui23_page_port *port,const uint8_t *layers,
                     size_t count,uint8_t page);

@@ -41,6 +41,10 @@ public:
     int toWCharArray(wchar_t*) const { std::abort(); }
 };
 
+#include "../surface23.h"
+// The probe has no vehicle bus: the factory picture stays.
+inline bool Ui23TestParking(ui23_parking&) { return false; }
+
 template<class T> struct Ui23TestService {
     static T* Instance() { static T service; return &service; }
 };

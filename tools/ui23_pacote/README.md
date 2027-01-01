@@ -1,6 +1,14 @@
-# UI23 para a 6RF035187C: sistema completo baseado na 5532
+# UI23 5547 para a 6RF035187C: sistema completo
 
-Versão 4, feita depois do uso das versões anteriores na central. Esta versão só foi ensaiada no computador. Teste com o carro parado.
+Versão 5, feita depois do uso das versões anteriores na central. Esta versão só foi ensaiada no computador. Teste com o carro parado.
+
+## O que mudou da versão 4 para a 5
+
+- **Volume:** com a UI23 na tela, aparece só a faixa da UI23, na cor do tema. Ela também aparece sobre o CarPlay e quando o volume já está no máximo ou no mínimo. Se outro aviso de fábrica estiver aberto, a faixa por cima dele também é a da UI23.
+- **ParkPilot:** a tela agora é da UI23, com o seu carro visto de cima, quatro sensores na frente e quatro atrás. Os sensores mantêm as cores de fábrica em todos os temas: vermelho nas duas distâncias mais próximas e âmbar nas demais. Ficaram só os botões de som e de fechar. Os de frenagem de manobra e de câmera foram retirados e não respondem ao toque.
+- **Número próprio:** a central mostra **5547** no lugar de 5532. Ao remover a UI23, o número volta para 5532.
+
+A página de fábrica do ParkPilot continua funcionando por baixo: ela decide quando abrir e fechar e cuida do som. A UI23 troca só a imagem. Se a UI23 não puder desenhar, o aviso de fábrica aparece, para você nunca ficar sem ele.
 
 ## O que mudou da versão 3 para a 4
 
@@ -23,13 +31,15 @@ Os 60 quadros por segundo são o objetivo. O custo foi medido no emulador, e o r
 
 O pacote leva o sistema inteiro: todos os arquivos da 5532 original, mais a UI23. Não é preciso instalar a 5532 antes, nem remover a UI23 anterior. Só quatro itens ficam de fora: kernel, bootloader, controlador do carro (VIP) e firmware do Bluetooth. A central já tem os da 5532, e regravá-los só criaria risco. Por isso, não instale em uma central com outra versão de base.
 
+O número 5547 é só o nome desta versão. O atualizador da 5532 compara outra marca interna e não lê esse número. Outros projetos já usaram números próprios de quatro dígitos. A confirmação final só vem na sua central.
+
 ## Antes de instalar
 
-1. Confirme em Ajustes, Informações do sistema da interface original, que o software é **5532**.
+1. Confirme em Ajustes, Informações do sistema da interface original, que o software é **5532**, ou **5547** se esta versão já estiver instalada.
 2. Confirme que o rádio está desbloqueado e tenha o PIN à mão.
 3. Prepare três pendrives FAT32, cada um com **um só** arquivo `.tar`, sem mudar o nome:
-   - A: `UI23/std_plus_pss-6.5inch_5532_VW_PQ_ROW_UI23.tar`
-   - B: `UI23_REMOVER/std_plus_pss-6.5inch_5532_VW_PQ_ROW_UI23_REMOVER.tar`
+   - A: `UI23/std_plus_pss-6.5inch_5547_VW_PQ_ROW_UI23.tar`
+   - B: `UI23_REMOVER/std_plus_pss-6.5inch_5547_VW_PQ_ROW_UI23_REMOVER.tar`
    - C: a 5532 original, `std_plus_pss-6.5inch_5532_VW_PQ_ROW_LS.tar`
 4. Depois de copiar, confira os arquivos A e B com `SHA256SUMS`.
 
@@ -40,7 +50,7 @@ O pacote leva o sistema inteiro: todos os arquivos da 5532 original, mais a UI23
 3. Tire o cartão SD e coloque o pendrive A.
 4. Segure **Setup** por 5 a 6 segundos, escolha **Update software** e o arquivo, e confirme.
 5. Não toque em nada até a central reiniciar sozinha.
-6. Tire o pendrive e leia `ui23-resultado.txt` no computador. A última linha deve ser `UI23 instalada`. Se disser `NAO instalada`, a central ficou com a 5532 original.
+6. Tire o pendrive e leia `ui23-resultado.txt` no computador. A última linha deve ser `UI23 instalada`. Se disser `NAO instalada`, a central ficou com a interface original.
 
 ## Trocar entre a UI23 e a original
 
@@ -64,7 +74,7 @@ Se nem a interface original abrir, nenhum pendrive resolve por esse caminho. A s
 ## O que continua sendo a tela original
 
 - **Código antifurto:** a tela e a verificação são as de fábrica. A UI23 só aparece depois da liberação.
-- **ParkPilot:** o aviso de fábrica aparece por cima, por segurança. Quando fecha, a UI23 volta na mesma tela.
+- **Outros avisos:** chamadas, Bluetooth, climatização, bateria e temperatura ainda usam o aviso de fábrica. Quando fecham, a UI23 volta na mesma tela.
 
 ## O que não funciona na UI23
 

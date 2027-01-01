@@ -38,7 +38,9 @@ CORE, PAGE = "libui23.so", "libui23page.so"
 HOST_CORE = {"ui23_host_vmf_start", "ui23_host_vmf_report", "ui23_host_vmf_lost",
              "ui23_host_vmf_idle", "ui23_vehicle_status", "ui23_use_primary_menu",
              "ui23_select_source", "ui23_prepare_source", "ui23_animating", "ui23_update_state", "ui23_take_order",
-             "ui23_preferences", "ui23_restore_preferences"}
+             "ui23_preferences", "ui23_restore_preferences",
+             "ui23_parking_frame", "ui23_volume_strip", "ui23_volume_state", "ui23_volume_key",
+             "ui23_projection_strip"}
 BENCH_PROBES = {"ui23_vehicle_gaps", "ui23_signal_mask", "ui23_service_mask"}
 HOST_PAGE = {"ui23_igdt_start", "ui23_igdt_post", "ui23_igdt_pump", "ui23_igdt_uncovered", "ui23_native_prime", "ui23_texture_reset",
              "ui23_native_prepare", "ui23_native_target", "ui23_native_pause", "ui23_native_stop"}

@@ -1,4 +1,4 @@
-# Telas da UI23, versão 4
+# Telas da UI23, versão 5
 
 Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são fotos da central. Sem leitura do carro, os valores aparecem como `--`. A navegação mostra um mapa de demonstração e não está nesta galeria.
 
@@ -28,13 +28,14 @@ Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são f
 | ![Dados desde a partida](viagem.png)<br>Dados desde a partida | ![Pneus](pneus.png)<br>Pneus |
 | ![Manutenção](manutencao.png)<br>Manutenção | ![Diagnóstico do veículo](diagnostico.png)<br>Diagnóstico do veículo |
 | ![Climatização](climatizacao.png)<br>Climatização | ![Monitor de desempenho com a barra diminuída](sport-barra-diminuida.png)<br>Monitor com a barra diminuída |
+| ![ParkPilot](parkpilot.png)<br>ParkPilot, com distâncias de exemplo |  |
 
 ## Som
 
 | | |
 |---|---|
 | ![Configurações de som](som.png)<br>Configurações de som | ![Graves, médios e agudos](equalizador.png)<br>Graves, médios e agudos |
-| ![Balanço e fader](balanco-fader.png)<br>Balanço e fader |  |
+| ![Balanço e fader](balanco-fader.png)<br>Balanço e fader | ![Faixa de volume](volume.png)<br>Faixa de volume, na cor do tema |
 
 ## Conexões e aplicativos
 

@@ -2,9 +2,9 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
-## UI23 para a central 5532 · versão 4
+## UI23 5547 · versão 5
 
-Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrigiu. A versão 4 abre e fecha as telas sem transição e prepara o desenho para 60 quadros por segundo. O ritmo real ainda não foi medido na central.
+Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrigiu. A versão 4 abre e fecha as telas sem transição e prepara o desenho para 60 quadros por segundo. A versão 5 traz o volume e o ParkPilot da própria UI23 e mostra o número de software 5547. O ritmo real ainda não foi medido na central.
 
 O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
 
@@ -15,7 +15,7 @@ O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montado
 | ![Perfil de condução](docs/ui23-v2/modo-de-conducao.png)<br>Perfil de condução | ![Climatização](docs/ui23-v2/climatizacao.png)<br>Climatização |
 | ![Balanço e fader](docs/ui23-v2/balanco-fader.png)<br>Balanço e fader | ![Aplicativos](docs/ui23-v2/aplicativos.png)<br>Aplicativos |
 
-As 37 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
+As 39 telas estão na [galeria](docs/ui23-v2/README.md). São imagens do desenhista, não fotos da central.
 
 ### Funções
 
@@ -42,7 +42,8 @@ Quando a central não informa um valor, a tela mostra `--` ou "Sem dados". A lis
 - **Antifurto:** a tela e a verificação são as de fábrica.
 - **Trocar de interface:** segure os dois botões giratórios e o SETUP por 15 segundos. O mesmo gesto volta para a UI23.
 - **Queda:** a UI23 reabre sozinha. Depois de 4 quedas em 10 minutos, a original abre até a próxima partida.
-- **ParkPilot:** o aviso de fábrica aparece por cima e, quando fecha, a UI23 volta.
+- **Volume:** a faixa é da UI23, na cor do tema, também sobre o CarPlay.
+- **ParkPilot:** a tela é da UI23, com quatro sensores na frente e quatro atrás, nas cores de fábrica. A página de fábrica decide quando abrir e cuida do som. Se a UI23 não puder desenhar, o aviso de fábrica aparece.
 
 ### Ainda não funciona
 

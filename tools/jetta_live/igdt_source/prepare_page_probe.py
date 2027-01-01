@@ -16,7 +16,6 @@ def extract(src, out):
         (base, "4c8afd230be7826d780178b2f7543c3cbc4d16acc22bb9f22c8794d321f3aab2"
                if (src / "display/page/popup/vsafecodelockedpopuppage.h").is_file()
                else "75f41ebf15d677f312c70d49b3895935782dc73f066cbd3625de1c4c56445fc6"),
-        (ops, "1526dd5c382eaf282f2cceaaa992f74ed1594bbcc7dc55cb4a82c9d278d31457"),
     ):
         if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
             raise SystemExit(f"Unexpected public source in {path}")
