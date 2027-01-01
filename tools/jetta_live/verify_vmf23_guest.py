@@ -347,7 +347,8 @@ def verify(stage, work, sockets, trip=False, climate=False, late=False, ops=Fals
     children = []
 
     def wait_for(marker, since=0, timeout=8):
-        deadline = time.monotonic()+timeout
+        # VST_TEST_PATIENCE=4 gives a busy computer more time. What must happen stays the same.
+        deadline = time.monotonic()+timeout*float(os.environ.get("VST_TEST_PATIENCE", "1"))
         while time.monotonic() < deadline:
             data = log.read_bytes()
             if native:
