@@ -71,9 +71,11 @@ static unsigned back_texture(void *ctx,uint64_t id) {
 }
 static unsigned bound=22;
 static int alignment=4;
+#include "test_gles23.h"
 unsigned char glIsTexture(unsigned id) {return id==17 || id==22;}
 unsigned glGetError(void) {return 0;}
 void glGetIntegerv(unsigned p,int *v) {
+    if(viv_integer(p,v))return;
     assert(p==0x8069 || p==0x0cf5);
     *v=p==0x8069?(int)bound:alignment;
 }

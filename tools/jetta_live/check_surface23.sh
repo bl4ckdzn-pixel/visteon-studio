@@ -2,6 +2,8 @@
 # VST_TEST_ARM=1 adds an isolated ARM runtime test. VST_TEST_NATIVE23=1
 # also loads the resulting modules in a second guest with the LS services.
 set -eu
+# For this soft-float ABI target zig turns vfp2 off and forbids vectors in plain code. NEON is then dropped without a word.
+neon="-Xclang -target-feature -Xclang +vfp2 -Xclang -target-feature -Xclang +neon -mimplicit-float"
 here=$(CDPATH= cd "$(dirname "$0")" && pwd)
 repo=$(CDPATH= cd "$here/../.." && pwd)
 lab=${VST_UI23_LAB:?Set VST_UI23_LAB to the generated UI23.1 asset directory}
@@ -54,7 +56,8 @@ nice -n 17 "${CC:-cc}" "$@" "$here/link23.c" "$here/launcher23.c" "$here/test_la
 mkdir "$tmp/run"
 nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror "$here/test_touch_owner23.c" -o "$tmp/touch_owner"
 nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror "$here/test_texture23.c" "$here/texture23.c" -o "$tmp/texture"
-(cd "$tmp/run" && "$tmp/touch_owner" && "$tmp/texture")
+(cd "$tmp/run" && "$tmp/touch_owner" && "$tmp/texture" &&
+    for i in 0 1 2 3; do "$tmp/texture" $i || exit 1; done)
 if [ -n "${VST_IGDT_SRC:-}" ]; then
     nice -n 17 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror \
         -c "$here/igdt23.c" -o "$tmp/igdt23.o"
@@ -90,7 +93,7 @@ if [ "${VST_TEST_NATIVE23:-0}" = 1 ]; then
     }
     VST_TEST_ARM=1
 fi
-nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon \
+nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon \
     -mfloat-abi=softfp "$@" -shared -Wl,-z,defs -Wl,-s -Wl,-soname,libui23.so \
     -Wl,-T,"$here/surface23.ld" \
     -o "$tmp/libui23.so" "$here/link23.c" "$here/launcher23.c" -lm "$stage/usr/lib/libz.so.1.2.5" "$stage/usr/lib/libexpat.so.0.5.0" \
@@ -156,12 +159,12 @@ PY
 if [ "${VST_TEST_ARM:-0}" = 1 ]; then
     # This component is for an integrated native page. Link against the
     # actual LS driver, not the similarly named QEMU software renderer.
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfloat-abi=softfp \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -fPIC -shared -Wl,-z,defs -Wl,-s -Wl,-soname,libui23page.so \
         -Wl,-T,"$here/surface23.ld" "$here/native23.c" "$here/igdt23.c" "$here/texture23.c" \
         -L"$tmp" -lui23 "$stage/usr/lib/libGLESv2-fb.so.2.0.0" -o "$tmp/libui23page.so"
     nice -n 17 python3 -B "$here/verify_native23.py" "$stage" "$tmp"
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfloat-abi=softfp \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -UNDEBUG -DVST_TEST_INIT -DVST_EMBEDDED23 "$here/test_surface23.c" \
         "$here/native23.c" "$here/igdt23.c" "$here/texture23.c" "$here/test_native23.c" \
         -L"$tmp" -lui23 -Wl,--export-dynamic -Wl,-s -o "$tmp/runner"
@@ -170,7 +173,7 @@ if [ "${VST_TEST_ARM:-0}" = 1 ]; then
 fi
 
 if [ "${VST_TEST_NATIVE23:-0}" = 1 ]; then
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfloat-abi=softfp \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 "$here/test_native_guest23.c" -L"$tmp" -lui23page -lui23 \
         -Wl,-s -Wl,-T,"$here/surface23.ld" -lrt -o "$tmp/observe"
     # Keep the original ignition-on regression and allow the stock boot
@@ -217,7 +220,7 @@ PY
 fi
 
 if [ "$guest_tests" = 1 ]; then
-    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon -mfloat-abi=softfp \
+    nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon -mfloat-abi=softfp \
         -O2 -g0 -DVST_VMF23_TEST "$here/test_vmf23_guest.c" \
         -L"$tmp" -lui23 -lpthread -lrt \
         -Wl,-T,"$here/surface23.ld" -Wl,-s -o "$tmp/observe"

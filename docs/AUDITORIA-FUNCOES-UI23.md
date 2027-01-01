@@ -4,7 +4,7 @@ Auditoria de 31/12/2026, refeita depois da correção dos defeitos e da criaçã
 
 **Como foi feita.** Os botões das telas foram tocados um a um pela rota de toque, em dois modos: sem central e com uma central simulada. A imagem foi comparada antes e depois, e cada ordem emitida foi registrada. Não houve travamento nem falha de desenho. O adaptador foi testado à parte, com dublês dos serviços do HMI.
 
-**Limite.** Os comandos foram escritos e testados sobre a reconstrução pública do HMI, para a 5532, que é a versão da central. A versão 2 da UI23 abriu e funciona na central. A versão 3, com animações fluidas e correções de uso, ainda não foi testada nela. Os comandos não foram conferidos um a um no carro.
+**Limite.** Os comandos foram escritos e testados sobre a reconstrução pública do HMI, para a 5532, que é a versão da central. A versão 2 da UI23 abriu e funciona na central. A versão 3 trouxe correções de uso, e a versão 4 tira as transições ao abrir telas e reduz o custo de cada quadro. A versão 4 ainda não foi testada nela. Os comandos não foram conferidos um a um no carro.
 
 **Regra geral.** A tela só mostra o que a central informou. Um toque gera um pedido, e o valor muda quando a central responde. Sem resposta há 3 s, a tela mostra "Sem resposta da central" e nada é pedido. Pedidos com mais de 1,5 s são descartados.
 

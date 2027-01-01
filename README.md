@@ -2,9 +2,9 @@
 
 [Diagnóstico da UI23 na 187C 5532](docs/UI23-187C-5532-para-Claude.md) · [Relatórios e registros de teste](tools/jetta_live/evidence/ui23-5532/README.md) · [Integração e telemetria](docs/TELEMETRIA-5532.md)
 
-## UI23 para a central 5532 · versão 3
+## UI23 para a central 5532 · versão 4
 
-Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrige e ainda não foi testada na central.
+Interface própria para a Visteon MIB2 STD+ PQ 6RF035187C do Jetta, com o sistema 5532 completo por baixo. **Projeto experimental.** A versão 2 abriu e funciona em uma central real, com animações travadas e alguns defeitos de uso. A versão 3 os corrigiu. A versão 4 abre e fecha as telas sem transição e prepara o desenho para 60 quadros por segundo. O ritmo real ainda não foi medido na central.
 
 O firmware da Volkswagen e o pacote TAR não são distribuídos aqui. O [montador](tools/ui23_pacote/README.md) gera o pacote a partir da sua própria cópia da 5532 e confere o SHA-256 dessa cópia.
 

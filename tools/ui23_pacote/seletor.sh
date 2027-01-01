@@ -3,6 +3,8 @@
 # SETUP and both dials held for 15 seconds change to the other one, now and in the next starts (see teclas23.c).
 # A UI23 that stops by itself is opened again. The factory program opens only after 4 stops in 10 minutes, or after
 # 5 starts in a row that lasted under 30 seconds, and only until the next start.
+# The direct path to the graphics chip (UI23_GPU) is left out after a crash in the first 30 seconds, and in a start
+# that follows a short one. The pictures are the same, only slower.
 # A file named ui23-desligar or ui23-ligar on a USB stick or SD card does the same as the keys.
 D=${UI23_DIR:-/opt/ui23}
 P=${UI23_STATE:-/pss2/ui23}
@@ -38,6 +40,7 @@ once=
 if [ ! -e "$P/desligada" ]; then
     n=$("$B" cat "$P/tentativas" 2>/dev/null)
     case "$n" in [0-4]) ;; 5) once=1 ;; *) n=0 ;; esac
+    [ "$n" = 0 ] || export UI23_GPU=0
     if [ -n "$once" ]; then "$B" rm -f "$P/tentativas"; stopped "-" "5 partidas curtas"; else save tentativas $((n + 1)); fi
 fi
 
@@ -50,6 +53,7 @@ while :; do
         ui=$!
     else
         new=1
+        [ -e "$P/envio-comum" ] && export UI23_GPU=0
         if [ -x "$D/tela23/tela23" ]; then
             T23_LIB=$D/tela23 T23_BOX=$B T23_DATA=$P/tela23 "$B" sh "$D/tela23/tela23.sh" > /dev/null 2>&1 &
             recv=$!
@@ -57,6 +61,7 @@ while :; do
         "$D/hmi" "$@" &
         ui=$!
     fi
+    began=$(clock)
     "$D/teclas23" "$KEYS" "$P" "$HOLD" $ui > /dev/null 2>&1 &
     keys=$!
     (
@@ -92,6 +97,9 @@ while :; do
     [ -n "$new" ] || exit $code
     stopped $code "UI23"
     now=$(clock)
+    case $code in 132|134|135|136|139)
+        [ $((now - began)) -lt "$GOOD" ] && save envio-comum "codigo $code" ;;
+    esac
     [ -n "$t1" ] && [ $((now - t1)) -lt "$WINDOW" ] && once=1
     t1=$t2 t2=$t3 t3=$now
     "$B" sleep 1

@@ -34,26 +34,19 @@ static void lift(int x,int y){ui23_touch(1,UI23_UP,x,y);step23(1);}
 static void tap(int x,int y){press(x,y);f.now+=60;lift(x,y);}
 
 static void transitions(void) {
-    open23(MENU23);keep();
-    unsigned frames=f.shown;
-    tap(130,125);                                    // Rádio: enters from the right
-    assert(page==TUNER23 && ui23_animating());
-    step23(3);save("entrando");
-    assert(rows(42,440));                            // the first steps already move
-    uint64_t begin=f.now;
-    while(ui23_animating())step23(1);
-    assert(f.now-begin<=SLIDE_MS23 && f.shown-frames>=13);
-    rest();keep();
-    // The radio lands exactly where a direct opening draws it.
-    open23(TUNER23);assert(!rows(0,480));
-    tap(590,125);rest();                             // no function there: nothing moves
-    open23(MENU23);
-    tap(130,319);rest();assert(page==PHONE23);
-    keep();tap(748,24);assert(page==MENU23 && slide23.side==-1);rest();
-    // A touch in the middle of a transition acts on the page being opened.
-    tap(430,442);step23(3);assert(page==MORE23 && ui23_animating());
-    tap(490,125);assert(page==SETTINGS23);rest();
-    puts("PASS transitions: every tick moves, ends on the resting page, back reverses");
+    static const struct{int x,y,page;} open[]={{130,125,TUNER23},{310,125,PLAYBACK23},{130,319,PHONE23},{310,319,VEHICLE23}};
+    for(unsigned i=0;i<sizeof open/sizeof *open;i++){
+        open23(open[i].page);keep();                 // how the page looks at rest
+        open23(MENU23);
+        tap(open[i].x,open[i].y);
+        assert(page==open[i].page && !slide23.on);   // in place on the next frame
+        step23(1);assert(!rows(0,390) && !slide23.on);
+        rest();tap(748,24);assert(page==MENU23 && !slide23.on);rest();
+    }
+    tap(430,442);assert(page==MORE23 && !slide23.on);rest();
+    tap(490,125);assert(page==SETTINGS23 && !slide23.on);rest();
+    open23(SPORT23);tap(752,72);assert(page==LAPTIMER23 && !slide23.on);rest();
+    puts("PASS pages: open, close and arrows cut straight to the page");
 }
 static void drags(void) {
     open23(MENU23);keep();
@@ -126,8 +119,8 @@ static void footers(void) {
     last_touch23=f.now-FOOTER_IDLE_MS;rest();assert(fold23==256);
     tap(171,370);assert(dialset[0]==dial);rest();
     tap(171,370);assert(dialset[0]==(dial+1)%10);
-    tap(752,72);assert(page==LAPTIMER23 && slide23.side==1);rest();
-    tap(48,72);assert(page==SPORT23 && slide23.side==-1 && dialset[0]==(dial+1)%10);rest();
+    tap(752,72);assert(page==LAPTIMER23 && !slide23.on);rest();
+    tap(48,72);assert(page==SPORT23 && !slide23.on && dialset[0]==(dial+1)%10);rest();
     puts("PASS footer: animated both ways, dials grow, arrows come back first");
 }
 static void panels(void) {
@@ -155,6 +148,20 @@ static void panels(void) {
     open23(VEHICLE23);tap(68,441);rest();save("selecao");tap(170,80);assert(page==SPORT23);rest();
     puts("PASS side panels: sources, bands and vehicle views");
 }
+// A new reading moves the hand on every tick, and the number is the reading.
+static void hands(void) {
+    open23(SPORT23);rest();
+    f.now+=100;draw();assert(!dpHandsMoving);
+    dpHandsMoving=0;dpHandStep=1;assert(dpHand(3,.2)==.2 && !dpHandsMoving);
+    dpHandStep=.2;
+    double last=.2;int steps=0;
+    while(last!=.8){double v=dpHand(3,.8);assert(v>last && v<=.8);last=v;assert(++steps<60);}
+    assert(steps>10);
+    dpHandsMoving=1;painted23=f.now;last_touch23=0;
+    assert(interval23(f.now+1)==0 && ui23_animating());
+    dpHandsMoving=0;assert(interval23(f.now+1)>0);
+    puts("PASS hands: every tick while they travel, then the page rests");
+}
 static void keys(void) {
     open23(MENU23);
     assert(ui23_prepare_source(UI23_RADIO) && page==TUNER23);
@@ -178,6 +185,6 @@ int main(int c,char **v) {
     st.source=UI23_SRC_USB;st.devices=1u<<UI23_SRC_USB|1u<<UI23_SRC_BT|1u<<UI23_SRC_FM;
     show_start23=0;start_until23=0;
     draw();
-    transitions();drags();lists();footers();panels();keys();
+    transitions();drags();lists();footers();panels();hands();keys();
     return 0;
 }

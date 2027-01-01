@@ -2,6 +2,8 @@
 # Run the RAM-only IGDT scene probe and cross-compile its adapter, without
 # modifying the public HMI sources or creating an installable package.
 set -eu
+# Only the driver of the unit has these. texture23.c looks before it calls them.
+direct="-Wl,-U,_glTexDirectVIV -Wl,-U,_glTexDirectInvalidateVIV -Wl,-U,_glReadPixels -Wl,-U,_glDisableVertexAttribArray"
 home=$(CDPATH= cd "$(dirname "$0")" && pwd)
 here=$(CDPATH= cd "$home/.." && pwd)
 repo=$(CDPATH= cd "$here/../.." && pwd)
@@ -75,7 +77,7 @@ set +e
         "$here/igdt23.c" "$here/texture23.c"
     nice -n 17 "${CXX:-c++}" -std=c++11 -UNDEBUG -I"$tmp/hmi" -I"$home" -I"$here" \
         "$home/test_direct_host.cpp" "$tmp/hmi/service/vmf/vmf_frame.cpp" \
-        surface23.o link23.o -lm -lz -lexpat -o direct_host
+        surface23.o link23.o -lm -lz -lexpat $direct -o direct_host
     nice -n 17 ./direct_host
     for variant in scene owner; do
       set --
@@ -86,7 +88,7 @@ set +e
         -I"$tmp/wrapper_include" -I"$home" -I"$here" -I"$tmp/hmi" \
         "$home/ui23_scene.cpp" "$home/test_scene.cpp" "$home/test_scene_tables.cpp" \
         surface23.o link23.o launcher23.o native23.o igdt23.o texture23.o \
-        libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o -lm -lz -lexpat -o "$variant"
+        libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o -lm -lz -lexpat $direct -o "$variant"
       result=0
       nice -n 17 "./$variant" >"$tmp/$variant.out" || result=$?
       printf '\n'
@@ -108,7 +110,7 @@ set +e
         -I"$home" -I"$here" -I"$tmp/hmi" "$home/ui23_owner.cpp" "$home/ui23_scene.cpp" \
         "$home/test_scene.cpp" "$home/test_scene_tables.cpp" "$tmp/hmi/service/vmf/vmf_frame.cpp" \
         surface23.o link23.o launcher23.o native23.o igdt23.o texture23.o \
-        libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o -lm -lz -lexpat -o vmf_owner
+        libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o -lm -lz -lexpat $direct -o vmf_owner
     nice -n 17 ./vmf_owner
     if [ -n "$stack" ]; then
         nice -n 17 python3 -B "$src/tools/gen_igdt_tables.py" \
@@ -123,7 +125,7 @@ set +e
             -I"$home" -I"$here" -I"$tmp/hmi" "$home/ui23_owner.cpp" "$home/ui23_scene.cpp" \
             "$home/test_scene.cpp" ls.o surface23.o link23.o launcher23.o native23.o \
             igdt23.o texture23.o libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o \
-            -lm -lz -lexpat -o ls_scene
+            -lm -lz -lexpat $direct -o ls_scene
         nice -n 17 ./ls_scene >"$tmp/ls.log" 2>&1 || { cat "$tmp/ls.log"; exit 1; }
         cat "$tmp/ls.log"
         if grep -q 'ovg load failed:' "$tmp/ls.log"; then
@@ -137,7 +139,7 @@ set +e
             -I"$tmp/hmi" -I"$tmp" "$home/ui23_owner.cpp" "$home/ui23_scene.cpp" \
             "$home/test_scene.cpp" ls.o surface23.o link23.o launcher23.o native23.o \
             igdt23.o texture23.o libigdt_wrapper_probe.a libigdt_probe.a gl_probe.o \
-            -lm -lz -lexpat -o page_stack
+            -lm -lz -lexpat $direct -o page_stack
         for id in f9 52 0a direct primary authorized; do
             nice -n 17 ./page_stack "$id" >"$tmp/stack-$id.log" 2>&1 || { cat "$tmp/stack-$id.log"; exit 1; }
             cat "$tmp/stack-$id.log"

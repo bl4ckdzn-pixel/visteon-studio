@@ -46,7 +46,20 @@ static void sprite(B8Sprite s,int x,int y,int mask){
  if(inkSprite(s,x,y,mask))return;
 #endif
  const uint8_t *p=art+s.offset;
+#ifdef VST_UI23
+ // Most of a background is opaque: copy whole runs instead of blending.
+ int recolor=s.offset==b8_ring.offset;
+#endif
  for(int j=0;j<s.h;j++)for(int i=0;i<s.w;i++,p+=4){
+#ifdef VST_UI23
+  if(p[3]==255&&mask<0&&!recolor&&x+i>=0&&y+j>=0&&x+i<800&&y+j<480){
+   int n=1,room=s.w-i<800-x-i?s.w-i:800-x-i;
+   while(n<room&&p[4*n+3]==255)n++;
+   uint8_t *d=pixels[y+j][x+i];
+   for(int k=0;k<n;k++){d[3*k]=p[4*k];d[3*k+1]=p[4*k+1];d[3*k+2]=p[4*k+2];}
+   i+=n-1;p+=4*(n-1);continue;
+  }
+#endif
   if(!p[3]||x+i<0||y+j<0||x+i>=800||y+j>=480)continue;
   if(mask>=0){alpha_px(x+i,y+j,mask,p[3]);continue;}
   int a=255-p[3];unsigned c=a?get(x+i,y+j):0;

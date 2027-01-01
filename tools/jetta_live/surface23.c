@@ -54,7 +54,7 @@ static uint64_t last_input_ms;
 static uint64_t contact_ms;
 enum { TAP_TIMEOUT_MS=1500, TAP_SLOP=30 };   // dedo treme com o carro andando
 #include "pages23.h"
-static int slide_side23;             // sentido pedido por uma seta, 0 automático
+static int slide_side23;             // sentido do arraste que troca a página, 0 sem movimento
 static int footer_page_now23(void) { return footer_page23(page); }
 static int fold_eased23(void) { return primary_menu; }
 #include "motion23.h"
@@ -346,9 +346,11 @@ static unsigned interval23(uint64_t now) {
     if(scroll23.on && scroll23.finger && list_px23()==scroll23.drawn)return 100;
     if(motion_on23())return 0;
     if(fold_to23!=(footer_page23(page) && !footer_visible23(now)?256:0))return 0;
-    if(page==MIRROR23 || now-last_touch23<1500)return 40;
+    if(dpHandsMoving)return 0;
+    if(page==MIRROR23 || now-last_touch23<1500)return 30;
     switch(page){
-    case SPORT23:case LAPTIMER23:case OFFROAD23:case CLIMATE23:case PHOTOS23:case MODE23:return 60;
+    case SPORT23:case LAPTIMER23:case OFFROAD23:case CLIMATE23:case MODE23:return 30;
+    case PHOTOS23:return 60;
     }
     return 100;
 }
@@ -400,6 +402,33 @@ static const uint8_t *raise_panel23(uint64_t now) {
     return &out23[0][0][0];
 }
 
+// The dials grow with the folding bar. Painting them at every size does not fit
+// in a 60 Hz frame, so both ends are painted once and mixed.
+static const uint8_t *grow_dials23(uint64_t now) {
+    fold_step23(now);
+    if(!fold_moving23()){grow_on23=0;return NULL;}
+    if(!grow_on23 || grow_to23!=fold_to23) {
+        int kept=fold23;
+        if(shown23!=&from23[0][0][0])memcpy(from23,shown23,sizeof from23);
+        grow_from23=kept;
+        fold23=grow_to23=fold_to23;
+        int ok=paint_page23(now);
+        fold23=kept;
+        if(!ok || !read_clock23(&now))return NULL;
+        fold_at23=now>16?now-16:now;
+        fold_step23(now);
+        grow_on23=1;
+    }
+    footer_compose23();
+    int a=(fold23-grow_from23)*256/(grow_to23-grow_from23);
+    memcpy(out23,pixels,42*2400);
+    const uint8_t *s=from23[42][0],*e=pixels[42][0];
+    uint8_t *o=out23[42][0];
+    for(int i=0;i<(FOOTER_TOP23-42)*2400;i++)o[i]=(s[i]*(256-a)+e[i]*a)>>8;
+    memcpy(out23[FOOTER_TOP23],pixels[FOOTER_TOP23],(480-FOOTER_TOP23)*2400);
+    return &out23[0][0][0];
+}
+
 // A step made only of rows that are already painted, or NULL.
 static const uint8_t *move_frame23(uint64_t now) {
     if(slide23.on) {
@@ -420,6 +449,9 @@ static const uint8_t *move_frame23(uint64_t now) {
     }
     if(panel_move23.on && panel_move23.ready)return raise_panel23(now);
     int grows=page==SPORT23 || page==OFFROAD23;
+    if(grows && clean23 && shown23 && painted23 && footer_ready23 && !scroll23.on && !vehicle_menu23 &&
+       (grow_on23 || fold_to23!=(footer_visible23(now)?0:256)))return grow_dials23(now);
+    grow_on23=0;
     if(clean23 && painted23 && footer_ready23 && !grows && !scroll23.on && !vehicle_menu23 &&
        now-full_at23<100) {
         fold_step23(now);
@@ -429,8 +461,9 @@ static const uint8_t *move_frame23(uint64_t now) {
     return NULL;
 }
 
+static int hands_page23;             // página cujos ponteiros já estão na tela
 int ui23_animating(void) {
-    return primary_menu && visible && (pressed || motion_on23());
+    return primary_menu && visible && (pressed || dpHandsMoving || motion_on23());
 }
 
 int ui23_draw(void) {
@@ -454,6 +487,9 @@ int ui23_draw(void) {
         full_at23=now;
         fold_step23(now);
         scroll_step23(now);
+        dpHandStep=painted23 && hands_page23==page && now-painted23<300?1-exp(-(double)(now-painted23)/80):1;
+        dpHandsMoving=0;
+        hands_page23=page;
         frame=&pixels[0][0][0];
         if(indicator) {
             menu_tiles=-1;
@@ -537,7 +573,7 @@ int ui23_draw_granted(void) {
 }
 
 static void select_page23(int target) {
-    int from=page,level=depth,side=slide_side23;
+    int from=page,side=slide_side23;
     slide_side23=0;
     if(primary_menu) {
         if(target==RETURN_OEM23) {
@@ -572,9 +608,10 @@ static void select_page23(int target) {
         // the Atmel driver omits unchanged coordinates on the next tap.
         contact_ms=0;
         if(primary_menu && target!=from) {
-            if(!side)side=target==MENU23 || (depth<level && target!=MORE23) ||
-                          (target==MORE23 && from!=MENU23)?-1:1;
-            slide_page23(from,target,side);
+            // Opening, closing and the arrows cut straight to the page. Only
+            // a page already following the finger finishes its movement.
+            if(side)slide_page23(from,target,side);
+            else motion_stop23();
         }
         page=target;
         visible=0; // Ignore further input until this page has been presented.
@@ -586,10 +623,6 @@ static void complete_tap23(int x,int y,uint64_t now) {
     // With a compatible iPhone the App-Connect tile goes straight to CarPlay.
     if(target==APPCONN23 && (from==MENU23 || from==MORE23) && carplay_offered23())
         target=open_carplay23(from);
-    // The title arrows move in the direction they point.
-    struct neighbor23 n;
-    int side=y>=42 && y<105 && x<96?-1:y>=42 && y<105 && x>=704?1:0;
-    slide_side23=side && target>=0 && target!=from && neighbor23(side,&n) && n.page==target?side:0;
     if(vehicle_menu23 && primary_menu && !panel_move23.on) {
         memset(&panel_move23,0,sizeof panel_move23);
         panel_move23.on=1;

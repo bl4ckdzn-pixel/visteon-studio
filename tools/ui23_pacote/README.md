@@ -1,10 +1,19 @@
 # UI23 para a 6RF035187C: sistema completo baseado na 5532
 
-Versão 3, feita depois do uso da versão 2 na central. Esta versão só foi ensaiada no computador. Teste com o carro parado.
+Versão 4, feita depois do uso das versões anteriores na central. Esta versão só foi ensaiada no computador. Teste com o carro parado.
+
+## O que mudou da versão 3 para a 4
+
+- Abrir, fechar e trocar de tela pelas setas é imediato, sem deslizar. Só se movem o arraste com o dedo, as listas, a barra inferior e a barra lateral.
+- O desenho foi refeito para caber em 60 quadros por segundo, o ritmo do painel da central. Os mostradores, que pesavam mais, custam cerca de um quarto do que custavam.
+- Os ponteiros andam até cada leitura nova, em vez de saltar. O número continua sendo sempre a última leitura.
+- A imagem vai para o chip gráfico por um caminho direto do próprio driver da central. Ao abrir, a UI23 confere esse caminho com um desenho de teste. Se algo não bater, ou se ela cair logo ao abrir, usa o caminho comum, mais lento.
+
+Os 60 quadros por segundo são o objetivo. O custo foi medido no emulador, e o ritmo real só se confirma na central. Na tela Imagens, o começo do arraste ainda pode falhar um quadro.
 
 ## O que mudou da versão 2 para a 3
 
-- Troca de tela, arraste e listas acompanham o dedo, com quadros mais frequentes.
+- Arraste e listas acompanham o dedo, com quadros mais frequentes.
 - O botão físico abre a função direto, sem mostrar o menu antes.
 - Ícones do menu redesenhados, nítidos.
 - A barra inferior diminui e volta com animação, com os ícones centrados.
@@ -46,6 +55,7 @@ O botão de volume é lido pelo controlador do carro e não chega ao sistema. Na
 - Depois de 5 partidas seguidas com menos de 30 segundos, a sexta abre a original, só daquela vez.
 - Se a imagem congelar sem fechar, use os botões. Eles são lidos por um programa separado.
 - As últimas quedas ficam anotadas em `/pss2/ui23/quedas.txt`.
+- Depois de uma queda nos primeiros 30 segundos, o arquivo `/pss2/ui23/envio-comum` deixa a UI23 no caminho gráfico comum. Apague-o para tentar o direto de novo.
 
 Para apagar a UI23, volte para a original e instale o pacote B. Para regravar tudo, volte para a original e instale a 5532 (C).
 

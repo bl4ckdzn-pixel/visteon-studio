@@ -30,7 +30,11 @@ static void dpPhoto(void){
   if(!dpLoop&&dpImage==DP_SHOTS-1)dpPlay=0;
   else dpChangeImage(dpImage+1);
  }
- dpBackdrop(381,280,393,0xb0bbc9);
+ // Always the same picture, and a division for every pixel.
+ static uint8_t backdrop[393][800][3];
+ static int painted;
+ if(painted)memcpy(pixels[0],backdrop,sizeof backdrop);
+ else{dpBackdrop(381,280,393,0xb0bbc9);memcpy(backdrop,pixels[0],sizeof backdrop);painted=1;}
  const B8Sprite photo[DP_SHOTS]={dpFront,dpProfile,dpRear,dpCabinFront};
  B8Sprite a=photo[dpImage];
  int w=dpRotation%2?356:dpImage==1?646:580;

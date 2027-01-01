@@ -1,6 +1,8 @@
 #include "texture23.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include "test_gles23.h"
 
 // Stand-in for the six GLES calls. Texture 17 is the page's private RGB
 // texture, 31 belongs to another page, 23 is a cube map, 99 is unallocated.
@@ -20,6 +22,7 @@ unsigned glGetError(void) {
 }
 
 void glGetIntegerv(unsigned pname, int *value) {
+    if (viv_integer(pname, value)) return;
     assert(pname == 0x8069 || pname == 0x0CF5);
     *value = pname == 0x8069 ? (int)bound : alignment;
 }
@@ -50,9 +53,47 @@ void glTexSubImage2D(unsigned target, int level, int x, int y,
     if (fail_upload) error = 0x0502;
 }
 
-int main(void) {
+// One page through the driver's own memory. mode: 0 works, 1 never shows a
+// second picture, 2 swaps colours, 3 switched off by the launcher.
+static void direct(int mode) {
+    memset(&viv, 0, sizeof viv);
+    viv.offered = 1, viv.stale = mode == 1, viv.wrong = mode == 2;
+    viv.program = 3, viv.fbo = 4, viv.buffer = 8, viv.view[2] = 800, viv.view[3] = 480;
+    viv.on[0] = viv.on[1] = 1;
+    if (mode == 3) setenv("UI23_GPU", "0", 1);
+    bound = 31, alignment = 4, uploads = 0;
+    ui23_texture_reset();
+    assert(ui23_upload_rgb(17, pixels) && bound == 31 && alignment == 4 && !error);
+    assert(viv.fbo == (mode == 3 ? 4 : 4) && viv.program == 3 && viv.buffer == 8);
+    assert(viv.view[2] == 800 && viv.view[3] == 480 && viv.on[0] && viv.on[1] && !viv.on[2]);
+    if (mode) {
+        // Back to the plain storage, and the whole page sent the usual way.
+        assert(uploads == 1 && !first && rows == 480 && viv.back == (mode == 3 ? 0 : 1));
+        ui23_texture_reset();
+        int maps = viv.maps;
+        assert(ui23_upload_rgb(17, pixels) && uploads == 2 && viv.maps == maps);
+        return;
+    }
+    assert(!uploads && !viv.back);
+    for (int turn = 0; turn < 30; ++turn) {          // still, one row, everything
+        if (turn > 2 && turn < 6) pixels[200 * 2400 + 31] ^= 1;
+        if (turn > 8 && turn < 25) for (int y = 1; y < 479; ++y) pixels[y * 2400 + 40] ^= 7;
+        assert(ui23_upload_rgb(17, pixels));
+        for (int i = 0; i < 480 * 800; ++i)
+            assert(viv.seen[4 * i + 2] == pixels[3 * i] && viv.seen[4 * i + 1] == pixels[3 * i + 1] &&
+                   viv.seen[4 * i] == pixels[3 * i + 2] && viv.seen[4 * i + 3] == 255);
+    }
+    assert(viv.maps == 1 && !uploads);
+}
+
+int main(int argc, char **argv) {
     pixels[0] = 12;
     pixels[479 * 2400] = 67;
+    if (argc > 1) {
+        direct(atoi(argv[1]));
+        printf("texture23: direct path, case %s OK\n", argv[1]);
+        return 0;
+    }
     unsigned bindings[] = {0, 31, 17};
     for (unsigned i = 0; i < sizeof(bindings) / sizeof(bindings[0]); ++i) {
         bound = bindings[i];

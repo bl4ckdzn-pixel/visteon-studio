@@ -46,7 +46,18 @@ PAGE_CORE = {"ui23_launcher_start_xy", "ui23_background", "ui23_launcher_stop",
              "ui23_touch_generation", "ui23_launcher_step", "ui23_launcher_ready",
              "ui23_set_request_handler", "ui23_vehicle_status", "ui23_touch"}
 PAGE_GL = {"glGetError", "glIsTexture", "glGetIntegerv", "glBindTexture",
-           "glPixelStorei", "glTexSubImage2D"}
+           "glPixelStorei", "glTexSubImage2D",
+           # the checked direct path of texture23.c
+           "glTexImage2D", "glCreateShader", "glShaderSource", "glCompileShader", "glDeleteShader",
+           "glCreateProgram", "glAttachShader", "glBindAttribLocation", "glLinkProgram", "glGetProgramiv",
+           "glUseProgram", "glDeleteProgram", "glGetUniformLocation", "glUniform1i", "glGenTextures",
+           "glDeleteTextures", "glTexParameteri", "glGenFramebuffers", "glBindFramebuffer",
+           "glDeleteFramebuffers", "glFramebufferTexture2D", "glCheckFramebufferStatus", "glBindBuffer",
+           "glEnableVertexAttribArray", "glVertexAttribPointer", "glDrawArrays", "glViewport", "glEnable",
+           "glDisable"}
+# Optional at run time: the QEMU renderer does not have them.
+PAGE_DRIVER = {"glTexDirectVIV", "glTexDirectInvalidateVIV", "glReadPixels",
+               "glDisableVertexAttribArray", "getenv"}
 CORE_DEPS = {"libvmf_client.so", "libz.so.1", "libexpat.so.0", "libm.so.6",
              "libc.so.6", "libpthread.so.0", "librt.so.1"}
 LIBRARIES = (
@@ -107,7 +118,7 @@ def shared_modules(root):
             or any(s.startswith("ui23_test") for s in core_api | page_api)
             or any(s.startswith("ui23_") for s in core_api & page_api)):
         raise ValueError("incomplete, test-only or conflicting UI23 APIs")
-    if imports_from(page) != PAGE_CORE | PAGE_GL:
+    if imports_from(page) != PAGE_CORE | PAGE_GL | PAGE_DRIVER:
         raise ValueError("unexpected UI23 page imports")
     vmf = {s for s in imports_from(core) if s.startswith("nw_vmf_")}
     if vmf != {"nw_vmf_connect", "nw_vmf_disconnect", "nw_vmf_register_msg_group",

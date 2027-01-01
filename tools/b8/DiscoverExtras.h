@@ -349,7 +349,6 @@ static void dpOffroad(void){
   int cx=171+229*i,k=offroad[i],x=cx-103,y=141+down;
   int ok=dpOffroadRead(k,&vals[k]);
   if(!dpDialGrow)dpInstrumentArrows(cx);
-  else if(dpDialGrow<128)dpFadingArrows(cx,256-2*dpDialGrow);
   if(k==0){
    sprite(dpArtSteeringRing,x,y,-1);sprite(dpArtSteeringWheel,x,y,-1);
    sprite(dpArtSteeringInner,x,y,-1);if(ok)sprite(dpArtPointers,x,y,dpAccent());

@@ -1,4 +1,4 @@
-# Telas da UI23, versão 3
+# Telas da UI23, versão 4
 
 Imagens de 800 × 480 geradas pelo desenhista da UI23 no computador. Não são fotos da central. Sem leitura do carro, os valores aparecem como `--`. A navegação mostra um mapa de demonstração e não está nesta galeria.
 

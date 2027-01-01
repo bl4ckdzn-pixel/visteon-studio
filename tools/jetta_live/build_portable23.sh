@@ -2,6 +2,8 @@
 # Build a renderer archive and its public headers. The host supplies the
 # display and input callbacks and links libc, libm, zlib and Expat.
 set -eu
+# For this soft-float ABI target zig turns vfp2 off and forbids vectors in plain code. NEON is then dropped without a word.
+neon="-Xclang -target-feature -Xclang +vfp2 -Xclang -target-feature -Xclang +neon -mimplicit-float"
 if [ "$#" -ne 1 ] || [ -z "$1" ]; then
     echo "Usage: VST_UI23_LAB=assets $0 NEW_OUTPUT_DIRECTORY" >&2
     exit 2
@@ -24,7 +26,7 @@ trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 
 nice -n 17 python3 -B "$here/embed23.py" "$lab" "$tmp/ui23_resources.h"
-nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon \
+nice -n 17 "$zig" cc -target arm-linux-gnueabi.2.13 -mcpu=cortex_a9+neon $neon \
     -mfloat-abi=softfp -std=gnu11 -O3 -g0 -fPIC -ffunction-sections -fdata-sections \
     -I"$tmp" -I"$lab" -I"$repo/emulator/b8-lab" -DVST_PQ_DIALS -DVST_UI21 \
     -DVST_UI22 -DVST_UI23 -DVST_TELEMETRY -DVST_EMBEDDED23 \

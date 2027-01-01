@@ -1,11 +1,12 @@
 #ifndef JETTA_MOTION23_H
 #define JETTA_MOTION23_H
-// Movimento da interface: entrar e sair de páginas, arrastar com o dedo, rolar
-// listas, painel lateral e barra inferior. A página é desenhada uma vez. Cada
+// Movimento da interface: arrastar com o dedo, rolar listas, painel lateral e
+// barra inferior. Abrir e fechar páginas troca a tela direto, sem movimento. A página é desenhada uma vez. Cada
 // passo da animação só copia linhas prontas, barato o bastante para a central.
 enum { SLIDE_MS23=240, PANEL_MS23=180, SCROLL_MS23=320, DRAG_SLOP23=18 };
 static uint8_t from23[480][800][3], out23[480][800][3];
 static const uint8_t *shown23;       // último quadro entregue: pixels, out23 ou from23
+static int grow_on23,grow_from23,grow_to23;   // mostradores mudando de tamanho
 static int clean23;                  // pixels guarda a página atual inteira
 static uint64_t full_at23;           // último desenho completo
 
@@ -36,7 +37,7 @@ static void motion_stop23(void) {
     memset(&scroll23,0,sizeof scroll23);
     memset(&panel_move23,0,sizeof panel_move23);
     memset(&gesture23,0,sizeof gesture23);
-    clean23=0;
+    clean23=grow_on23=0;
 }
 static int motion_on23(void) {
     return slide23.on || scroll23.on || panel_move23.on || fold_moving23();
