@@ -20,8 +20,8 @@ for lib in ui23.arm qt-bench.arm assembly.json; do
     chmod 644 "$target/$lib"
 done
 (cd "$target" && shasum -a 256 -c - <<'HASHES'
-918f35694afcd988ea09a75034901fe45469d530efed16859a83915ac4eaefb8  ui23.arm
+a251734555e7922dc5de7bb236217a98b44faa44992ee604006b06ca2136b1aa  ui23.arm
 8f331cff08aa307a591b2f820bbc21f687aae52182d068241d329e3a7fce2f63  qt-bench.arm
-58cc04fe0eda576eb666a8417240d2f71f8334b45a026f17eac773a762d50294  assembly.json
+9ffb496c9be145784b8d50e4766c4e2c214f55eedd19c139baefd8cf242e8940  assembly.json
 HASHES
 )
